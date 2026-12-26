@@ -1,8 +1,9 @@
-# Exclude AWS/VPS backend, node onboarding, tests, and agent metadata from Vercel uploads
+# Exclude AWS/VPS backend, Docker files, node onboarding, tests, and agent metadata from Vercel uploads
 pool-server/
 client-onboarding/
 e2e-test/
 infra/
+web/
 .agents/
 amplify.yml
 AI-SETUP-PROMPT.md

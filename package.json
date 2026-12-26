@@ -1,11 +1,5 @@
 {
   "name": "arc-mining-mvp",
   "private": true,
-  "type": "module",
-  "scripts": {
-    "build": "mkdir -p public && cp -r web/public/. public/"
-  },
-  "engines": {
-    "node": ">=20.x"
-  }
+  "type": "module"
 }

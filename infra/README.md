@@ -6,7 +6,7 @@ Arc Mining Pool separates **stateless web presentation** from **stateful consens
 
 | Component | Protocol / State | Rapid Prototyping (Vercel) | Long-Term Foundation (AWS) |
 | :--- | :--- | :--- | :--- |
-| **Web Dashboard (`web/public/`)** | Static HTML/CSS/JS | **Vercel Static Hosting** (`vercel.json`) | **AWS Amplify** (`amplify.yml`), **S3 + CloudFront** (`infra/aws/terraform`), or **ECS / App Runner** (`web/Dockerfile`) |
+| **Web Dashboard (`public/`)** | Static HTML/CSS/JS | **Vercel Static Hosting** (`vercel.json`) | **AWS Amplify** (`amplify.yml`), **S3 + CloudFront** (`infra/aws/terraform`), or **ECS / App Runner** (`web/Dockerfile`) |
 | **Dashboard API Proxy (`/api/stats`)** | Stateless HTTPS BFF | **Vercel Serverless Function** (`api/stats.js`) | **Nginx / CloudFront Origin / ALB** pointing to `db_logger.py` |
 | **Pool Telemetry API (`pool-server/db_logger.py`)** | HTTP + SQLite WAL (upgradeable to RDS Postgres) | Hosted on AWS EC2 / VPS (proxied via `POOL_API_URL`) | **AWS EC2** (co-located with pool) or **AWS ECS Fargate + EFS/RDS** (`pool-server/Dockerfile`) |
 | **Blake2b DATUM Pool (`ratum-pool`)** | Persistent TCP `23335` | *Not supported on serverless* → runs on AWS EC2 / VPS | **AWS EC2** (Security Group allows TCP `23335` only) |
@@ -44,7 +44,7 @@ Security posture enforced by Terraform:
 
 ### 2. Transfer Frontend from Vercel → AWS (Zero Code Changes)
 
-Choose any of three drop-in AWS targets for `web/public/`:
+Choose any of three drop-in AWS targets for `public/`:
 1. **AWS Amplify**: Connect the GitHub repo directly — Amplify picks up root [`amplify.yml`](../amplify.yml) and configure a rewrite rule `/api/<*>` → `https://<aws-pool-api>/api/<*>`.
-2. **AWS S3 + CloudFront**: Set `enable_static_web_cdn = true` in `terraform.tfvars` and sync `aws s3 sync web/public/ s3://<bucket>/ --delete`.
+2. **AWS S3 + CloudFront**: Set `enable_static_web_cdn = true` in `terraform.tfvars` and sync `aws s3 sync public/ s3://<bucket>/ --delete`.
 3. **AWS EC2 / ECS Containers**: Run `docker compose -f infra/aws/docker-compose.aws.yml up -d --build` (serves `web/Dockerfile` + `pool-server/Dockerfile` behind Nginx on port 80/443).

@@ -39,5 +39,5 @@ ruff check pool-server/ e2e-test/
 
 ## Hosting Portability: Vercel → AWS
 
-- **Rapid Prototyping (Vercel)**: Connect this repo to Vercel. Root `vercel.json` serves `web/public/` and routes `/api/stats` through `api/stats.js` (shows `PROTOTYPE MODE` until `POOL_API_URL` is configured to point at your AWS pool backend).
-- **Foundational Cloud (AWS)**: Deploy stateful Bitcoin Knots 29.4.3+ Blake2b, TCP `23335` DATUM pool server, and `db_logger.py` via `infra/aws/terraform/` (EC2 + encrypted gp3 EBS + SSM Session Manager, RPC `8332` never exposed). Transfer `web/public/` off Vercel anytime via **AWS Amplify** (`amplify.yml`), **S3 + CloudFront** (`enable_static_web_cdn = true`), or **AWS ECS/EC2** (`infra/aws/docker-compose.aws.yml`). See [`infra/README.md`](infra/README.md) for full details.
+- **Rapid Prototyping (Vercel)**: Connect this repo to Vercel. Root `vercel.json` serves `public/` and routes `/api/stats` through `api/stats.js` (shows `PROTOTYPE MODE` until `POOL_API_URL` is configured to point at your AWS pool backend).
+- **Foundational Cloud (AWS)**: Deploy stateful Bitcoin Knots 29.4.3+ Blake2b, TCP `23335` DATUM pool server, and `db_logger.py` via `infra/aws/terraform/` (EC2 + encrypted gp3 EBS + SSM Session Manager, RPC `8332` never exposed). Transfer `public/` off Vercel anytime via **AWS Amplify** (`amplify.yml`), **S3 + CloudFront** (`enable_static_web_cdn = true`), or **AWS ECS/EC2** (`infra/aws/docker-compose.aws.yml`). See [`infra/README.md`](infra/README.md) for full details.

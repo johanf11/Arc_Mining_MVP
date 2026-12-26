@@ -6,9 +6,9 @@ frontend:
         - echo "Preparing Arc Mining Pool static dashboard for AWS Amplify"
     build:
       commands:
-        - echo "Zero-build static bundle ready in web/public"
+        - echo "Zero-build static bundle ready in public/"
   artifacts:
-    baseDirectory: web/public
+    baseDirectory: public
     files:
       - '**/*'
   customHeaders:

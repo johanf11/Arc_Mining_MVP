@@ -22,8 +22,8 @@ services:
 
   web-dashboard:
     build:
-      context: ../web
-      dockerfile: Dockerfile
+      context: ..
+      dockerfile: web/Dockerfile
     container_name: arc-pool-web
     restart: unless-stopped
     depends_on:
