@@ -1,30 +1,53 @@
+import { renderQrSvg } from "./qr.js";
+
 const XBT_ADDR_REGEX = /^xbt1[qpzry9x8gf2tvdw0s3jn54khce6mua7l]{38,59}$/;
+const INSTALLER_SHA256 = "5ac7d54d4ac7d4cadd509aa59b8c2862b68d323d48e1440ec33ad482bf247960";
 
 let selectedMode = "local";
 let currentDatumHost = "pool.arcxbt.example";
 let currentDatumPort = "23335";
+let latestStats = null;
 
 const els = {
   modeBadge: document.getElementById("mode-badge"),
+  themeToggleBtn: document.getElementById("theme-toggle-btn"),
+  refreshBtn: document.getElementById("refresh-btn"),
   noticeBanner: document.getElementById("notice-banner"),
+  noticeText: document.getElementById("notice-text"),
   metricHashrate: document.getElementById("metric-hashrate"),
   metricShares: document.getElementById("metric-shares"),
   metricWorkers: document.getElementById("metric-workers"),
   metricEndpoint: document.getElementById("metric-endpoint"),
   metricBlocks: document.getElementById("metric-blocks"),
   metricTip: document.getElementById("metric-tip"),
-  feeDisplay: document.getElementById("fee-display"),
-  charityDisplay: document.getElementById("charity-display"),
-  blocksTbody: document.getElementById("blocks-tbody"),
-  workersTbody: document.getElementById("workers-tbody"),
+  feeComparisonText: document.getElementById("fee-comparison-text"),
+  cardLocal: document.getElementById("card-local"),
+  cardVps: document.getElementById("card-vps"),
   inputAddress: document.getElementById("input-address"),
   inputWorker: document.getElementById("input-worker"),
   addrValidation: document.getElementById("addr-validation"),
   generatedCmd: document.getElementById("generated-cmd"),
   copyCmdBtn: document.getElementById("copy-cmd-btn"),
-  refreshBtn: document.getElementById("refresh-btn"),
+  stratumEndpointUrl: document.getElementById("stratum-endpoint-url"),
+  copyStratumBtn: document.getElementById("copy-stratum-btn"),
+  showQrBtn: document.getElementById("show-qr-btn"),
+  qrModal: document.getElementById("qr-modal"),
+  qrContainer: document.getElementById("qr-container"),
+  qrModalText: document.getElementById("qr-modal-text"),
+  closeQrBtn: document.getElementById("close-qr-btn"),
+  toggleLogsBtn: document.getElementById("toggle-logs-btn"),
+  techLogDrawer: document.getElementById("tech-log-drawer"),
+  techLogOutput: document.getElementById("tech-log-output"),
+  copyLogsBtn: document.getElementById("copy-logs-btn"),
+  step1Desc: document.getElementById("step-1-desc"),
+  step2Desc: document.getElementById("step-2-desc"),
+  step3: document.getElementById("step-3"),
+  step3Desc: document.getElementById("step-3-desc"),
+  blocksTbody: document.getElementById("blocks-tbody"),
+  workersTbody: document.getElementById("workers-tbody"),
   minerFilterForm: document.getElementById("miner-filter-form"),
   minerFilterInput: document.getElementById("miner-filter-input"),
+  copyHashBtn: document.getElementById("copy-hash-btn"),
 };
 
 function shortHash(value) {
@@ -40,19 +63,60 @@ function formatAge(epochSeconds) {
   return `${Math.floor(delta / 3600)}h ago`;
 }
 
+async function copyWithFeedback(button, text, copiedLabel = "[ COPIED ]", defaultLabel = null) {
+  const original = defaultLabel || button.textContent;
+  try {
+    await navigator.clipboard.writeText(text);
+    button.textContent = copiedLabel;
+    button.classList.add("btn-copied");
+    setTimeout(() => {
+      button.textContent = original;
+      button.classList.remove("btn-copied");
+    }, 2000);
+  } catch {
+    button.textContent = "Select & Copy";
+  }
+}
+
+function applyTheme(theme) {
+  const isDark = theme === "dark";
+  document.documentElement.setAttribute("data-theme", isDark ? "dark" : "light");
+  els.themeToggleBtn.textContent = isDark ? "Daylight Mode" : "Studio Carbon";
+  try {
+    localStorage.setItem("arcxbt-theme", isDark ? "dark" : "light");
+  } catch {
+    // Ignore storage restriction
+  }
+}
+
+function selectPathway(mode) {
+  selectedMode = mode === "vps" ? "vps" : "local";
+  els.cardLocal.classList.toggle("selected", selectedMode === "local");
+  els.cardLocal.setAttribute("aria-checked", String(selectedMode === "local"));
+  els.cardVps.classList.toggle("selected", selectedMode === "vps");
+  els.cardVps.setAttribute("aria-checked", String(selectedMode === "vps"));
+
+  const stratumUrl =
+    selectedMode === "vps"
+      ? `stratum+tcp://${currentDatumHost}:23334`
+      : "stratum+tcp://127.0.0.1:23334";
+  els.stratumEndpointUrl.textContent = stratumUrl;
+  updateOnboardingCommand();
+}
+
 function updateOnboardingCommand() {
   const addr = els.inputAddress.value.trim();
   const worker = (els.inputWorker.value.trim() || "laptop-01").replace(/[^a-zA-Z0-9._-]/g, "");
-  const displayAddr = addr || "xbt1qreplacewithyourpublicbech32payoutaddress00";
+  const displayAddr = addr || "xbt1qarcx2t0m0ner0test0addr0000000000000000000";
 
   if (!addr) {
     els.addrValidation.textContent = "";
     els.addrValidation.className = "validation-hint";
   } else if (XBT_ADDR_REGEX.test(addr)) {
-    els.addrValidation.textContent = "Valid XBT Bech32 public payout address.";
+    els.addrValidation.textContent = "Valid XBT Bech32 public receiving address. Private keys are never requested.";
     els.addrValidation.className = "validation-hint ok";
   } else {
-    els.addrValidation.textContent = "Address must start with xbt1 followed by 38-59 lowercase Bech32 characters (never enter private keys).";
+    els.addrValidation.textContent = "Enter a valid lowercase XBT Bech32 address (xbt1... followed by 38–59 Bech32 characters).";
     els.addrValidation.className = "validation-hint err";
   }
 
@@ -60,13 +124,28 @@ function updateOnboardingCommand() {
     `./client-onboarding/connect-to-pool.sh --mode ${selectedMode} --address ${displayAddr} --worker ${worker} --pool-host ${currentDatumHost} --pool-port ${currentDatumPort}`;
 }
 
+function renderTechnicalLogs(data) {
+  const net = data.network || {};
+  const pool = data.pool || {};
+  const lines = [
+    `[arc-verify] pow_algorithm=${net.pow_algorithm || "blake2b-256"} knots_min=${net.knots_min_version || "29.4.3"} blockmaxweight=${net.block_max_weight || 785000}`,
+    `[arc-verify] tip_height=${net.current_tip_height || 0} coinbase_maturity_blocks=${net.coinbase_maturity_blocks || 25920} (~180.0 days)`,
+    `[arc-verify] datum_endpoint=${pool.datum_endpoint || "--"} active_workers=${pool.active_workers ?? 0} hashrate_ths=${Number(pool.total_hashrate_ths || 0).toFixed(4)}`,
+    `[arc-verify] shares_10m valid=${pool.valid_shares_10m || 0} invalid=${pool.invalid_shares_10m || 0} pool_fee=${pool.pool_fee_percent ?? 0.5}%`,
+    `[arc-verify] installer_sha256=${INSTALLER_SHA256}`,
+    `[arc-verify] Your node constructed this block template. You control transaction inclusion.`,
+  ];
+  els.techLogOutput.textContent = lines.join("\n");
+}
+
 function renderStats(data) {
+  latestStats = data;
   const isLive = data.mode === "live";
-  els.modeBadge.textContent = isLive ? "LIVE AWS POOL" : "PROTOTYPE MODE";
-  els.modeBadge.className = `badge ${isLive ? "badge-ok" : "badge-warn"}`;
+  els.modeBadge.innerHTML = `<span class="status-dot"></span> ${isLive ? "Live AWS Pool" : "Prototype Mode"}`;
+  els.modeBadge.className = `badge ${isLive ? "badge-healthy" : "badge-maturing"}`;
 
   if (data.notice) {
-    els.noticeBanner.textContent = data.notice;
+    els.noticeText.textContent = data.notice;
     els.noticeBanner.classList.remove("hidden");
   } else {
     els.noticeBanner.classList.add("hidden");
@@ -75,21 +154,39 @@ function renderStats(data) {
   const pool = data.pool || {};
   const net = data.network || {};
   const ths = Number(pool.total_hashrate_ths || 0);
+  const feePct = pool.pool_fee_percent ?? 0.5;
+
   els.metricHashrate.textContent = `${ths.toFixed(2)} TH/s`;
-  els.metricShares.textContent = `${pool.valid_shares_10m || 0} valid / ${pool.invalid_shares_10m || 0} invalid (10m)`;
+  els.metricShares.textContent = `${pool.valid_shares_10m || 0} valid / ${pool.invalid_shares_10m || 0} invalid shares (10m)`;
   els.metricWorkers.textContent = String(pool.active_workers ?? 0);
   els.metricEndpoint.textContent = `DATUM: ${pool.datum_endpoint || "--"}`;
   els.metricBlocks.textContent = String(pool.blocks_mined ?? 0);
   els.metricTip.textContent = `Tip Height: ${Number(net.current_tip_height || 0).toLocaleString()}`;
-  els.feeDisplay.textContent = `${pool.pool_fee_percent ?? 1.5}%`;
-  els.charityDisplay.textContent = `${pool.charity_split_percent ?? 0.5}%`;
+  els.feeComparisonText.textContent = `${feePct}% flat pool fee. Compare to legacy pools charging 2.50%.`;
 
   if (pool.datum_endpoint && pool.datum_endpoint.includes(":")) {
     const [host, port] = pool.datum_endpoint.split(":");
     currentDatumHost = host;
     currentDatumPort = port;
-    updateOnboardingCommand();
+    selectPathway(selectedMode);
   }
+
+  // Update Stepper status
+  els.step1Desc.textContent = `Knots ${net.knots_min_version || "29.4.3"}+ · Tip #${Number(net.current_tip_height || 0).toLocaleString()}`;
+  els.step2Desc.textContent = `${net.pow_algorithm || "blake2b-256"} templates · ${pool.datum_endpoint || "--"}`;
+  if ((pool.active_workers || 0) > 0) {
+    els.step3.classList.remove("active");
+    els.step3.classList.add("complete");
+    els.step3.querySelector(".step-indicator").innerHTML = "&#10003;";
+    els.step3Desc.textContent = `${pool.active_workers} worker(s) · ${ths.toFixed(2)} TH/s`;
+  } else {
+    els.step3.classList.remove("complete");
+    els.step3.classList.add("active");
+    els.step3.querySelector(".step-indicator").textContent = "3";
+    els.step3Desc.textContent = "Awaiting first valid Blake2b share...";
+  }
+
+  renderTechnicalLogs(data);
 
   const blocks = Array.isArray(data.blocks) ? data.blocks : [];
   if (blocks.length === 0) {
@@ -98,9 +195,11 @@ function renderStats(data) {
     els.blocksTbody.innerHTML = blocks
       .map((b) => {
         const pct = Math.min(100, Math.max(0, Number(b.maturity_progress_percent || 0)));
-        const statusBadge = b.matured_status
-          ? '<span class="badge badge-ok">Matured</span>'
-          : `<span class="badge badge-warn">Locked (${b.estimated_days_until_mature}d left)</span>`;
+        const blocksRemaining = Number(b.blocks_until_mature ?? 0);
+        const confirmed = Math.max(0, 25920 - blocksRemaining);
+        const statusHtml = b.matured_status
+          ? '<span class="badge badge-healthy"><span class="status-dot"></span> Matured</span>'
+          : `<span class="badge badge-maturing" title="Immature block reward. Protocol unlocks in ${blocksRemaining.toLocaleString()} blocks (~${b.estimated_days_until_mature} days)."><span class="status-dot"></span> Unlocks in ${blocksRemaining.toLocaleString()} blks (~${b.estimated_days_until_mature}d)</span>`;
         return `
           <tr>
             <td class="mono">${Number(b.height).toLocaleString()}</td>
@@ -108,10 +207,12 @@ function renderStats(data) {
             <td class="mono">${Number(b.reward_xbt).toFixed(4)} XBT</td>
             <td class="mono">${Number(b.maturity_block_height).toLocaleString()}</td>
             <td>
-              <span class="progress-track"><span class="progress-fill" style="width:${pct}%"></span></span>
-              <span class="mono">${pct.toFixed(1)}%</span>
+              <div class="maturity-bar-wrap" title="${confirmed.toLocaleString()} / 25,920 confirmed blocks">
+                <span class="maturity-track"><span class="maturity-fill ${b.matured_status ? "matured" : ""}" style="width:${pct}%"></span></span>
+                <span class="mono">${pct.toFixed(1)}%</span>
+              </div>
             </td>
-            <td>${statusBadge}</td>
+            <td>${statusHtml}</td>
           </tr>
         `;
       })
@@ -130,7 +231,7 @@ function renderStats(data) {
             <td class="mono" title="${w.miner_address}">${shortHash(w.miner_address)}</td>
             <td class="mono">${Number(w.hashrate_ths || 0).toFixed(4)} TH/s</td>
             <td class="mono">${w.valid_shares_10m} / ${w.invalid_shares_10m}</td>
-            <td>${formatAge(w.last_share_ts)}</td>
+            <td class="tabular">${formatAge(w.last_share_ts)}</td>
           </tr>
         `
       )
@@ -149,19 +250,42 @@ async function fetchStats() {
     }
     renderStats(payload);
   } catch (err) {
-    els.modeBadge.textContent = "API UNREACHABLE";
-    els.modeBadge.className = "badge badge-warn";
-    els.noticeBanner.textContent = `Could not load /api/stats: ${err.message}`;
+    els.modeBadge.innerHTML = '<span class="status-dot"></span> Telemetry Unreachable';
+    els.modeBadge.className = "badge badge-critical";
+    els.noticeText.textContent = `Stratum/telemetry API connection interrupted (${err.message}). Automatic retry in progress.`;
     els.noticeBanner.classList.remove("hidden");
   }
 }
 
-document.querySelectorAll(".toggle-btn").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    document.querySelectorAll(".toggle-btn").forEach((b) => b.classList.remove("active"));
-    btn.classList.add("active");
-    selectedMode = btn.dataset.mode || "local";
-    updateOnboardingCommand();
+// Theme toggle (defaults to Crisp Fintech Daylight per DESIGN.md)
+try {
+  const saved = localStorage.getItem("arcxbt-theme");
+  applyTheme(saved === "dark" ? "dark" : "light");
+} catch {
+  applyTheme("light");
+}
+
+els.themeToggleBtn.addEventListener("click", () => {
+  const current = document.documentElement.getAttribute("data-theme");
+  applyTheme(current === "dark" ? "light" : "dark");
+});
+
+// Pathway selection
+[els.cardLocal, els.cardVps].forEach((card) => {
+  card.addEventListener("click", () => selectPathway(card.dataset.mode));
+  card.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      selectPathway(card.dataset.mode);
+    }
+  });
+});
+
+document.querySelectorAll("[data-select-mode]").forEach((btn) => {
+  btn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    selectPathway(btn.dataset.selectMode);
+    els.inputAddress.focus();
   });
 });
 
@@ -169,16 +293,37 @@ els.inputAddress.addEventListener("input", updateOnboardingCommand);
 els.inputWorker.addEventListener("input", updateOnboardingCommand);
 els.refreshBtn.addEventListener("click", fetchStats);
 
-els.copyCmdBtn.addEventListener("click", async () => {
-  try {
-    await navigator.clipboard.writeText(els.generatedCmd.textContent);
-    els.copyCmdBtn.textContent = "Copied";
-    setTimeout(() => {
-      els.copyCmdBtn.textContent = "Copy";
-    }, 1500);
-  } catch {
-    els.copyCmdBtn.textContent = "Select & Copy";
-  }
+els.copyCmdBtn.addEventListener("click", () =>
+  copyWithFeedback(els.copyCmdBtn, els.generatedCmd.textContent, "[ COPIED ]", "[ COPY ]")
+);
+els.copyStratumBtn.addEventListener("click", () =>
+  copyWithFeedback(els.copyStratumBtn, els.stratumEndpointUrl.textContent, "[ COPIED ]", "[ COPY ]")
+);
+els.copyHashBtn.addEventListener("click", () =>
+  copyWithFeedback(els.copyHashBtn, INSTALLER_SHA256, "[ Copied ]", "[ Copy Hash ]")
+);
+els.copyLogsBtn.addEventListener("click", () =>
+  copyWithFeedback(els.copyLogsBtn, els.techLogOutput.textContent, "Copied Output", "Copy Verification Output")
+);
+
+els.toggleLogsBtn.addEventListener("click", () => {
+  const willOpen = els.techLogDrawer.classList.contains("hidden");
+  els.techLogDrawer.classList.toggle("hidden", !willOpen);
+  els.toggleLogsBtn.setAttribute("aria-expanded", String(willOpen));
+  els.toggleLogsBtn.textContent = willOpen ? "Hide Real-Time Technical Logs" : "View Real-Time Technical Logs";
+  if (willOpen && latestStats) renderTechnicalLogs(latestStats);
+});
+
+// QR Modal
+els.showQrBtn.addEventListener("click", () => {
+  const endpoint = els.stratumEndpointUrl.textContent.trim();
+  els.qrContainer.innerHTML = renderQrSvg(endpoint, 220);
+  els.qrModalText.textContent = endpoint;
+  els.qrModal.classList.remove("hidden");
+});
+els.closeQrBtn.addEventListener("click", () => els.qrModal.classList.add("hidden"));
+els.qrModal.addEventListener("click", (e) => {
+  if (e.target === els.qrModal) els.qrModal.classList.add("hidden");
 });
 
 els.minerFilterForm.addEventListener("submit", (event) => {
@@ -186,13 +331,12 @@ els.minerFilterForm.addEventListener("submit", (event) => {
   fetchStats();
 });
 
-// Pre-fill miner filter from URL (?miner=xbt1...)
 const urlMiner = new URLSearchParams(window.location.search).get("miner");
 if (urlMiner) {
   els.minerFilterInput.value = urlMiner;
   els.inputAddress.value = urlMiner;
 }
 
-updateOnboardingCommand();
+selectPathway("local");
 fetchStats();
 setInterval(fetchStats, 15000);

@@ -70,7 +70,7 @@ function buildPrototypePayload(minerFilter) {
       blocks_mined: blocks.length,
       trailing_window_seconds: 600,
       datum_endpoint: `${process.env.ARC_POOL_DATUM_HOST || "pool.arcxbt.example"}:${process.env.ARC_POOL_DATUM_PORT || "23335"}`,
-      pool_fee_percent: Number(process.env.ARC_POOL_FEE_PERCENT || "1.5"),
+      pool_fee_percent: Number(process.env.ARC_POOL_FEE_PERCENT || "0.5"),
       charity_split_percent: Number(process.env.ARC_POOL_CHARITY_PERCENT || "0.5"),
     },
     workers,

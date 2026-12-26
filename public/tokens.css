@@ -1,0 +1,67 @@
+/* ============================================================================
+ * ArcXBT & Arc Mining Pool — Canonical Design Tokens (DESIGN.md v2.0.0)
+ * 60-30-10 Palette Architecture:
+ *   60% Neutral Canvas  | 30% Structural Surfaces & Borders | 10% Baton Orange
+ * ============================================================================ */
+
+:root {
+  /* Primary Mode: Crisp Fintech Daylight (Default Web, Onboarding, Docs) */
+  --bg-canvas: #F8F7F4;           /* 60% Primary background (Cloud Light) */
+  --bg-surface: #F1EFEA;          /* 30% Nested containers, table headers, secondary pills */
+  --bg-elevated: #FFFFFF;         /* Active cards, modals, dropdowns */
+  --border-subtle: #E2DFD7;       /* 1px hairline borders, dividers, input strokes */
+  --accent-primary: #FF5700;      /* 10% Baton Orange — CTAs, active steps, live pulse */
+  --accent-hover: #E04D00;        /* Hover/pressed state for primary buttons */
+  --accent-tint: rgba(255, 87, 0, 0.08);
+  --text-primary: #0C0D0F;        /* Headings, primary metrics, high-emphasis body */
+  --text-secondary: #6B7280;      /* Subtitles, labels, metadata, table columns */
+  --mark-stroke: #0C0D0F;         /* Arc mark stroke on light surface */
+
+  /* Semantic Status Tokens */
+  --status-healthy: #168A56;      /* Synced node, active Stratum links */
+  --status-healthy-tint: rgba(22, 138, 86, 0.10);
+  --status-maturing: #C27803;     /* Immature coinbase (< 25,920 blocks / 180 days) */
+  --status-maturing-tint: rgba(194, 120, 3, 0.10);
+  --status-critical: #C93B2B;     /* Unreachable node, Stratum disconnect, RPC error */
+  --status-critical-tint: rgba(201, 59, 43, 0.10);
+
+  /* Fixed Studio Carbon Log Surface (always dark for raw technical logs) */
+  --log-bg: #0C0D0F;
+  --log-border: #2A2F37;
+  --log-text: #F5F4F0;
+  --log-muted: #9BA1AA;
+
+  /* Typography */
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Spatial & Elevation (strict 8px grid) */
+  --space-1: 8px;
+  --space-2: 16px;
+  --space-3: 24px;
+  --space-4: 32px;
+  --space-6: 48px;
+  --space-8: 64px;
+
+  --radius-card: 12px;
+  --radius-control: 8px;
+  --radius-pill: 9999px;
+  --shadow-subtle: 0 1px 3px rgba(0, 0, 0, 0.04);
+  --container-max: 1160px;
+}
+
+/* Secondary Mode: Studio Carbon (Telemetry & Real-Time Monitoring) */
+[data-theme="dark"],
+.theme-carbon {
+  --bg-canvas: #0C0D0F;           /* Primary telemetry background (Charcoal) */
+  --bg-surface: #1B1E23;          /* Dark card background & grouping containers */
+  --bg-elevated: #14171B;         /* Elevated dark surfaces */
+  --border-subtle: #2A2F37;       /* 1px framing border on dark cards */
+  --accent-primary: #FF5700;      /* Baton Orange high-visibility highlights */
+  --accent-hover: #E04D00;
+  --accent-tint: rgba(255, 87, 0, 0.14);
+  --text-primary: #F5F4F0;        /* Display values, block heights, readouts */
+  --text-secondary: #9BA1AA;      /* Unit markers, subtext, inactive tabs */
+  --mark-stroke: #FFFFFF;         /* Arc mark stroke on dark surface */
+  --shadow-subtle: 0 1px 3px rgba(0, 0, 0, 0.24);
+}

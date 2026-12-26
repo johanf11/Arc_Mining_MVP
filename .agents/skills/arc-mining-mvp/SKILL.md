@@ -33,5 +33,11 @@ description: Architecture, protocol constraints, build structure, and validation
 
 - Shell linting: `shellcheck pool-server/*.sh client-onboarding/*.sh e2e-test/*.sh`
 - Shell unit/integration tests: `bats e2e-test/`
-- Python linting & tests: `ruff check pool-server/` and `pytest`
+- Python linting & tests: `ruff check pool-server/ e2e-test/` and `python3 -m unittest -v e2e-test/test_suite.py`
 - JSON config validation: `jq . pool-server/pool.config.example.json`
+
+## Brand & Design System (`DESIGN.md`)
+
+- Follow root `DESIGN.md` (v2.0.0) as the single source of truth for all UI, CSS tokens, typography (`Plus Jakarta Sans` + `IBM Plex Mono` with `tabular-nums`), and microcopy.
+- Use **Crisp Fintech Daylight** (`#F8F7F4` canvas, `#F1EFEA` surface, `#FFFFFF` cards, `#E2DFD7` borders) by default and **Studio Carbon** (`#0C0D0F` / `#1B1E23` / `#2A2F37`) for dark telemetry mode, with **Baton Orange (`#FF5700`)** as the sole accent.
+- Avoid prohibited terms (`Crypto`, `APY`, `Passive Income`, `Gas Fee`, `Cloud Mining Contract`, `Payout Lockup`); use `XBT`/`Bitcoin`, `Dedicated Cloud Node`/`Single-Tenant Cloud Instance`, `Block Template Sovereignty`, and `Coinbase Maturity Period`.

@@ -3,112 +3,246 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Arc Mining Pool — XBT (Blake2b-256) DATUM Console</title>
+  <title>ArcXBT · Arc Mining Pool — Mine. Earn. Decentralize.</title>
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./tokens.css" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
   <header class="topbar">
-    <div class="brand">
-      <span class="brand-mark">ARC</span>
-      <div>
-        <h1>Arc Mining Pool</h1>
-        <p class="subtitle">Sovereign XBT (Blake2b-256) DATUM Infrastructure</p>
+    <div class="topbar-inner">
+      <a class="brand-lockup" href="#top" aria-label="ArcXBT Home">
+        <svg class="arc-mark" viewBox="0 0 40 28" fill="none" aria-hidden="true">
+          <path d="M5 22 A15 15 0 0 1 35 22" stroke="var(--mark-stroke)" stroke-width="3.2" stroke-linecap="round" />
+          <circle cx="35" cy="22" r="3.4" fill="#FF5700" />
+        </svg>
+        <span class="brand-divider" aria-hidden="true"></span>
+        <span class="brand-wordmark">
+          <span class="wordmark-title">Arc<span class="wordmark-xbt">XBT</span></span>
+          <span class="wordmark-sub">Arc Mining Pool · Blake2b-256 DATUM</span>
+        </span>
+      </a>
+
+      <div class="topbar-controls">
+        <span id="mode-badge" class="badge"><span class="status-dot"></span> Connecting</span>
+        <button id="theme-toggle-btn" class="btn btn-secondary" type="button" aria-label="Toggle Studio Carbon Telemetry Theme">Studio Carbon</button>
+        <button id="refresh-btn" class="btn btn-secondary" type="button">Refresh</button>
       </div>
-    </div>
-    <div class="status-cluster">
-      <span id="mode-badge" class="badge badge-muted">Connecting...</span>
-      <button id="refresh-btn" class="btn btn-secondary" type="button">Refresh</button>
     </div>
   </header>
 
-  <main class="container">
-    <div id="notice-banner" class="notice hidden" role="status"></div>
+  <main id="top" class="container">
+    <section class="hero" aria-label="ArcXBT Mission">
+      <span class="hero-eyebrow"><span class="hero-dot"></span> Mine. Earn. Decentralize.</span>
+      <h1>Your node is the new bank. Your block is the new ledger.</h1>
+      <p class="hero-lead">
+        Making Bitcoin mining more accessible through connected, decentralized infrastructure. Construct your own Blake2b-256 block templates locally via Bitcoin Knots 29.4.3+ and DATUM—with zero private keys and non-custodial coinbase settlement.
+      </p>
+      <div class="tenets-row">
+        <span class="tenet-pill"><strong>01</strong> Your node, your block.</span>
+        <span class="tenet-pill"><strong>02</strong> Sovereignty, no gatekeepers.</span>
+        <span class="tenet-pill"><strong>03</strong> Verify, never trust.</span>
+      </div>
+    </section>
 
-    <section class="metrics-grid" aria-label="Pool Metrics">
-      <article class="card">
-        <span class="label">Pool Hashrate (10m)</span>
-        <strong id="metric-hashrate" class="value">--</strong>
-        <span class="meta" id="metric-shares">0 valid shares (10m)</span>
+    <div id="notice-banner" class="notice hidden" role="status">
+      <span class="notice-tag">Prototype Telemetry</span>
+      <span id="notice-text"></span>
+    </div>
+
+    <section class="metrics-grid" aria-label="Pool Telemetry Metrics">
+      <article class="metric-card">
+        <span class="metric-label">Sovereign Hashrate (10m)</span>
+        <strong id="metric-hashrate" class="metric-value">--</strong>
+        <span class="metric-meta tabular" id="metric-shares">0 valid shares (10m)</span>
       </article>
-      <article class="card">
-        <span class="label">Active Workers</span>
-        <strong id="metric-workers" class="value">--</strong>
-        <span class="meta" id="metric-endpoint">DATUM: --</span>
+      <article class="metric-card">
+        <span class="metric-label">Active Nodes &amp; Workers</span>
+        <strong id="metric-workers" class="metric-value">--</strong>
+        <span class="metric-meta mono" id="metric-endpoint">DATUM: --</span>
       </article>
-      <article class="card">
-        <span class="label">Blocks Mined</span>
-        <strong id="metric-blocks" class="value">--</strong>
-        <span class="meta" id="metric-tip">Tip Height: --</span>
+      <article class="metric-card">
+        <span class="metric-label">Blocks Constructed</span>
+        <strong id="metric-blocks" class="metric-value">--</strong>
+        <span class="metric-meta tabular" id="metric-tip">Tip Height: --</span>
       </article>
-      <article class="card">
-        <span class="label">Coinbase Maturity</span>
-        <strong id="metric-maturity" class="value">25,920 blks</strong>
-        <span class="meta">~180 days · Knots 29.4.3+ (Blake2b-256)</span>
+      <article class="metric-card">
+        <span class="metric-label">Coinbase Maturity Period</span>
+        <strong id="metric-maturity" class="metric-value">25,920 blks</strong>
+        <span class="metric-meta">~180 days · Knots 29.4.3+ (Blake2b-256)</span>
       </article>
     </section>
 
-    <section class="panel" aria-labelledby="onboard-heading">
+    <!-- Component A: Dual-Pathway Selector Card + Installer -->
+    <section class="panel" aria-labelledby="pathway-heading">
       <div class="panel-header">
         <div>
-          <h2 id="onboard-heading">One-Click Onboarding Generator</h2>
-          <p class="muted">Zero private keys required. Enter only your public XBT Bech32 receiving address (<code>xbt1...</code>).</p>
+          <h2 id="pathway-heading">Deploy Your Sovereign Node</h2>
+          <p class="panel-subtitle">Choose your infrastructure pathway. Only your public XBT Bech32 address (<code>xbt1...</code>) is required—private keys never leave your wallet.</p>
         </div>
-        <div class="mode-toggle" role="group" aria-label="Deployment Mode">
-          <button type="button" class="toggle-btn active" data-mode="local">Local Laptop ($0)</button>
-          <button type="button" class="toggle-btn" data-mode="vps">Cloud VPS</button>
-        </div>
+        <span class="badge badge-accent">Block Template Sovereignty</span>
       </div>
 
-      <div class="form-row">
+      <div class="pathway-grid" role="radiogroup" aria-label="Node Infrastructure Pathway">
+        <article id="card-local" class="pathway-card selected" data-mode="local" tabindex="0" role="radio" aria-checked="true">
+          <div>
+            <div class="pathway-top">
+              <h3>Sovereign Local Node</h3>
+              <span class="badge badge-healthy">100% Open Source</span>
+            </div>
+            <div class="pathway-price">$0 <span>/ month (100% Free Script)</span></div>
+            <ul class="pathway-list">
+              <li>Automated Bitcoin Knots 29.4.3+ (Blake2b-256) pruned node on macOS or Linux</li>
+              <li>Local <code>ratum-gateway</code> bound to loopback RPC (<code>127.0.0.1:8332</code>)</li>
+              <li>Direct block-template construction directly from your personal hardware</li>
+            </ul>
+          </div>
+          <div>
+            <button type="button" class="btn btn-secondary" data-select-mode="local" style="width:100%;">Download Shell Installer</button>
+          </div>
+        </article>
+
+        <article id="card-vps" class="pathway-card highlighted" data-mode="vps" tabindex="0" role="radio" aria-checked="false">
+          <div>
+            <div class="pathway-top">
+              <h3>Single-Tenant Cloud Instance</h3>
+              <span class="badge badge-accent">6–12 MO INTRO FREE</span>
+            </div>
+            <div class="pathway-price">$15 <span>/ month after intro</span></div>
+            <ul class="pathway-list">
+              <li>Automated Knots VPS across AWS, DigitalOcean, Hetzner, or Vultr</li>
+              <li>Dedicated <code>systemd</code> persistence &amp; UFW firewall isolation (RPC blocked)</li>
+              <li>24/7 private virtual node with remote Stratum routing</li>
+            </ul>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            <p class="pathway-footnote">Single-Tenant Dedicated Instance — Never shared cloud mining.</p>
+            <button type="button" class="btn btn-primary" data-select-mode="vps" style="width:100%;">Deploy Private Dedicated Node</button>
+          </div>
+        </article>
+      </div>
+
+      <div class="form-grid">
         <label class="field">
-          <span>Public XBT Payout Address</span>
+          <span class="field-label">Public XBT Bech32 Payout Address (xbt1...)</span>
           <input id="input-address" type="text" placeholder="xbt1q..." autocomplete="off" spellcheck="false" />
         </label>
-        <label class="field field-sm">
-          <span>Worker Name</span>
+        <label class="field">
+          <span class="field-label">Worker Identifier</span>
           <input id="input-worker" type="text" value="laptop-01" autocomplete="off" spellcheck="false" />
         </label>
       </div>
       <p id="addr-validation" class="validation-hint"></p>
 
-      <div class="command-box">
+      <div class="command-surface">
         <pre><code id="generated-cmd">./client-onboarding/connect-to-pool.sh --mode local --address xbt1q... --worker laptop-01</code></pre>
-        <button id="copy-cmd-btn" class="btn btn-primary" type="button">Copy</button>
+        <button id="copy-cmd-btn" class="btn btn-primary" type="button">[ COPY ]</button>
       </div>
-      <div class="stratum-meta">
-        <span>Local Stratum: <code>stratum+tcp://127.0.0.1:23334</code></span>
-        <span>Fee: <code id="fee-display">1.5%</code> + Charity: <code id="charity-display">0.5%</code></span>
-        <span>Max Block Weight: <code>785,000</code></span>
+
+      <!-- Component D: Copyable Stratum & XBT Endpoint Pill -->
+      <div class="endpoint-pill">
+        <div class="endpoint-text">
+          <span class="endpoint-caption">Local DATUM Stratum Endpoint (AxeOS / Bitaxe / ASIC / Hash Marketplaces)</span>
+          <span id="stratum-endpoint-url" class="endpoint-url">stratum+tcp://127.0.0.1:23334</span>
+        </div>
+        <div class="endpoint-actions">
+          <button id="copy-stratum-btn" class="btn btn-secondary" type="button">[ COPY ]</button>
+          <button id="show-qr-btn" class="btn btn-secondary" type="button">[ SHOW QR CODE ]</button>
+        </div>
+      </div>
+
+      <div class="fee-comparison">
+        <span><strong id="fee-comparison-text">0.5% flat pool fee. Compare to legacy pools charging 2.50%.</strong></span>
+        <span class="mono">Max Block Weight: 785,000 · Non-Custodial Coinbase</span>
       </div>
     </section>
 
+    <!-- Component B: Zero-Terminal Onboarding Stepper -->
+    <section class="panel" aria-labelledby="stepper-heading">
+      <div class="panel-header">
+        <div>
+          <h2 id="stepper-heading">Node &amp; DATUM Pipeline Status</h2>
+          <p class="panel-subtitle">Your node constructed this block template. You control transaction inclusion.</p>
+        </div>
+        <button id="toggle-logs-btn" class="btn btn-secondary" type="button" aria-expanded="false">View Real-Time Technical Logs</button>
+      </div>
+
+      <div class="stepper">
+        <div class="step-item complete" id="step-1">
+          <span class="step-indicator" aria-hidden="true">&#10003;</span>
+          <div class="step-meta">
+            <span class="step-title">Step 1: Knots Node Sync</span>
+            <span class="step-desc" id="step-1-desc">Knots 29.4.3+ · 100% synced</span>
+          </div>
+        </div>
+        <div class="step-item complete" id="step-2">
+          <span class="step-indicator" aria-hidden="true">&#10003;</span>
+          <div class="step-meta">
+            <span class="step-title">Step 2: DATUM Gateway</span>
+            <span class="step-desc" id="step-2-desc">Blake2b-256 templates active</span>
+          </div>
+        </div>
+        <div class="step-item active" id="step-3">
+          <span class="step-indicator" aria-hidden="true">3</span>
+          <div class="step-meta">
+            <span class="step-title">Step 3: Miner Connected</span>
+            <span class="step-desc" id="step-3-desc">Streaming valid shares...</span>
+          </div>
+        </div>
+      </div>
+
+      <div id="tech-log-drawer" class="log-drawer hidden">
+        <div class="log-drawer-head">
+          <span class="log-drawer-title">STUDIO CARBON · REAL-TIME VERIFICATION OUTPUT (IBM PLEX MONO)</span>
+          <button id="copy-logs-btn" class="btn btn-secondary" type="button">Copy Verification Output</button>
+        </div>
+        <pre id="tech-log-output" class="log-output"></pre>
+      </div>
+    </section>
+
+    <!-- Component C: 180-Day Coinbase Maturity Progress Component -->
     <section class="panel" aria-labelledby="blocks-heading">
       <div class="panel-header">
-        <h2 id="blocks-heading">Mined Blocks &amp; 180-Day Maturity Schedule</h2>
-        <span class="muted">Active from block 979,919 (height + 25,920)</span>
+        <div>
+          <h2 id="blocks-heading">Mined Blocks &amp; 180-Day Coinbase Maturity Period</h2>
+          <p class="panel-subtitle">Protocol block subsidies active from height 979,919 unlock after 25,920 confirmed blocks (~180 days).</p>
+        </div>
+        <span class="badge badge-maturing">25,920-Block Maturity Rule</span>
       </div>
+
+      <div class="maturity-callout">
+        <strong>Why 25,920 blocks?</strong> Pooled DATUM block templates follow the XBT Bitcoin Knots 29.4.3+ Coinbase Maturity Period to prevent chain-reorg balance invalidation. All rewards settle directly and non-custodially to your <code>xbt1...</code> address.
+      </div>
+
       <div class="table-wrap">
         <table>
           <thead>
             <tr>
               <th>Height</th>
               <th>Blake2b Block Hash</th>
-              <th>Reward</th>
-              <th>Maturity Height</th>
-              <th>Progress</th>
+              <th>Protocol Subsidy + Fees</th>
+              <th>Unlock Height</th>
+              <th>Maturity Progress</th>
               <th>Status</th>
             </tr>
           </thead>
           <tbody id="blocks-tbody">
-            <tr><td colspan="6" class="empty">Loading block data...</td></tr>
+            <tr><td colspan="6" class="empty">Loading block telemetry...</td></tr>
           </tbody>
         </table>
       </div>
     </section>
 
+    <!-- Active Workers Telemetry -->
     <section class="panel" aria-labelledby="workers-heading">
       <div class="panel-header">
-        <h2 id="workers-heading">Active Workers (10-Minute Trailing)</h2>
+        <div>
+          <h2 id="workers-heading">Connected Workers (10-Minute Trailing)</h2>
+          <p class="panel-subtitle">Sovereign hashrate calculated from trailing valid Blake2b-256 share difficulty sums.</p>
+        </div>
         <form id="miner-filter-form" class="filter-form">
           <input id="miner-filter-input" type="text" placeholder="Filter by xbt1... address" spellcheck="false" />
           <button class="btn btn-secondary" type="submit">Filter</button>
@@ -119,7 +253,7 @@
           <thead>
             <tr>
               <th>Worker</th>
-              <th>Payout Address</th>
+              <th>Public XBT Address</th>
               <th>Hashrate (TH/s)</th>
               <th>Valid / Invalid (10m)</th>
               <th>Last Share</th>
@@ -131,12 +265,44 @@
         </table>
       </div>
     </section>
+
+    <!-- Component E: Open-Source Verification Footer / Badge -->
+    <footer class="verify-footer" aria-label="Open-Source Cryptographic Verification">
+      <div class="verify-top">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span class="badge badge-healthy"><span class="status-dot"></span> Verify, Never Trust</span>
+          <span class="badge mono">v0.2.0-knots-datum</span>
+          <span style="font-size:12px;color:var(--text-secondary);">Installer checksum: <code>client-onboarding/connect-to-pool.sh</code></span>
+        </div>
+        <a class="btn btn-secondary" href="https://github.com/johanf11/Arc_Mining_MVP" target="_blank" rel="noopener noreferrer">Inspect GitHub Source &rarr;</a>
+      </div>
+
+      <div class="verify-hash-row">
+        <code id="installer-sha256" class="verify-hash">SHA-256: 5ac7d54d4ac7d4cadd509aa59b8c2862b68d323d48e1440ec33ad482bf247960</code>
+        <button id="copy-hash-btn" class="btn btn-secondary" type="button">[ Copy Hash ]</button>
+      </div>
+
+      <div class="footer-meta">
+        <span>ArcXBT &amp; Arc Mining Pool · Powering the Bitcoin Network.</span>
+        <span>Cloud-Portable: Vercel (Prototyping) &amp; AWS (Foundational Infrastructure)</span>
+      </div>
+    </footer>
   </main>
 
-  <footer class="footer">
-    <span>ArcXBT Sovereign Mining Pool MVP · Non-Custodial DATUM</span>
-    <span>Deployable on Vercel (Prototyping) &amp; AWS (Foundational Cloud)</span>
-  </footer>
+  <!-- QR Code Modal for AxeOS / Bitaxe -->
+  <div id="qr-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="qr-modal-title">
+    <div class="modal-card">
+      <div class="panel-header" style="margin:0;">
+        <div>
+          <h3 id="qr-modal-title" style="margin:0;font-size:16px;">Stratum Endpoint QR</h3>
+          <p class="panel-subtitle">Scan with AxeOS / Bitaxe camera</p>
+        </div>
+        <button id="close-qr-btn" class="btn btn-secondary" type="button">Close</button>
+      </div>
+      <div id="qr-container" class="qr-frame"></div>
+      <code id="qr-modal-text" class="endpoint-url" style="word-break:break-all;text-align:center;"></code>
+    </div>
+  </div>
 
   <script src="./app.js" type="module"></script>
 </body>
