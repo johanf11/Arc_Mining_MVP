@@ -27,6 +27,7 @@ logs/
 node_modules/
 .vercel/
 .next/
+/public/
 
 # Terraform / AWS
 infra/aws/terraform/.terraform/
