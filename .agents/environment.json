@@ -1,0 +1,3 @@
+{
+  "install": "sed -i '/case \\$- in/,/esac/d' ~/.bashrc 2>/dev/null || true && PKGS=\"shellcheck bats sqlite3 libevent-dev libboost-dev libjansson-dev libcurl4-openssl-dev libsodium-dev socat netcat-openbsd\" && (dpkg -s $PKGS >/dev/null 2>&1 || (sudo env DEBIAN_FRONTEND=noninteractive apt-get update -qq && sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends $PKGS))"
+}
