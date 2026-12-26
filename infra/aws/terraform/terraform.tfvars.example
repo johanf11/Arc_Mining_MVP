@@ -1,0 +1,9 @@
+# Copy to terraform.tfvars (gitignored) and customize for your AWS account.
+
+aws_region            = "us-east-1"
+environment           = "prod"
+instance_type         = "m6i.large"
+data_volume_gb        = 250
+datum_port            = 23335
+ssh_allowed_cidrs     = [] # Empty = SSM Session Manager only (recommended)
+enable_static_web_cdn = false # Flip to true when migrating web/public off Vercel onto AWS S3+CloudFront

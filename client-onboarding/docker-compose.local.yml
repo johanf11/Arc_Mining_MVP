@@ -1,0 +1,43 @@
+# Phase 1 Local Laptop Docker Compose Stack (Resource-Throttled)
+# Runs Bitcoin Knots 29.4.3+ (Blake2b fork) and ratum-gateway with consumer
+# CPU/RAM limits and loopback-only RPC isolation.
+#
+# Set KNOTS_BLAKE2B_IMAGE and RATUM_GATEWAY_IMAGE to verified digest-pinned
+# release images before running `docker compose -f docker-compose.local.yml up -d`.
+
+services:
+  xbt-knots:
+    image: "${KNOTS_BLAKE2B_IMAGE:-ghcr.io/arcxbt/xbt-knots-blake2b:29.4.3}"
+    container_name: arc-xbt-knots-local
+    restart: unless-stopped
+    cpus: "2.0"
+    mem_limit: 2g
+    volumes:
+      - knots_data:/data
+      - "${ARC_CLIENT_CONFIG_DIR:-~/.arc-mining}/knots/bitcoin.conf:/data/bitcoin.conf:ro"
+    command:
+      - "-datadir=/data"
+      - "-conf=/data/bitcoin.conf"
+    ports:
+      # Strictly loopback-only JSON-RPC
+      - "127.0.0.1:8332:8332"
+
+  ratum-gateway:
+    image: "${RATUM_GATEWAY_IMAGE:-ghcr.io/arcxbt/ratum-gateway-blake2b:latest}"
+    container_name: arc-ratum-gateway-local
+    restart: unless-stopped
+    depends_on:
+      - xbt-knots
+    cpus: "1.0"
+    mem_limit: 512m
+    volumes:
+      - knots_data:/knots-data:ro
+      - "${ARC_CLIENT_CONFIG_DIR:-~/.arc-mining}/gateway.toml:/etc/ratum/gateway.toml:ro"
+    command:
+      - "--config"
+      - "/etc/ratum/gateway.toml"
+    ports:
+      - "127.0.0.1:23334:23334"
+
+volumes:
+  knots_data:

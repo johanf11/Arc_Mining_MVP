@@ -1,0 +1,27 @@
+# Example Blake2b DATUM Client Gateway Configuration (ratum-gateway)
+# Copy to ~/.arc-mining/gateway.toml or generate automatically via connect-to-pool.sh.
+
+[network]
+pow_algorithm = "blake2b-256"
+coinbase_maturity_blocks = 25920
+
+[node_rpc]
+host = "127.0.0.1"
+port = 8332
+# Prefer cookie authentication over static passwords
+cookie_file = "~/.arc-mining/knots/.cookie"
+
+[pool]
+host = "pool.arcxbt.example"
+port = 23335
+tls = true
+
+[miner]
+# Strictly a public XBT Bech32 receiving address (xbt1...). Never store private keys here.
+coinbase_address = "xbt1qreplacewithyourpublicbech32payoutaddress00"
+worker_name = "laptop-01"
+
+[stratum]
+# Bind to 127.0.0.1:23334 for local laptop mode, or 0.0.0.0:23334 on a firewalled VPS.
+bind_addr = "127.0.0.1:23334"
+initial_difficulty = 8192

@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Mount dedicated encrypted gp3 EBS volume (/var/lib/arc-pool)
+DATA_MOUNT="/var/lib/arc-pool"
+mkdir -p "$DATA_MOUNT"
+
+DATA_DEV=""
+for candidate in /dev/nvme1n1 /dev/xvdf; do
+  if [[ -b "$candidate" ]]; then
+    DATA_DEV="$candidate"
+    break
+  fi
+done
+
+if [[ -n "$DATA_DEV" ]]; then
+  if ! blkid "$DATA_DEV" >/dev/null 2>&1; then
+    mkfs.ext4 -F "$DATA_DEV"
+  fi
+  UUID="$(blkid -s UUID -o value "$DATA_DEV")"
+  grep -q "$UUID" /etc/fstab || echo "UUID=$UUID $DATA_MOUNT ext4 defaults,nofail 0 2" >> /etc/fstab
+  mount -a
+fi
+
+# Clone repository and invoke pool-server/setup-pool.sh
+apt-get update -qq
+DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends git ca-certificates
+
+if [[ ! -d /opt/arc-mining-mvp ]]; then
+  git clone "${repo_url}" /opt/arc-mining-mvp
+fi
+
+chmod +x /opt/arc-mining-mvp/pool-server/setup-pool.sh
+/opt/arc-mining-mvp/pool-server/setup-pool.sh \
+  --data-dir "$DATA_MOUNT" \
+  --datum-port "${datum_port}" \
+  --no-ufw

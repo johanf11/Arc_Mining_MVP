@@ -1,0 +1,74 @@
+#!/usr/bin/env bats
+
+setup() {
+  REPO_ROOT="$(cd "$(dirname "$BATS_TEST_FILENAME")/.." && pwd)"
+  TEST_TMP="$(mktemp -d)"
+  VALID_ADDR="xbt1qarcx2t0m0ner0test0addr0000000000000000000"
+}
+
+teardown() {
+  rm -rf "$TEST_TMP"
+}
+
+@test "connect-to-pool.sh rejects invalid non-xbt1 address" {
+  run bash "$REPO_ROOT/client-onboarding/connect-to-pool.sh" \
+    --address "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4" \
+    --dry-run
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"Invalid XBT Bech32 payout address"* ]]
+}
+
+@test "connect-to-pool.sh generates local bitcoin.conf and gateway.toml" {
+  run bash "$REPO_ROOT/client-onboarding/connect-to-pool.sh" \
+    --mode local \
+    --address "$VALID_ADDR" \
+    --worker "test-macbook" \
+    --config-dir "$TEST_TMP/arc" \
+    --no-launch
+  [ "$status" -eq 0 ]
+  [ -f "$TEST_TMP/arc/knots/bitcoin.conf" ]
+  [ -f "$TEST_TMP/arc/gateway.toml" ]
+  grep -q "blockmaxweight=785000" "$TEST_TMP/arc/knots/bitcoin.conf"
+  grep -q "rpcbind=127.0.0.1" "$TEST_TMP/arc/knots/bitcoin.conf"
+  grep -q "prune=550" "$TEST_TMP/arc/knots/bitcoin.conf"
+  grep -q "coinbase_address = \"$VALID_ADDR\"" "$TEST_TMP/arc/gateway.toml"
+  grep -q "bind_addr = \"127.0.0.1:23334\"" "$TEST_TMP/arc/gateway.toml"
+}
+
+@test "connect-to-pool.sh supports vps mode with systemd unit generation" {
+  run bash "$REPO_ROOT/client-onboarding/connect-to-pool.sh" \
+    --mode vps \
+    --address "$VALID_ADDR" \
+    --worker "aws-vps-01" \
+    --config-dir "$TEST_TMP/vps" \
+    --no-launch
+  [ "$status" -eq 0 ]
+  [ -f "$TEST_TMP/vps/arc-ratum-gateway.service" ]
+  grep -q "bind_addr = \"0.0.0.0:23334\"" "$TEST_TMP/vps/gateway.toml"
+}
+
+@test "setup-pool.sh passes dry-run without mutating host" {
+  run bash "$REPO_ROOT/pool-server/setup-pool.sh" --dry-run
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"Pool server provisioning complete."* ]]
+}
+
+@test "Vercel api/stats.js returns prototype payload when POOL_API_URL is unset" {
+  run node --input-type=module -e "
+    import handler from '$REPO_ROOT/api/stats.js';
+    let code = 0, body = null;
+    const res = {
+      setHeader() {},
+      status(c) { code = c; return this; },
+      json(d) { body = d; return this; }
+    };
+    await handler({ method: 'GET', query: {} }, res);
+    if (code !== 200) process.exit(1);
+    if (body.mode !== 'prototype') process.exit(2);
+    if (body.network.pow_algorithm !== 'blake2b-256') process.exit(3);
+    if (body.network.coinbase_maturity_blocks !== 25920) process.exit(4);
+    console.log('VERCEL_BFF_OK');
+  "
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"VERCEL_BFF_OK"* ]]
+}

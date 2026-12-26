@@ -1,0 +1,224 @@
+"""Unit and live HTTP integration tests for Arc Mining Pool (XBT Blake2b-256).
+
+Runs via `python3 -m unittest -v e2e-test/test_suite.py` (no external httpx
+dependency required) or `pytest` when fastapi/uvicorn are in the active venv.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import socket
+import sys
+import tempfile
+import threading
+import time
+import unittest
+import urllib.error
+import urllib.request
+from pathlib import Path
+from typing import Any, Self
+
+import uvicorn
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO_ROOT / "pool-server"))
+
+from db_logger import create_app
+from xbt_pow import (
+    COINBASE_MATURITY_BLOCKS,
+    blake2b_header_hash_hex,
+    compute_coinbase_splits,
+    compute_maturity_height,
+    estimate_maturity_days,
+    validate_xbt_address,
+)
+
+VALID_MINER = "xbt1qarcx2t0m0ner0test0addr0000000000000000000"
+VALID_POOL = "xbt1qarcx2t0p00l0treasury0addr0000000000000000"
+VALID_CHARITY = "xbt1qarcx2t0char2ty0wallet0addr000000000000000"
+
+
+def _free_port() -> int:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind(("127.0.0.1", 0))
+        return int(s.getsockname()[1])
+
+
+def _http_json(
+    url: str,
+    method: str = "GET",
+    payload: dict[str, Any] | None = None,
+    headers: dict[str, str] | None = None,
+) -> tuple[int, dict[str, Any]]:
+    req_headers = {"Accept": "application/json"}
+    if headers:
+        req_headers.update(headers)
+    data = None
+    if payload is not None:
+        data = json.dumps(payload).encode("utf-8")
+        req_headers["Content-Type"] = "application/json"
+    req = urllib.request.Request(url, data=data, headers=req_headers, method=method)
+    try:
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            return resp.status, json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as err:
+        return err.code, json.loads(err.read().decode("utf-8"))
+
+
+class _LiveAppServer:
+    def __init__(self, app: Any) -> None:
+        self.port = _free_port()
+        self.base_url = f"http://127.0.0.1:{self.port}"
+        config = uvicorn.Config(app, host="127.0.0.1", port=self.port, log_level="error")
+        self.server = uvicorn.Server(config)
+        self.thread = threading.Thread(target=self.server.run, daemon=True)
+
+    def __enter__(self) -> Self:
+        self.thread.start()
+        for _ in range(50):
+            try:
+                status, _ = _http_json(f"{self.base_url}/api/health")
+                if status == 200:
+                    return self
+            except (OSError, urllib.error.URLError):
+                time.sleep(0.05)
+        raise RuntimeError("Live Uvicorn test server failed to start")
+
+    def __exit__(self, *_args: object) -> None:
+        self.server.should_exit = True
+        self.thread.join(timeout=5)
+
+
+class TestXbtPowAndMaturity(unittest.TestCase):
+    def test_blake2b_header_hash_differs_from_sha256d(self) -> None:
+        header = bytes(range(80))
+        b2_hex = blake2b_header_hash_hex(header)
+        sha256d_hex = hashlib.sha256(hashlib.sha256(header).digest()).digest()[::-1].hex()
+        self.assertEqual(len(b2_hex), 64)
+        self.assertNotEqual(b2_hex, sha256d_hex)
+
+    def test_validate_xbt_bech32_address(self) -> None:
+        self.assertTrue(validate_xbt_address(VALID_MINER))
+        self.assertFalse(validate_xbt_address("bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4"))
+        self.assertFalse(validate_xbt_address("xbt1short"))
+        # Disallowed BIP-173 characters (b, i, o) must fail
+        self.assertFalse(validate_xbt_address("xbt1qinvalidaddresswithletterbio0000000000000"))
+
+    def test_coinbase_splits_exact_satoshi_conservation(self) -> None:
+        reward = 312_850_001
+        splits = compute_coinbase_splits(
+            total_reward_sats=reward,
+            miner_address=VALID_MINER,
+            pool_treasury_address=VALID_POOL,
+            charity_address=VALID_CHARITY,
+            pool_fee_percent=1.5,
+            charity_split_percent=0.5,
+        )
+        by_role = {s.role: s for s in splits}
+        self.assertEqual(sum(s.satoshis for s in splits), reward)
+        self.assertEqual(by_role["pool_fee"].satoshis, round(reward * 0.015))
+        self.assertEqual(by_role["charity_dev"].satoshis, round(reward * 0.005))
+        self.assertEqual(
+            by_role["miner"].satoshis,
+            reward - by_role["pool_fee"].satoshis - by_role["charity_dev"].satoshis,
+        )
+
+    def test_maturity_calculation_knots_29_4_3(self) -> None:
+        height = 979_919
+        self.assertEqual(compute_maturity_height(height), height + COINBASE_MATURITY_BLOCKS)
+        self.assertEqual(COINBASE_MATURITY_BLOCKS, 25_920)
+        self.assertEqual(estimate_maturity_days(25_920), 180.0)
+
+
+class TestDbLoggerAPI(unittest.TestCase):
+    def test_shares_blocks_and_maturity_lifecycle(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            app = create_app(Path(tmp) / "test_pool.db")
+            with _LiveAppServer(app) as srv:
+                status, health = _http_json(f"{srv.base_url}/api/health")
+                self.assertEqual(status, 200)
+                self.assertEqual(health["coinbase_maturity_blocks"], 25_920)
+
+                status, share = _http_json(
+                    f"{srv.base_url}/api/shares",
+                    method="POST",
+                    payload={
+                        "miner_address": VALID_MINER,
+                        "worker_name": "laptop-m4",
+                        "difficulty": 32768,
+                        "is_valid": True,
+                    },
+                )
+                self.assertEqual(status, 201)
+                self.assertEqual(share["worker"]["valid_shares_10m"], 1)
+
+                block_height = 980_500
+                status, blk = _http_json(
+                    f"{srv.base_url}/api/blocks",
+                    method="POST",
+                    payload={
+                        "height": block_height,
+                        "hash": "0" * 63 + "a",
+                        "miner_address": VALID_MINER,
+                        "reward": 3.125,
+                        "current_tip_height": block_height,
+                    },
+                )
+                self.assertEqual(status, 201)
+                self.assertEqual(blk["maturity_block_height"], block_height + 25_920)
+                self.assertFalse(blk["matured_status"])
+                self.assertEqual(blk["estimated_days_until_mature"], 180.0)
+
+                status, stats = _http_json(f"{srv.base_url}/api/stats")
+                self.assertEqual(status, 200)
+                self.assertEqual(stats["pool"]["active_workers"], 1)
+                self.assertGreater(stats["pool"]["total_hashrate_hs"], 0)
+                self.assertEqual(stats["blocks"][0]["maturity_block_height"], block_height + 25_920)
+
+                status, tip = _http_json(
+                    f"{srv.base_url}/api/tip",
+                    method="POST",
+                    payload={"tip_height": block_height + 25_920},
+                )
+                self.assertEqual(status, 200)
+                self.assertEqual(tip["newly_matured_blocks"], 1)
+
+                _, matured = _http_json(f"{srv.base_url}/api/stats")
+                self.assertTrue(matured["blocks"][0]["matured_status"])
+                self.assertEqual(matured["blocks"][0]["blocks_until_mature"], 0)
+
+    def test_ingest_token_enforcement(self) -> None:
+        prev = os.environ.get("ARC_POOL_INGEST_TOKEN")
+        os.environ["ARC_POOL_INGEST_TOKEN"] = "super-secret-ingest-token"
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                app = create_app(Path(tmp) / "auth_pool.db")
+                with _LiveAppServer(app) as srv:
+                    status, _ = _http_json(f"{srv.base_url}/api/stats")
+                    self.assertEqual(status, 200)
+
+                    unauth_status, _ = _http_json(
+                        f"{srv.base_url}/api/shares",
+                        method="POST",
+                        payload={"miner_address": VALID_MINER, "worker_name": "rig1", "difficulty": 1024},
+                    )
+                    self.assertEqual(unauth_status, 401)
+
+                    auth_status, _ = _http_json(
+                        f"{srv.base_url}/api/shares",
+                        method="POST",
+                        headers={"Authorization": "Bearer super-secret-ingest-token"},
+                        payload={"miner_address": VALID_MINER, "worker_name": "rig1", "difficulty": 1024},
+                    )
+                    self.assertEqual(auth_status, 201)
+        finally:
+            if prev is None:
+                os.environ.pop("ARC_POOL_INGEST_TOKEN", None)
+            else:
+                os.environ["ARC_POOL_INGEST_TOKEN"] = prev
+
+
+if __name__ == "__main__":
+    unittest.main()

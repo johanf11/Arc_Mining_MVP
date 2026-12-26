@@ -1,0 +1,22 @@
+version: 1
+frontend:
+  phases:
+    preBuild:
+      commands:
+        - echo "Preparing Arc Mining Pool static dashboard for AWS Amplify"
+    build:
+      commands:
+        - echo "Zero-build static bundle ready in web/public"
+  artifacts:
+    baseDirectory: web/public
+    files:
+      - '**/*'
+  customHeaders:
+    - pattern: '**/*'
+      headers:
+        - key: X-Content-Type-Options
+          value: nosniff
+        - key: X-Frame-Options
+          value: DENY
+        - key: Referrer-Policy
+          value: strict-origin-when-cross-origin

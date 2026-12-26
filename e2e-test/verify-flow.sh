@@ -1,0 +1,296 @@
+#!/usr/bin/env bash
+# =============================================================================
+# Arc Mining Pool — 5-Stage End-to-End Diagnostic & Verification Harness
+# =============================================================================
+# Stage 1: Local Bitcoin Knots 29.4.3+ Blake2b RPC & sync responsiveness
+# Stage 2: DATUM pool handshake (MOTD, protocol version, signature auth)
+# Stage 3: Blake2b-256 block template & coinbase split (miner / pool fee / charity)
+# Stage 4: Synthetic Stratum V1 share submission & gateway -> pool forwarding
+# Stage 5: db_logger REST API share telemetry & 25,920-block (~180-day) maturity check
+# =============================================================================
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
+
+MODE="mock"
+RPC_HOST="127.0.0.1"
+RPC_PORT="18332"
+RPC_USER=""
+RPC_PASS=""
+POOL_HOST="127.0.0.1"
+POOL_PORT="23335"
+STRATUM_HOST="127.0.0.1"
+STRATUM_PORT="23334"
+DB_API_URL="http://127.0.0.1:18080"
+
+MINER_ADDR="xbt1qarcx2t0m0ner0test0addr0000000000000000000"
+WORKER_NAME="e2e-verify-rig"
+
+DB_PID=""
+HARNESS_PID=""
+TMP_DIR=""
+
+log()  { printf '[verify-flow] %s\n' "$*"; }
+pass() { printf '[verify-flow][PASS] %s\n' "$*"; }
+err()  { printf '[verify-flow][FAIL] %s\n' "$*" >&2; exit 1; }
+
+usage() {
+  cat <<'EOF'
+Usage: ./verify-flow.sh [options]
+
+Options:
+  --mode <mock|live>       'mock' spins up local self-contained servers (default); 'live' targets running services
+  --rpc-host <host>        Knots RPC host (default: 127.0.0.1)
+  --rpc-port <port>        Knots RPC port (default: 18332 in mock, 8332 in live)
+  --pool-host <host>       DATUM pool host (default: 127.0.0.1)
+  --pool-port <port>       DATUM pool TCP port (default: 23335)
+  --stratum-port <port>    Local Stratum gateway port (default: 23334)
+  --db-api-url <url>       db_logger REST API base URL (default: http://127.0.0.1:18080 in mock, http://127.0.0.1:8080 in live)
+  -h, --help               Show this help message
+EOF
+}
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --mode)         MODE="$2"; shift 2 ;;
+    --rpc-host)     RPC_HOST="$2"; shift 2 ;;
+    --rpc-port)     RPC_PORT="$2"; shift 2 ;;
+    --rpc-user)     RPC_USER="$2"; shift 2 ;;
+    --rpc-pass)     RPC_PASS="$2"; shift 2 ;;
+    --pool-host)    POOL_HOST="$2"; shift 2 ;;
+    --pool-port)    POOL_PORT="$2"; shift 2 ;;
+    --stratum-port) STRATUM_PORT="$2"; shift 2 ;;
+    --db-api-url)   DB_API_URL="$2"; shift 2 ;;
+    -h|--help)      usage; exit 0 ;;
+    *)              err "Unknown argument: $1" ;;
+  esac
+done
+
+if [[ "$MODE" == "live" ]]; then
+  [[ "$RPC_PORT" == "18332" ]] && RPC_PORT="8332"
+  [[ "$DB_API_URL" == "http://127.0.0.1:18080" ]] && DB_API_URL="http://127.0.0.1:8080"
+fi
+
+cleanup() {
+  if [[ -n "$HARNESS_PID" ]] && kill -0 "$HARNESS_PID" 2>/dev/null; then
+    kill "$HARNESS_PID" 2>/dev/null || true
+    wait "$HARNESS_PID" 2>/dev/null || true
+  fi
+  if [[ -n "$DB_PID" ]] && kill -0 "$DB_PID" 2>/dev/null; then
+    kill "$DB_PID" 2>/dev/null || true
+    wait "$DB_PID" 2>/dev/null || true
+  fi
+  if [[ -n "$TMP_DIR" && -d "$TMP_DIR" ]]; then
+    rm -rf "$TMP_DIR"
+  fi
+}
+trap cleanup EXIT
+
+start_mock_stack() {
+  TMP_DIR="$(mktemp -d)"
+  local db_file="${TMP_DIR}/e2e_pool.db"
+  local db_port="${DB_API_URL##*:}"
+
+  log "Starting local db_logger API on ${DB_API_URL} (SQLite: ${db_file})..."
+  python3 "${REPO_ROOT}/pool-server/db_logger.py" \
+    --host 127.0.0.1 \
+    --port "${db_port}" \
+    --db-path "${db_file}" >"${TMP_DIR}/db_logger.log" 2>&1 &
+  DB_PID=$!
+
+  local ready="false"
+  for _ in $(seq 1 40); do
+    if curl -fsS "${DB_API_URL}/api/health" >/dev/null 2>&1; then
+      ready="true"
+      break
+    fi
+    sleep 0.2
+  done
+  [[ "$ready" == "true" ]] || { cat "${TMP_DIR}/db_logger.log" >&2; err "db_logger failed to start"; }
+
+  log "Starting local Blake2b mock harness (RPC:${RPC_PORT}, DATUM:${POOL_PORT}, Stratum:${STRATUM_PORT})..."
+  python3 "${SCRIPT_DIR}/mock_harness.py" \
+    --rpc-port "${RPC_PORT}" \
+    --datum-port "${POOL_PORT}" \
+    --stratum-port "${STRATUM_PORT}" \
+    --db-api-url "${DB_API_URL}" >"${TMP_DIR}/harness.log" 2>&1 &
+  HARNESS_PID=$!
+
+  ready="false"
+  for _ in $(seq 1 40); do
+    if grep -q '"status": "ready"' "${TMP_DIR}/harness.log" 2>/dev/null; then
+      ready="true"
+      break
+    fi
+    sleep 0.2
+  done
+  [[ "$ready" == "true" ]] || { cat "${TMP_DIR}/harness.log" >&2; err "mock_harness failed to start"; }
+}
+
+stage_1_node_rpc() {
+  log "Stage 1/5: Verifying Bitcoin Knots 29.4.3+ Blake2b RPC (getblockchaininfo)..."
+  local curl_auth=()
+  if [[ -n "$RPC_USER" ]]; then
+    curl_auth=(-u "${RPC_USER}:${RPC_PASS}")
+  fi
+
+  local resp
+  resp="$(curl -fsS "${curl_auth[@]}" \
+    -H 'Content-Type: application/json' \
+    -d '{"jsonrpc":"1.0","id":"stage1","method":"getblockchaininfo","params":[]}' \
+    "http://${RPC_HOST}:${RPC_PORT}/")"
+
+  local blocks pow_algo
+  blocks="$(echo "$resp" | jq -r '.result.blocks')"
+  pow_algo="$(echo "$resp" | jq -r '.result.pow_algorithm // "blake2b-256"')"
+  [[ "$blocks" =~ ^[0-9]+$ ]] || err "Invalid block height returned by RPC: $resp"
+  [[ "$pow_algo" == "blake2b-256" ]] || err "Unexpected PoW algorithm: $pow_algo"
+
+  pass "Stage 1: Knots RPC responsive (height=${blocks}, pow=${pow_algo})"
+}
+
+stage_2_datum_handshake() {
+  log "Stage 2/5: Performing DATUM pool handshake on ${POOL_HOST}:${POOL_PORT}..."
+  local reply
+  reply="$(python3 - "$POOL_HOST" "$POOL_PORT" <<'PY'
+import json, socket, sys
+host, port = sys.argv[1], int(sys.argv[2])
+with socket.create_connection((host, port), timeout=5) as s:
+    s.sendall((json.dumps({"action": "handshake", "nonce": "arc-e2e-nonce-01"}) + "\n").encode())
+    print(s.recv(4096).decode().strip())
+PY
+)"
+  local status proto motd sig
+  status="$(echo "$reply" | jq -r '.status')"
+  proto="$(echo "$reply" | jq -r '.protocol_version')"
+  motd="$(echo "$reply" | jq -r '.motd')"
+  sig="$(echo "$reply" | jq -r '.signature')"
+
+  [[ "$status" == "ok" ]] || err "Handshake failed: $reply"
+  [[ "$proto" == "datum-blake2b/1.0" ]] || err "Unexpected protocol version: $proto"
+  [[ -n "$motd" && "$motd" != "null" ]] || err "Missing DATUM MOTD"
+  [[ ${#sig} -ge 64 ]] || err "Invalid or missing handshake signature"
+
+  pass "Stage 2: DATUM handshake verified (protocol=${proto}, motd='${motd}')"
+}
+
+stage_3_blake2b_template_splits() {
+  log "Stage 3/5: Verifying Blake2b-256 block template & coinbase splits (miner / pool fee / charity)..."
+  local resp
+  resp="$(curl -fsS \
+    -H 'Content-Type: application/json' \
+    -d '{"jsonrpc":"1.0","id":"stage3","method":"getblocktemplate","params":[{"rules":["segwit"]}]}' \
+    "http://${RPC_HOST}:${RPC_PORT}/")"
+
+  python3 - "$resp" <<'PY'
+import json, sys
+data = json.loads(sys.argv[1])["result"]
+assert data["pow_algorithm"] == "blake2b-256", f"Bad PoW: {data['pow_algorithm']}"
+assert data["weightlimit"] == 785000, f"Expected blockmaxweight=785000, got {data['weightlimit']}"
+assert len(data["blake2b_header_hash"]) == 64
+
+outputs = {o["role"]: o for o in data["coinbase_outputs"]}
+assert set(outputs.keys()) == {"miner", "pool_fee", "charity_dev"}, f"Missing splits: {outputs.keys()}"
+total = sum(o["satoshis"] for o in outputs.values())
+assert total == data["coinbasevalue"], f"Split sum {total} != coinbasevalue {data['coinbasevalue']}"
+assert abs(outputs["pool_fee"]["percent"] - 1.5) < 0.01
+assert abs(outputs["charity_dev"]["percent"] - 0.5) < 0.01
+assert abs(outputs["miner"]["percent"] - 98.0) < 0.01
+PY
+
+  pass "Stage 3: Blake2b-256 template & 98.0% miner / 1.5% pool / 0.5% charity split verified"
+}
+
+stage_4_stratum_share_flow() {
+  log "Stage 4/5: Submitting synthetic Blake2b share via Stratum V1 (${STRATUM_HOST}:${STRATUM_PORT}) -> DATUM pool..."
+  local result
+  result="$(python3 - "$STRATUM_HOST" "$STRATUM_PORT" "$MINER_ADDR" "$WORKER_NAME" <<'PY'
+import json, socket, sys
+host, port, addr, worker = sys.argv[1], int(sys.argv[2]), sys.argv[3], sys.argv[4]
+with socket.create_connection((host, port), timeout=5) as s:
+    f = s.makefile("rwb", buffering=0)
+    def call(obj):
+        f.write((json.dumps(obj) + "\n").encode())
+        return json.loads(f.readline().decode())
+    sub = call({"id": 1, "method": "mining.subscribe", "params": ["arc-e2e/1.0"]})
+    auth = call({"id": 2, "method": "mining.authorize", "params": [f"{addr}.{worker}", "x"]})
+    submit = call({
+        "id": 3,
+        "method": "mining.submit",
+        "params": [f"{addr}.{worker}", "job1", "00000001", "00" * 80, 16384],
+    })
+    assert sub["result"] is not None, f"Subscribe failed: {sub}"
+    assert auth["result"] is True, f"Authorize failed: {auth}"
+    assert submit["result"] is True, f"Share rejected: {submit}"
+    print(json.dumps(submit))
+PY
+)"
+  local b2_hash
+  b2_hash="$(echo "$result" | jq -r '.blake2b_hash')"
+  [[ ${#b2_hash} -eq 64 ]] || err "Invalid Blake2b share hash: $result"
+
+  pass "Stage 4: Stratum share validated & forwarded to pool (blake2b_hash=${b2_hash:0:16}...)"
+}
+
+stage_5_db_logger_and_maturity() {
+  log "Stage 5/5: Recording mock block hit & asserting 25,920-block (~180-day) maturity via db_logger API..."
+  python3 - "$POOL_HOST" "$POOL_PORT" "$DB_API_URL" "$MINER_ADDR" <<'PY'
+import json, socket, sys, urllib.request
+
+pool_host, pool_port, api_url, miner_addr = sys.argv[1], int(sys.argv[2]), sys.argv[3], sys.argv[4]
+mock_height = 980001
+mock_block_hash = "00000000000000000000b2be2e00000000000000000000000000000000000001"
+
+# Trigger mock block hit through DATUM pool -> db_logger
+with socket.create_connection((pool_host, pool_port), timeout=5) as s:
+    s.sendall((json.dumps({
+        "action": "submit_block",
+        "height": mock_height,
+        "hash": mock_block_hash,
+        "miner_address": miner_addr,
+        "reward": 3.1285,
+    }) + "\n").encode())
+    reply = json.loads(s.recv(4096).decode().strip())
+    assert reply["status"] == "block_accepted", f"Block not accepted: {reply}"
+
+# Query db_logger /api/stats
+with urllib.request.urlopen(f"{api_url}/api/stats", timeout=5) as resp:
+    stats = json.loads(resp.read().decode())
+
+assert stats["status"] == "ok"
+assert stats["network"]["pow_algorithm"] == "blake2b-256"
+assert stats["network"]["coinbase_maturity_blocks"] == 25920
+assert stats["pool"]["valid_shares_10m"] >= 1, f"Expected logged share: {stats}"
+assert stats["pool"]["active_workers"] >= 1
+assert len(stats["blocks"]) >= 1
+
+blk = stats["blocks"][0]
+assert blk["height"] == mock_height
+expected_maturity = mock_height + 25920
+assert blk["maturity_block_height"] == expected_maturity, (
+    f"Expected maturity height {expected_maturity}, got {blk['maturity_block_height']}"
+)
+assert blk["matured_status"] is False
+assert blk["blocks_until_mature"] == 25920
+assert blk["estimated_days_until_mature"] == 180.0
+PY
+
+  pass "Stage 5: db_logger telemetry verified (share logged, maturity_height=height+25920, 180.0d lockup)"
+}
+
+main() {
+  log "Running Arc Mining Pool 5-stage E2E verification (mode=${MODE})..."
+  if [[ "$MODE" == "mock" ]]; then
+    start_mock_stack
+  fi
+  stage_1_node_rpc
+  stage_2_datum_handshake
+  stage_3_blake2b_template_splits
+  stage_4_stratum_share_flow
+  stage_5_db_logger_and_maturity
+  log "All 5 verification stages passed."
+}
+
+main

@@ -1,0 +1,47 @@
+{
+  "network": {
+    "chain": "xbt-mainnet",
+    "pow_algorithm": "blake2b-256",
+    "knots_min_version": "29.4.3",
+    "block_max_weight": 785000,
+    "coinbase_maturity_blocks": 25920,
+    "coinbase_maturity_activation_height": 979919,
+    "notes": "XBT enforces Blake2b-256 PoW (not SHA256d) and a ~180-day (25,920-block) coinbase maturity lockup starting at block 979,919 under Bitcoin Knots 29.4.3+."
+  },
+  "rpc": {
+    "rpc_host": "127.0.0.1",
+    "rpc_port": 8332,
+    "rpc_user": "arc_xbt_rpc",
+    "rpc_pass": "CHANGE_ME_GENERATE_32_BYTE_HEX",
+    "timeout_seconds": 15
+  },
+  "datum_server": {
+    "listen_addr": "0.0.0.0:23335",
+    "pool_pubkey": "REPLACE_WITH_ED25519_OR_SECP256K1_POOL_PUBKEY_HEX",
+    "motd": "Arc Mining Pool (XBT Blake2b-256 DATUM) - Sovereign Block Construction",
+    "protocol_version": "datum-blake2b/1.0",
+    "max_clients": 2048,
+    "idle_timeout_seconds": 300
+  },
+  "payouts": {
+    "pool_fee_percent": 1.5,
+    "pool_treasury_address": "xbt1qreplacewithpooltreasurybech32address000000",
+    "charity_split_percent": 0.5,
+    "charity_address": "xbt1qreplacewithcharitydevfundbech32address000",
+    "enforce_non_custodial_coinbase": true,
+    "coinbase_tag": "/ArcXBT-DATUM/"
+  },
+  "vardiff": {
+    "min_difficulty": 1024,
+    "initial_difficulty": 8192,
+    "max_difficulty": 1073741824,
+    "target_share_time_seconds": 15,
+    "retarget_interval_seconds": 60,
+    "variance_percent": 30
+  },
+  "telemetry": {
+    "db_logger_url": "http://127.0.0.1:8080",
+    "sqlite_db_path": "/var/lib/arc-pool/pool_metrics.db",
+    "trailing_hashrate_window_seconds": 600
+  }
+}

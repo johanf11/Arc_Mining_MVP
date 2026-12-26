@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Arc Mining Pool — XBT (Blake2b-256) DATUM Console</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark">ARC</span>
+      <div>
+        <h1>Arc Mining Pool</h1>
+        <p class="subtitle">Sovereign XBT (Blake2b-256) DATUM Infrastructure</p>
+      </div>
+    </div>
+    <div class="status-cluster">
+      <span id="mode-badge" class="badge badge-muted">Connecting...</span>
+      <button id="refresh-btn" class="btn btn-secondary" type="button">Refresh</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="notice-banner" class="notice hidden" role="status"></div>
+
+    <section class="metrics-grid" aria-label="Pool Metrics">
+      <article class="card">
+        <span class="label">Pool Hashrate (10m)</span>
+        <strong id="metric-hashrate" class="value">--</strong>
+        <span class="meta" id="metric-shares">0 valid shares (10m)</span>
+      </article>
+      <article class="card">
+        <span class="label">Active Workers</span>
+        <strong id="metric-workers" class="value">--</strong>
+        <span class="meta" id="metric-endpoint">DATUM: --</span>
+      </article>
+      <article class="card">
+        <span class="label">Blocks Mined</span>
+        <strong id="metric-blocks" class="value">--</strong>
+        <span class="meta" id="metric-tip">Tip Height: --</span>
+      </article>
+      <article class="card">
+        <span class="label">Coinbase Maturity</span>
+        <strong id="metric-maturity" class="value">25,920 blks</strong>
+        <span class="meta">~180 days · Knots 29.4.3+ (Blake2b-256)</span>
+      </article>
+    </section>
+
+    <section class="panel" aria-labelledby="onboard-heading">
+      <div class="panel-header">
+        <div>
+          <h2 id="onboard-heading">One-Click Onboarding Generator</h2>
+          <p class="muted">Zero private keys required. Enter only your public XBT Bech32 receiving address (<code>xbt1...</code>).</p>
+        </div>
+        <div class="mode-toggle" role="group" aria-label="Deployment Mode">
+          <button type="button" class="toggle-btn active" data-mode="local">Local Laptop ($0)</button>
+          <button type="button" class="toggle-btn" data-mode="vps">Cloud VPS</button>
+        </div>
+      </div>
+
+      <div class="form-row">
+        <label class="field">
+          <span>Public XBT Payout Address</span>
+          <input id="input-address" type="text" placeholder="xbt1q..." autocomplete="off" spellcheck="false" />
+        </label>
+        <label class="field field-sm">
+          <span>Worker Name</span>
+          <input id="input-worker" type="text" value="laptop-01" autocomplete="off" spellcheck="false" />
+        </label>
+      </div>
+      <p id="addr-validation" class="validation-hint"></p>
+
+      <div class="command-box">
+        <pre><code id="generated-cmd">./client-onboarding/connect-to-pool.sh --mode local --address xbt1q... --worker laptop-01</code></pre>
+        <button id="copy-cmd-btn" class="btn btn-primary" type="button">Copy</button>
+      </div>
+      <div class="stratum-meta">
+        <span>Local Stratum: <code>stratum+tcp://127.0.0.1:23334</code></span>
+        <span>Fee: <code id="fee-display">1.5%</code> + Charity: <code id="charity-display">0.5%</code></span>
+        <span>Max Block Weight: <code>785,000</code></span>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="blocks-heading">
+      <div class="panel-header">
+        <h2 id="blocks-heading">Mined Blocks &amp; 180-Day Maturity Schedule</h2>
+        <span class="muted">Active from block 979,919 (height + 25,920)</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Height</th>
+              <th>Blake2b Block Hash</th>
+              <th>Reward</th>
+              <th>Maturity Height</th>
+              <th>Progress</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="blocks-tbody">
+            <tr><td colspan="6" class="empty">Loading block data...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="workers-heading">
+      <div class="panel-header">
+        <h2 id="workers-heading">Active Workers (10-Minute Trailing)</h2>
+        <form id="miner-filter-form" class="filter-form">
+          <input id="miner-filter-input" type="text" placeholder="Filter by xbt1... address" spellcheck="false" />
+          <button class="btn btn-secondary" type="submit">Filter</button>
+        </form>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Worker</th>
+              <th>Payout Address</th>
+              <th>Hashrate (TH/s)</th>
+              <th>Valid / Invalid (10m)</th>
+              <th>Last Share</th>
+            </tr>
+          </thead>
+          <tbody id="workers-tbody">
+            <tr><td colspan="5" class="empty">Loading worker telemetry...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>ArcXBT Sovereign Mining Pool MVP · Non-Custodial DATUM</span>
+    <span>Deployable on Vercel (Prototyping) &amp; AWS (Foundational Cloud)</span>
+  </footer>
+
+  <script src="./app.js" type="module"></script>
+</body>
+</html>
