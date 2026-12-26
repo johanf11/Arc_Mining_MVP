@@ -1,14 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "version": 2,
-  "public": false,
   "outputDirectory": "web/public",
-  "rewrites": [
-    {
-      "source": "/api/stats",
-      "destination": "/api/stats"
-    }
-  ],
   "headers": [
     {
       "source": "/(.*)",
