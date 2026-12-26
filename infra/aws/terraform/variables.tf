@@ -11,7 +11,7 @@ variable "environment" {
 }
 
 variable "instance_type" {
-  description = "EC2 instance type for Bitcoin Knots 29.4.3+ Blake2b + ratum-pool + db_logger"
+  description = "EC2 instance type for XBT Knots 29.4.3+ Blake2b + ratum-pool + db_logger"
   type        = string
   default     = "m6i.large"
 }

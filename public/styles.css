@@ -560,7 +560,7 @@ input[type="text"]:focus {
   color: var(--log-text);
 }
 
-/* --- Component D: Copyable Stratum & XBT Endpoint Pill ------------------- */
+/* --- Component D: Copyable DATUM & XBT Endpoint Pill --------------------- */
 .endpoint-pill {
   display: flex;
   align-items: center;

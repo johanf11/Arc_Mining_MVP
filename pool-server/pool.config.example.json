@@ -6,7 +6,7 @@
     "block_max_weight": 785000,
     "coinbase_maturity_blocks": 25920,
     "coinbase_maturity_activation_height": 979919,
-    "notes": "XBT enforces Blake2b-256 PoW (not SHA256d) and a ~180-day (25,920-block) coinbase maturity lockup starting at block 979,919 under Bitcoin Knots 29.4.3+."
+    "notes": "XBT enforces Blake2b-256 PoW, decentralized DATUM block templates, and a ~180-day (25,920-block) coinbase maturity period starting at block 979,919 under XBT Knots 29.4.3+."
   },
   "rpc": {
     "rpc_host": "127.0.0.1",
@@ -24,10 +24,10 @@
     "idle_timeout_seconds": 300
   },
   "payouts": {
-    "pool_fee_percent": 1.5,
-    "pool_treasury_address": "xbt1qreplacewithpooltreasurybech32address000000",
+    "pool_fee_percent": 0.5,
+    "pool_treasury_address": "xbt1qarcx2t0p00l0treasury0addr0000000000000000",
     "charity_split_percent": 0.5,
-    "charity_address": "xbt1qreplacewithcharitydevfundbech32address000",
+    "charity_address": "xbt1qarcx2t0char2ty0wallet0addr000000000000000",
     "enforce_non_custodial_coinbase": true,
     "coinbase_tag": "/ArcXBT-DATUM/"
   },

@@ -2,8 +2,8 @@
 # =============================================================================
 # Arc Mining Pool — Client Onboarding Script (macOS & Linux, Local & VPS Modes)
 # =============================================================================
-# Configures a sovereign XBT (Blake2b-256) Bitcoin Knots 29.4.3+ node and
-# Blake2b-compatible DATUM gateway (ratum-gateway) without ever touching
+# Configures a sovereign XBT (Blake2b-256) Knots 29.4.3+ node and
+# Blake2b-256 DATUM gateway (ratum-gateway) without ever touching
 # private keys or wallet seeds (public Bech32 xbt1... payout address only).
 # =============================================================================
 
@@ -14,10 +14,10 @@ PAYOUT_ADDRESS=""
 WORKER_NAME="$(hostname -s 2>/dev/null || echo 'arc-laptop')"
 POOL_HOST="${ARC_POOL_DATUM_HOST:-pool.arcxbt.example}"
 POOL_PORT="${ARC_POOL_DATUM_PORT:-23335}"
-STRATUM_BIND="127.0.0.1:23334"
+DATUM_LOCAL_BIND="127.0.0.1:23334"
 RPC_HOST="127.0.0.1"
 RPC_PORT="8332"
-DASHBOARD_URL="${ARC_POOL_DASHBOARD_URL:-https://pool.arcxbt.example}"
+DASHBOARD_URL="${ARC_POOL_DASHBOARD_URL:-https://pool-server.vercel.app}"
 CONFIG_DIR="${ARC_CLIENT_CONFIG_DIR:-$HOME/.arc-mining}"
 KNOTS_DATA_DIR="${ARC_KNOTS_DATA_DIR:-$HOME/.arc-mining/knots}"
 PRUNE_MB="550"
@@ -36,15 +36,15 @@ usage() {
 Usage: ./connect-to-pool.sh --address <xbt1...> [options]
 
 Options:
-  --mode <local|vps>       Deployment profile: 'local' laptop/desktop (default) or 'vps' cloud server
+  --mode <local|vps>       Deployment profile: 'local' laptop/desktop (default) or 'vps' single-tenant cloud node
   --address <xbt1...>      Public XBT Bech32 payout address (NEVER pass private keys or seeds)
   --worker <name>          Worker identifier (default: current hostname)
   --pool-host <host>       Upstream Arc Pool DATUM host (default: pool.arcxbt.example)
   --pool-port <port>       Upstream Arc Pool DATUM TCP port (default: 23335)
   --dashboard-url <url>    Pool web dashboard URL for share verification
-  --config-dir <path>      Directory to store generated gateway.toml & bitcoin.conf (default: ~/.arc-mining)
+  --config-dir <path>      Directory to store generated gateway.toml & xbt-knots.conf (default: ~/.arc-mining)
   --prune-mb <mb>          Pruned node disk cap in MB for local mode (default: 550)
-  --no-launch              Write configuration files without launching the gateway daemon
+  --no-launch              Write configuration files without launching the DATUM gateway daemon
   --dry-run                Validate inputs & print planned actions without modifying files/services
   -h, --help               Show this help message
 EOF
@@ -123,26 +123,25 @@ validate_inputs() {
   fi
 
   if [[ "$MODE" == "vps" ]]; then
-    STRATUM_BIND="0.0.0.0:23334"
+    DATUM_LOCAL_BIND="0.0.0.0:23334"
   fi
   log "Validated public payout address: ${PAYOUT_ADDRESS} (mode=${MODE}, zero-key guarantee enforced)"
 }
 
 check_knots_node() {
-  log "Checking local Bitcoin Knots 29.4.3+ (Blake2b-256 fork) installation..."
-  if command -v bitcoind >/dev/null 2>&1; then
+  log "Checking local XBT Knots 29.4.3+ (Blake2b-256) installation..."
+  if command -v xbt-knotsd >/dev/null 2>&1; then
     local ver
-    ver="$(bitcoind --version | head -n 1)"
-    log "Found bitcoind: ${ver}"
+    ver="$(xbt-knotsd --version | head -n 1)"
+    log "Found xbt-knotsd: ${ver}"
   else
-    warn "bitcoind (Bitcoin Knots 29.4.3+ Blake2b) was not found in PATH."
-    warn "Do NOT use upstream SHA-256 Bitcoin Core/Knots binaries — XBT requires Blake2b-256 PoW."
-    warn "Install the checksum-verified Bitcoin Knots 29.4.3+ Blake2b release for ${ARCH_LABEL} or run client-onboarding/docker-compose.local.yml."
+    warn "xbt-knotsd (XBT Knots 29.4.3+ Blake2b-256) was not found in PATH."
+    warn "Install the BLAKE2b-256 checksum-verified XBT Knots 29.4.3+ release for ${ARCH_LABEL} or run client-onboarding/docker-compose.local.yml."
   fi
 }
 
 check_ratum_gateway() {
-  log "Checking Blake2b-compatible DATUM gateway (ratum-gateway)..."
+  log "Checking Blake2b-256 DATUM gateway (ratum-gateway)..."
   if command -v ratum-gateway >/dev/null 2>&1; then
     log "Found ratum-gateway: $(command -v ratum-gateway)"
   elif command -v cargo >/dev/null 2>&1; then
@@ -153,13 +152,13 @@ check_ratum_gateway() {
 }
 
 write_configurations() {
-  local bitcoin_conf="${KNOTS_DATA_DIR}/bitcoin.conf"
+  local knots_conf="${KNOTS_DATA_DIR}/xbt-knots.conf"
   local gateway_toml="${CONFIG_DIR}/gateway.toml"
 
   if [[ "$DRY_RUN" == "true" ]]; then
     log "[DRY-RUN] Would create ${KNOTS_DATA_DIR} and write:"
-    log "[DRY-RUN]   ${bitcoin_conf} (mode=${MODE}, prune=${PRUNE_MB}MB in local mode, blockmaxweight=785000, rpcbind=127.0.0.1:${RPC_PORT})"
-    log "[DRY-RUN]   ${gateway_toml} (pool=${POOL_HOST}:${POOL_PORT}, stratum=${STRATUM_BIND}, coinbase=${PAYOUT_ADDRESS})"
+    log "[DRY-RUN]   ${knots_conf} (mode=${MODE}, prune=${PRUNE_MB}MB in local mode, blockmaxweight=785000, rpcbind=127.0.0.1:${RPC_PORT})"
+    log "[DRY-RUN]   ${gateway_toml} (pool=${POOL_HOST}:${POOL_PORT}, datum_listener=${DATUM_LOCAL_BIND}, coinbase=${PAYOUT_ADDRESS})"
     return 0
   fi
 
@@ -167,10 +166,10 @@ write_configurations() {
   chmod 700 "$CONFIG_DIR"
 
   if [[ "$MODE" == "local" ]]; then
-    cat > "$bitcoin_conf" <<EOF
-# XBT (Blake2b-256) Bitcoin Knots 29.4.3+ — Local Laptop Profile
+    cat > "$knots_conf" <<EOF
+# XBT (Blake2b-256) Knots 29.4.3+ — Sovereign Local Node Profile
 # Lightweight background execution with pruning & strict loopback RPC isolation.
-# Coinbase maturity lockup: 25,920 blocks (~180 days) active from block 979,919.
+# Coinbase maturity period: 25,920 blocks (~180 days) active from block 979,919.
 
 server=1
 prune=${PRUNE_MB}
@@ -185,9 +184,9 @@ rpcallowip=127.0.0.1
 rpcport=${RPC_PORT}
 EOF
   else
-    cat > "$bitcoin_conf" <<EOF
-# XBT (Blake2b-256) Bitcoin Knots 29.4.3+ — Single-Tenant VPS Profile
-# Optimized for dedicated cloud VPS (AWS EC2, DigitalOcean, Hetzner, Vultr).
+    cat > "$knots_conf" <<EOF
+# XBT (Blake2b-256) Knots 29.4.3+ — Single-Tenant Dedicated Cloud Node Profile
+# Optimized for dedicated single-tenant instances (AWS EC2, DigitalOcean, Hetzner, Vultr).
 
 server=1
 txindex=1
@@ -200,14 +199,16 @@ rpcallowip=127.0.0.1
 rpcport=${RPC_PORT}
 EOF
   fi
-  chmod 600 "$bitcoin_conf"
+  chmod 600 "$knots_conf"
 
   cat > "$gateway_toml" <<EOF
-# Arc Mining Pool — Blake2b DATUM Client Gateway (ratum-gateway)
+# Arc Mining Pool — Blake2b-256 DATUM Client Gateway (ratum-gateway)
 # Generated by connect-to-pool.sh (mode=${MODE})
 
 [network]
+chain = "xbt-mainnet"
 pow_algorithm = "blake2b-256"
+template_protocol = "datum"
 coinbase_maturity_blocks = 25920
 
 [node_rpc]
@@ -224,13 +225,13 @@ tls = true
 coinbase_address = "${PAYOUT_ADDRESS}"
 worker_name = "${WORKER_NAME}"
 
-[stratum]
-bind_addr = "${STRATUM_BIND}"
+[datum_listener]
+bind_addr = "${DATUM_LOCAL_BIND}"
 initial_difficulty = 8192
 EOF
   chmod 600 "$gateway_toml"
 
-  log "Wrote Knots config  : ${bitcoin_conf}"
+  log "Wrote Knots config  : ${knots_conf}"
   log "Wrote Gateway config: ${gateway_toml}"
 }
 
@@ -238,16 +239,16 @@ configure_vps_extras() {
   if [[ "$MODE" != "vps" ]]; then
     return 0
   fi
-  log "VPS mode selected — generating systemd service template and firewall instructions..."
+  log "Single-Tenant Cloud Node mode selected — generating systemd service template and firewall instructions..."
   local unit_file="${CONFIG_DIR}/arc-ratum-gateway.service"
   if [[ "$DRY_RUN" == "true" ]]; then
-    log "[DRY-RUN] Would write systemd unit template ${unit_file} and recommend UFW allow 23334/tcp (Stratum) while keeping 8332/tcp loopback-only."
+    log "[DRY-RUN] Would write systemd unit template ${unit_file} and recommend UFW allow 23334/tcp (DATUM gateway) while keeping 8332/tcp loopback-only."
     return 0
   fi
 
   cat > "$unit_file" <<EOF
 [Unit]
-Description=Arc Mining Pool Local Blake2b DATUM Gateway (ratum-gateway)
+Description=Arc Mining Pool Local Blake2b-256 DATUM Gateway (ratum-gateway)
 After=network-online.target
 
 [Service]
@@ -261,7 +262,7 @@ NoNewPrivileges=true
 WantedBy=multi-user.target
 EOF
   log "Generated systemd unit template: ${unit_file}"
-  log "Recommended VPS UFW rules:"
+  log "Recommended Single-Tenant VPS UFW rules:"
   log "  sudo ufw allow 22/tcp && sudo ufw allow 23334/tcp && sudo ufw deny 8332/tcp && sudo ufw enable"
 }
 
@@ -281,23 +282,23 @@ launch_and_display_instructions() {
   cat <<EOF
 
 ================================================================================
-  Arc Mining Pool (XBT Blake2b-256) — Onboarding Ready
+  ArcXBT · Arc Mining Pool (XBT Blake2b-256 DATUM) — Onboarding Ready
 ================================================================================
-  Mode                 : ${MODE}
-  Payout Address       : ${PAYOUT_ADDRESS} (public Bech32 only — no private keys)
-  Worker Name          : ${WORKER_NAME}
-  Local Stratum Server : stratum+tcp://${STRATUM_BIND}
-  Upstream DATUM Pool  : ${POOL_HOST}:${POOL_PORT}
-  Knots RPC (Isolated) : http://${RPC_HOST}:${RPC_PORT} (loopback only)
+  Mode                   : ${MODE}
+  Payout Address         : ${PAYOUT_ADDRESS} (public Bech32 only — no private keys)
+  Worker Name            : ${WORKER_NAME}
+  Local DATUM Gateway    : datum+tcp://${DATUM_LOCAL_BIND}
+  Upstream DATUM Pool    : datum+tcp://${POOL_HOST}:${POOL_PORT}
+  Knots RPC (Isolated)   : http://${RPC_HOST}:${RPC_PORT} (loopback only)
 
-  Point your ASICs, MiningRigRentals, or NiceHash order to:
-    Stratum URL : stratum+tcp://${STRATUM_BIND}
+  Point your Blake2b-256 ASICs or hash routing endpoint to:
+    DATUM URL   : datum+tcp://${DATUM_LOCAL_BIND}
     Username    : ${PAYOUT_ADDRESS}.${WORKER_NAME}
     Password    : x
-    (For remote hash rentals in local mode, expose port 23334 via an
-     authenticated TCP tunnel or run with --mode vps on a cloud VPS.)
+    (For remote hash routing in local mode, expose port 23334 via an
+     authenticated TCP tunnel or run --mode vps on a single-tenant cloud node.)
 
-  Verify accepted shares & ~180-day (25,920-block) maturity schedule:
+  Verify accepted shares & ~180-day (25,920-block) Coinbase Maturity Period:
     ${DASHBOARD_URL}/?miner=${PAYOUT_ADDRESS}
 ================================================================================
 EOF

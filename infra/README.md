@@ -10,7 +10,7 @@ Arc Mining Pool separates **stateless web presentation** from **stateful consens
 | **Dashboard API Proxy (`/api/stats`)** | Stateless HTTPS BFF | **Vercel Serverless Function** (`api/stats.js`) | **Nginx / CloudFront Origin / ALB** pointing to `db_logger.py` |
 | **Pool Telemetry API (`pool-server/db_logger.py`)** | HTTP + SQLite WAL (upgradeable to RDS Postgres) | Hosted on AWS EC2 / VPS (proxied via `POOL_API_URL`) | **AWS EC2** (co-located with pool) or **AWS ECS Fargate + EFS/RDS** (`pool-server/Dockerfile`) |
 | **Blake2b DATUM Pool (`ratum-pool`)** | Persistent TCP `23335` | *Not supported on serverless* → runs on AWS EC2 / VPS | **AWS EC2** (Security Group allows TCP `23335` only) |
-| **Bitcoin Knots 29.4.3+ Blake2b Node** | P2P + Loopback JSON-RPC `127.0.0.1:8332` | *Not supported on serverless* → runs on AWS EC2 / VPS | **AWS EC2 + Encrypted gp3 EBS Volume** (RPC strictly loopback-only) |
+| **XBT Knots 29.4.3+ Blake2b Node** | P2P + Loopback JSON-RPC `127.0.0.1:8332` | *Not supported on serverless* → runs on AWS EC2 / VPS | **AWS EC2 + Encrypted gp3 EBS Volume** (RPC strictly loopback-only) |
 
 ---
 
@@ -40,7 +40,7 @@ Security posture enforced by Terraform:
 - **TCP `23335`**: Open for downstream DATUM `ratum-gateway` clients.
 - **TCP `8332` (Knots JSON-RPC)**: **Never exposed** in any AWS Security Group (bound strictly to `127.0.0.1`).
 - **SSH (`22`)**: Closed by default; manage instances via **AWS Systems Manager Session Manager (SSM)** using the attached IAM instance profile (`AmazonSSMManagedInstanceCore`), or explicitly restrict `ssh_allowed_cidrs`.
-- **Storage**: Dedicated encrypted `gp3` EBS volume for Bitcoin Knots 29.4.3+ Blake2b chainstate and SQLite pool metrics.
+- **Storage**: Dedicated encrypted `gp3` EBS volume for XBT Knots 29.4.3+ Blake2b chainstate and SQLite pool metrics.
 
 ### 2. Transfer Frontend from Vercel → AWS (Zero Code Changes)
 

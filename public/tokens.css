@@ -18,11 +18,11 @@
   --mark-stroke: #0C0D0F;         /* Arc mark stroke on light surface */
 
   /* Semantic Status Tokens */
-  --status-healthy: #168A56;      /* Synced node, active Stratum links */
+  --status-healthy: #168A56;      /* Synced node, active DATUM links */
   --status-healthy-tint: rgba(22, 138, 86, 0.10);
   --status-maturing: #C27803;     /* Immature coinbase (< 25,920 blocks / 180 days) */
   --status-maturing-tint: rgba(194, 120, 3, 0.10);
-  --status-critical: #C93B2B;     /* Unreachable node, Stratum disconnect, RPC error */
+  --status-critical: #C93B2B;     /* Unreachable node, DATUM disconnect, RPC error */
   --status-critical-tint: rgba(201, 59, 43, 0.10);
 
   /* Fixed Studio Carbon Log Surface (always dark for raw technical logs) */

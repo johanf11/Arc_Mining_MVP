@@ -2,10 +2,10 @@
 # =============================================================================
 # Arc Mining Pool — 5-Stage End-to-End Diagnostic & Verification Harness
 # =============================================================================
-# Stage 1: Local Bitcoin Knots 29.4.3+ Blake2b RPC & sync responsiveness
-# Stage 2: DATUM pool handshake (MOTD, protocol version, signature auth)
-# Stage 3: Blake2b-256 block template & coinbase split (miner / pool fee / charity)
-# Stage 4: Synthetic Stratum V1 share submission & gateway -> pool forwarding
+# Stage 1: Local XBT Knots 29.4.3+ Blake2b-256 RPC & sync responsiveness
+# Stage 2: DATUM pool handshake (MOTD, protocol version, Blake2b HMAC auth)
+# Stage 3: Blake2b-256 DATUM block template & coinbase split (miner / 0.5% pool / 0.5% charity)
+# Stage 4: Synthetic DATUM gateway share submission & forwarding to pool server
 # Stage 5: db_logger REST API share telemetry & 25,920-block (~180-day) maturity check
 # =============================================================================
 
@@ -21,8 +21,8 @@ RPC_USER=""
 RPC_PASS=""
 POOL_HOST="127.0.0.1"
 POOL_PORT="23335"
-STRATUM_HOST="127.0.0.1"
-STRATUM_PORT="23334"
+GATEWAY_HOST="127.0.0.1"
+GATEWAY_PORT="23334"
 DB_API_URL="http://127.0.0.1:18080"
 
 MINER_ADDR="xbt1qarcx2t0m0ner0test0addr0000000000000000000"
@@ -42,11 +42,11 @@ Usage: ./verify-flow.sh [options]
 
 Options:
   --mode <mock|live>       'mock' spins up local self-contained servers (default); 'live' targets running services
-  --rpc-host <host>        Knots RPC host (default: 127.0.0.1)
-  --rpc-port <port>        Knots RPC port (default: 18332 in mock, 8332 in live)
+  --rpc-host <host>        XBT Knots RPC host (default: 127.0.0.1)
+  --rpc-port <port>        XBT Knots RPC port (default: 18332 in mock, 8332 in live)
   --pool-host <host>       DATUM pool host (default: 127.0.0.1)
   --pool-port <port>       DATUM pool TCP port (default: 23335)
-  --stratum-port <port>    Local Stratum gateway port (default: 23334)
+  --gateway-port <port>    Local DATUM gateway port (default: 23334)
   --db-api-url <url>       db_logger REST API base URL (default: http://127.0.0.1:18080 in mock, http://127.0.0.1:8080 in live)
   -h, --help               Show this help message
 EOF
@@ -61,7 +61,7 @@ while [[ $# -gt 0 ]]; do
     --rpc-pass)     RPC_PASS="$2"; shift 2 ;;
     --pool-host)    POOL_HOST="$2"; shift 2 ;;
     --pool-port)    POOL_PORT="$2"; shift 2 ;;
-    --stratum-port) STRATUM_PORT="$2"; shift 2 ;;
+    --gateway-port) GATEWAY_PORT="$2"; shift 2 ;;
     --db-api-url)   DB_API_URL="$2"; shift 2 ;;
     -h|--help)      usage; exit 0 ;;
     *)              err "Unknown argument: $1" ;;
@@ -110,11 +110,11 @@ start_mock_stack() {
   done
   [[ "$ready" == "true" ]] || { cat "${TMP_DIR}/db_logger.log" >&2; err "db_logger failed to start"; }
 
-  log "Starting local Blake2b mock harness (RPC:${RPC_PORT}, DATUM:${POOL_PORT}, Stratum:${STRATUM_PORT})..."
+  log "Starting local Blake2b-256 DATUM mock harness (RPC:${RPC_PORT}, Pool:${POOL_PORT}, Gateway:${GATEWAY_PORT})..."
   python3 "${SCRIPT_DIR}/mock_harness.py" \
     --rpc-port "${RPC_PORT}" \
     --datum-port "${POOL_PORT}" \
-    --stratum-port "${STRATUM_PORT}" \
+    --gateway-port "${GATEWAY_PORT}" \
     --db-api-url "${DB_API_URL}" >"${TMP_DIR}/harness.log" 2>&1 &
   HARNESS_PID=$!
 
@@ -130,7 +130,7 @@ start_mock_stack() {
 }
 
 stage_1_node_rpc() {
-  log "Stage 1/5: Verifying Bitcoin Knots 29.4.3+ Blake2b RPC (getblockchaininfo)..."
+  log "Stage 1/5: Verifying XBT Knots 29.4.3+ Blake2b-256 RPC (getblockchaininfo)..."
   local curl_auth=()
   if [[ -n "$RPC_USER" ]]; then
     curl_auth=(-u "${RPC_USER}:${RPC_PASS}")
@@ -148,7 +148,7 @@ stage_1_node_rpc() {
   [[ "$blocks" =~ ^[0-9]+$ ]] || err "Invalid block height returned by RPC: $resp"
   [[ "$pow_algo" == "blake2b-256" ]] || err "Unexpected PoW algorithm: $pow_algo"
 
-  pass "Stage 1: Knots RPC responsive (height=${blocks}, pow=${pow_algo})"
+  pass "Stage 1: XBT Knots RPC responsive (height=${blocks}, pow=${pow_algo})"
 }
 
 stage_2_datum_handshake() {
@@ -171,13 +171,13 @@ PY
   [[ "$status" == "ok" ]] || err "Handshake failed: $reply"
   [[ "$proto" == "datum-blake2b/1.0" ]] || err "Unexpected protocol version: $proto"
   [[ -n "$motd" && "$motd" != "null" ]] || err "Missing DATUM MOTD"
-  [[ ${#sig} -ge 64 ]] || err "Invalid or missing handshake signature"
+  [[ ${#sig} -ge 64 ]] || err "Invalid or missing Blake2b handshake signature"
 
   pass "Stage 2: DATUM handshake verified (protocol=${proto}, motd='${motd}')"
 }
 
 stage_3_blake2b_template_splits() {
-  log "Stage 3/5: Verifying Blake2b-256 block template & coinbase splits (miner / pool fee / charity)..."
+  log "Stage 3/5: Verifying Blake2b-256 DATUM block template & coinbase splits (miner / 0.5% pool / 0.5% charity)..."
   local resp
   resp="$(curl -fsS \
     -H 'Content-Type: application/json' \
@@ -188,6 +188,7 @@ stage_3_blake2b_template_splits() {
 import json, sys
 data = json.loads(sys.argv[1])["result"]
 assert data["pow_algorithm"] == "blake2b-256", f"Bad PoW: {data['pow_algorithm']}"
+assert data["template_protocol"] == "datum", f"Expected DATUM template protocol, got {data['template_protocol']}"
 assert data["weightlimit"] == 785000, f"Expected blockmaxweight=785000, got {data['weightlimit']}"
 assert len(data["blake2b_header_hash"]) == 64
 
@@ -195,18 +196,18 @@ outputs = {o["role"]: o for o in data["coinbase_outputs"]}
 assert set(outputs.keys()) == {"miner", "pool_fee", "charity_dev"}, f"Missing splits: {outputs.keys()}"
 total = sum(o["satoshis"] for o in outputs.values())
 assert total == data["coinbasevalue"], f"Split sum {total} != coinbasevalue {data['coinbasevalue']}"
-assert abs(outputs["pool_fee"]["percent"] - 1.5) < 0.01
+assert abs(outputs["pool_fee"]["percent"] - 0.5) < 0.01
 assert abs(outputs["charity_dev"]["percent"] - 0.5) < 0.01
-assert abs(outputs["miner"]["percent"] - 98.0) < 0.01
+assert abs(outputs["miner"]["percent"] - 99.0) < 0.01
 PY
 
-  pass "Stage 3: Blake2b-256 template & 98.0% miner / 1.5% pool / 0.5% charity split verified"
+  pass "Stage 3: Blake2b-256 DATUM template & 99.0% miner / 0.5% pool / 0.5% charity split verified"
 }
 
-stage_4_stratum_share_flow() {
-  log "Stage 4/5: Submitting synthetic Blake2b share via Stratum V1 (${STRATUM_HOST}:${STRATUM_PORT}) -> DATUM pool..."
+stage_4_datum_share_flow() {
+  log "Stage 4/5: Submitting synthetic Blake2b-256 share via local DATUM gateway (${GATEWAY_HOST}:${GATEWAY_PORT}) -> DATUM pool..."
   local result
-  result="$(python3 - "$STRATUM_HOST" "$STRATUM_PORT" "$MINER_ADDR" "$WORKER_NAME" <<'PY'
+  result="$(python3 - "$GATEWAY_HOST" "$GATEWAY_PORT" "$MINER_ADDR" "$WORKER_NAME" <<'PY'
 import json, socket, sys
 host, port, addr, worker = sys.argv[1], int(sys.argv[2]), sys.argv[3], sys.argv[4]
 with socket.create_connection((host, port), timeout=5) as s:
@@ -214,28 +215,28 @@ with socket.create_connection((host, port), timeout=5) as s:
     def call(obj):
         f.write((json.dumps(obj) + "\n").encode())
         return json.loads(f.readline().decode())
-    sub = call({"id": 1, "method": "mining.subscribe", "params": ["arc-e2e/1.0"]})
-    auth = call({"id": 2, "method": "mining.authorize", "params": [f"{addr}.{worker}", "x"]})
+    sub = call({"id": 1, "method": "datum.subscribe", "params": ["arc-e2e/1.0"]})
+    auth = call({"id": 2, "method": "datum.authorize", "params": [f"{addr}.{worker}", "x"]})
     submit = call({
         "id": 3,
-        "method": "mining.submit",
+        "method": "datum.submit_share",
         "params": [f"{addr}.{worker}", "job1", "00000001", "00" * 80, 16384],
     })
-    assert sub["result"] is not None, f"Subscribe failed: {sub}"
-    assert auth["result"] is True, f"Authorize failed: {auth}"
-    assert submit["result"] is True, f"Share rejected: {submit}"
+    assert sub["result"] is not None, f"DATUM subscribe failed: {sub}"
+    assert auth["result"] is True, f"DATUM authorize failed: {auth}"
+    assert submit["result"] is True, f"DATUM share rejected: {submit}"
     print(json.dumps(submit))
 PY
 )"
   local b2_hash
   b2_hash="$(echo "$result" | jq -r '.blake2b_hash')"
-  [[ ${#b2_hash} -eq 64 ]] || err "Invalid Blake2b share hash: $result"
+  [[ ${#b2_hash} -eq 64 ]] || err "Invalid Blake2b-256 share hash: $result"
 
-  pass "Stage 4: Stratum share validated & forwarded to pool (blake2b_hash=${b2_hash:0:16}...)"
+  pass "Stage 4: DATUM share validated & forwarded to pool (blake2b_hash=${b2_hash:0:16}...)"
 }
 
 stage_5_db_logger_and_maturity() {
-  log "Stage 5/5: Recording mock block hit & asserting 25,920-block (~180-day) maturity via db_logger API..."
+  log "Stage 5/5: Recording mock block hit & asserting 25,920-block (~180-day) Coinbase Maturity Period via db_logger API..."
   python3 - "$POOL_HOST" "$POOL_PORT" "$DB_API_URL" "$MINER_ADDR" <<'PY'
 import json, socket, sys, urllib.request
 
@@ -261,6 +262,7 @@ with urllib.request.urlopen(f"{api_url}/api/stats", timeout=5) as resp:
 
 assert stats["status"] == "ok"
 assert stats["network"]["pow_algorithm"] == "blake2b-256"
+assert stats["network"]["template_protocol"] == "datum"
 assert stats["network"]["coinbase_maturity_blocks"] == 25920
 assert stats["pool"]["valid_shares_10m"] >= 1, f"Expected logged share: {stats}"
 assert stats["pool"]["active_workers"] >= 1
@@ -277,7 +279,7 @@ assert blk["blocks_until_mature"] == 25920
 assert blk["estimated_days_until_mature"] == 180.0
 PY
 
-  pass "Stage 5: db_logger telemetry verified (share logged, maturity_height=height+25920, 180.0d lockup)"
+  pass "Stage 5: db_logger telemetry verified (share logged, maturity_height=height+25920, 180.0d Coinbase Maturity Period)"
 }
 
 main() {
@@ -288,7 +290,7 @@ main() {
   stage_1_node_rpc
   stage_2_datum_handshake
   stage_3_blake2b_template_splits
-  stage_4_stratum_share_flow
+  stage_4_datum_share_flow
   stage_5_db_logger_and_maturity
   log "All 5 verification stages passed."
 }

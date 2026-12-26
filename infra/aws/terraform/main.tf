@@ -19,7 +19,7 @@ data "aws_ami" "ubuntu_2404" {
 
 # Least-privilege Security Group:
 # - Exposes DATUM TCP (23335) and HTTP/HTTPS (80/443) for dashboard/API reverse proxy
-# - NEVER opens Bitcoin Knots JSON-RPC (TCP 8332), which remains loopback-only
+# - NEVER opens XBT Knots JSON-RPC (TCP 8332), which remains loopback-only
 resource "aws_security_group" "pool_server" {
   name        = "arc-pool-${var.environment}-sg"
   description = "Arc Mining Pool XBT Blake2b DATUM ingress (RPC 8332 strictly blocked)"

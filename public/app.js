@@ -1,7 +1,7 @@
 import { renderQrSvg } from "./qr.js";
 
 const XBT_ADDR_REGEX = /^xbt1[qpzry9x8gf2tvdw0s3jn54khce6mua7l]{38,59}$/;
-const INSTALLER_SHA256 = "5ac7d54d4ac7d4cadd509aa59b8c2862b68d323d48e1440ec33ad482bf247960";
+const INSTALLER_BLAKE2B = "cadf10c965761e2f7c0eb2b15a99edfadc5a9521f3c82c288d961a6f37e89c81";
 
 let selectedMode = "local";
 let currentDatumHost = "pool.arcxbt.example";
@@ -28,8 +28,8 @@ const els = {
   addrValidation: document.getElementById("addr-validation"),
   generatedCmd: document.getElementById("generated-cmd"),
   copyCmdBtn: document.getElementById("copy-cmd-btn"),
-  stratumEndpointUrl: document.getElementById("stratum-endpoint-url"),
-  copyStratumBtn: document.getElementById("copy-stratum-btn"),
+  datumEndpointUrl: document.getElementById("datum-endpoint-url"),
+  copyDatumBtn: document.getElementById("copy-datum-btn"),
   showQrBtn: document.getElementById("show-qr-btn"),
   qrModal: document.getElementById("qr-modal"),
   qrContainer: document.getElementById("qr-container"),
@@ -96,11 +96,11 @@ function selectPathway(mode) {
   els.cardVps.classList.toggle("selected", selectedMode === "vps");
   els.cardVps.setAttribute("aria-checked", String(selectedMode === "vps"));
 
-  const stratumUrl =
+  const datumUrl =
     selectedMode === "vps"
-      ? `stratum+tcp://${currentDatumHost}:23334`
-      : "stratum+tcp://127.0.0.1:23334";
-  els.stratumEndpointUrl.textContent = stratumUrl;
+      ? `datum+tcp://${currentDatumHost}:${currentDatumPort}`
+      : "datum+tcp://127.0.0.1:23334";
+  els.datumEndpointUrl.textContent = datumUrl;
   updateOnboardingCommand();
 }
 
@@ -128,12 +128,13 @@ function renderTechnicalLogs(data) {
   const net = data.network || {};
   const pool = data.pool || {};
   const lines = [
-    `[arc-verify] pow_algorithm=${net.pow_algorithm || "blake2b-256"} knots_min=${net.knots_min_version || "29.4.3"} blockmaxweight=${net.block_max_weight || 785000}`,
+    `[arc-verify] chain=${net.chain || "xbt-mainnet"} pow_algorithm=${net.pow_algorithm || "blake2b-256"} template_protocol=${net.template_protocol || "datum"}`,
+    `[arc-verify] xbt_knots_min=${net.knots_min_version || "29.4.3"} blockmaxweight=${net.block_max_weight || 785000}`,
     `[arc-verify] tip_height=${net.current_tip_height || 0} coinbase_maturity_blocks=${net.coinbase_maturity_blocks || 25920} (~180.0 days)`,
-    `[arc-verify] datum_endpoint=${pool.datum_endpoint || "--"} active_workers=${pool.active_workers ?? 0} hashrate_ths=${Number(pool.total_hashrate_ths || 0).toFixed(4)}`,
+    `[arc-verify] datum_endpoint=datum+tcp://${pool.datum_endpoint || "--"} active_workers=${pool.active_workers ?? 0} hashrate_ths=${Number(pool.total_hashrate_ths || 0).toFixed(4)}`,
     `[arc-verify] shares_10m valid=${pool.valid_shares_10m || 0} invalid=${pool.invalid_shares_10m || 0} pool_fee=${pool.pool_fee_percent ?? 0.5}%`,
-    `[arc-verify] installer_sha256=${INSTALLER_SHA256}`,
-    `[arc-verify] Your node constructed this block template. You control transaction inclusion.`,
+    `[arc-verify] installer_blake2b_256=${INSTALLER_BLAKE2B}`,
+    `[arc-verify] Your node constructed this Blake2b-256 DATUM block template. You control transaction inclusion.`,
   ];
   els.techLogOutput.textContent = lines.join("\n");
 }
@@ -172,8 +173,8 @@ function renderStats(data) {
   }
 
   // Update Stepper status
-  els.step1Desc.textContent = `Knots ${net.knots_min_version || "29.4.3"}+ · Tip #${Number(net.current_tip_height || 0).toLocaleString()}`;
-  els.step2Desc.textContent = `${net.pow_algorithm || "blake2b-256"} templates · ${pool.datum_endpoint || "--"}`;
+  els.step1Desc.textContent = `XBT Knots ${net.knots_min_version || "29.4.3"}+ · Tip #${Number(net.current_tip_height || 0).toLocaleString()}`;
+  els.step2Desc.textContent = `${net.pow_algorithm || "blake2b-256"} DATUM · ${pool.datum_endpoint || "--"}`;
   if ((pool.active_workers || 0) > 0) {
     els.step3.classList.remove("active");
     els.step3.classList.add("complete");
@@ -183,7 +184,7 @@ function renderStats(data) {
     els.step3.classList.remove("complete");
     els.step3.classList.add("active");
     els.step3.querySelector(".step-indicator").textContent = "3";
-    els.step3Desc.textContent = "Awaiting first valid Blake2b share...";
+    els.step3Desc.textContent = "Awaiting first valid Blake2b-256 DATUM share...";
   }
 
   renderTechnicalLogs(data);
@@ -252,7 +253,7 @@ async function fetchStats() {
   } catch (err) {
     els.modeBadge.innerHTML = '<span class="status-dot"></span> Telemetry Unreachable';
     els.modeBadge.className = "badge badge-critical";
-    els.noticeText.textContent = `Stratum/telemetry API connection interrupted (${err.message}). Automatic retry in progress.`;
+    els.noticeText.textContent = `DATUM telemetry connection interrupted (${err.message}). Automatic retry in progress.`;
     els.noticeBanner.classList.remove("hidden");
   }
 }
@@ -296,11 +297,11 @@ els.refreshBtn.addEventListener("click", fetchStats);
 els.copyCmdBtn.addEventListener("click", () =>
   copyWithFeedback(els.copyCmdBtn, els.generatedCmd.textContent, "[ COPIED ]", "[ COPY ]")
 );
-els.copyStratumBtn.addEventListener("click", () =>
-  copyWithFeedback(els.copyStratumBtn, els.stratumEndpointUrl.textContent, "[ COPIED ]", "[ COPY ]")
+els.copyDatumBtn.addEventListener("click", () =>
+  copyWithFeedback(els.copyDatumBtn, els.datumEndpointUrl.textContent, "[ COPIED ]", "[ COPY ]")
 );
 els.copyHashBtn.addEventListener("click", () =>
-  copyWithFeedback(els.copyHashBtn, INSTALLER_SHA256, "[ Copied ]", "[ Copy Hash ]")
+  copyWithFeedback(els.copyHashBtn, INSTALLER_BLAKE2B, "[ Copied ]", "[ Copy Hash ]")
 );
 els.copyLogsBtn.addEventListener("click", () =>
   copyWithFeedback(els.copyLogsBtn, els.techLogOutput.textContent, "Copied Output", "Copy Verification Output")
@@ -316,7 +317,7 @@ els.toggleLogsBtn.addEventListener("click", () => {
 
 // QR Modal
 els.showQrBtn.addEventListener("click", () => {
-  const endpoint = els.stratumEndpointUrl.textContent.trim();
+  const endpoint = els.datumEndpointUrl.textContent.trim();
   els.qrContainer.innerHTML = renderQrSvg(endpoint, 220);
   els.qrModalText.textContent = endpoint;
   els.qrModal.classList.remove("hidden");

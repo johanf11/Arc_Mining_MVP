@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Local E2E Mock Harness for Arc Mining Pool (XBT Blake2b-256).
+"""Local E2E Mock Harness for Arc Mining Pool (XBT Blake2b-256 DATUM).
 
 Spins up lightweight local TCP/HTTP servers used by `verify-flow.sh --mode mock`:
-  1. Mock Bitcoin Knots 29.4.3+ Blake2b JSON-RPC server (getblockchaininfo, getblocktemplate)
-  2. Mock DATUM Pool TCP server (MOTD, datum-blake2b/1.0 handshake, signature auth, share/block ingestion to db_logger)
-  3. Mock Stratum V1 Gateway TCP server (mining.subscribe, mining.authorize, mining.submit -> forwards to DATUM pool)
+  1. Mock XBT Knots 29.4.3+ Blake2b-256 JSON-RPC server (getblockchaininfo, getblocktemplate)
+  2. Mock DATUM Pool TCP server (MOTD, datum-blake2b/1.0 handshake, HMAC-Blake2b auth, share/block ingestion)
+  3. Mock DATUM Client Gateway TCP server (datum.subscribe, datum.authorize, datum.submit_share -> forwards to DATUM pool)
 """
 
 from __future__ import annotations
@@ -14,6 +14,7 @@ import hashlib
 import hmac
 import json
 import signal
+import socket
 import socketserver
 import sys
 import threading
@@ -72,6 +73,7 @@ class MockKnotsRPCHandler(BaseHTTPRequestHandler):
                 "verificationprogress": 1.0,
                 "initialblockdownload": False,
                 "pow_algorithm": POW_ALGORITHM,
+                "template_protocol": "datum",
                 "knots_version": KNOTS_MIN_VERSION,
                 "blockmaxweight": BLOCK_MAX_WEIGHT,
                 "coinbase_maturity_blocks": COINBASE_MATURITY_BLOCKS,
@@ -82,13 +84,14 @@ class MockKnotsRPCHandler(BaseHTTPRequestHandler):
                 miner_address=MINER_ADDR,
                 pool_treasury_address=POOL_TREASURY_ADDR,
                 charity_address=CHARITY_ADDR,
-                pool_fee_percent=1.5,
+                pool_fee_percent=0.5,
                 charity_split_percent=0.5,
             )
             sample_header = bytes.fromhex("00" * 80)
             result = {
                 "height": MOCK_TIP_HEIGHT + 1,
                 "pow_algorithm": POW_ALGORITHM,
+                "template_protocol": "datum",
                 "weightlimit": BLOCK_MAX_WEIGHT,
                 "coinbasevalue": MOCK_REWARD_SATS,
                 "blake2b_header_hash": blake2b_header_hash_hex(sample_header),
@@ -164,10 +167,8 @@ def make_datum_handler(db_api_url: str) -> type[socketserver.StreamRequestHandle
     return MockDatumPoolHandler
 
 
-def make_stratum_handler(datum_host: str, datum_port: int) -> type[socketserver.StreamRequestHandler]:
-    import socket
-
-    class MockStratumGatewayHandler(socketserver.StreamRequestHandler):
+def make_datum_gateway_handler(datum_host: str, datum_port: int) -> type[socketserver.StreamRequestHandler]:
+    class MockDatumGatewayHandler(socketserver.StreamRequestHandler):
         def handle(self) -> None:
             authorized_addr = MINER_ADDR
             authorized_worker = "mock-asic"
@@ -180,16 +181,16 @@ def make_stratum_handler(datum_host: str, datum_port: int) -> type[socketserver.
                 method = msg.get("method")
                 params = msg.get("params", [])
 
-                if method == "mining.subscribe":
-                    resp = {"id": req_id, "result": [["mining.notify", "sub1"], "08000002", 4], "error": None}
-                elif method == "mining.authorize":
+                if method == "datum.subscribe":
+                    resp = {"id": req_id, "result": {"session_id": "datum-sub-1", "protocol": "datum-blake2b/1.0"}, "error": None}
+                elif method == "datum.authorize":
                     full_user = params[0] if params else f"{MINER_ADDR}.mock-asic"
                     if "." in full_user:
                         authorized_addr, authorized_worker = full_user.split(".", 1)
                     else:
                         authorized_addr = full_user
                     resp = {"id": req_id, "result": True, "error": None}
-                elif method == "mining.submit":
+                elif method == "datum.submit_share":
                     difficulty = float(params[4]) if len(params) >= 5 else 8192.0
                     header_hex = params[3] if len(params) >= 4 else ("00" * 80)
                     header_hash = blake2b_header_hash_hex(bytes.fromhex(header_hex))
@@ -215,28 +216,32 @@ def make_stratum_handler(datum_host: str, datum_port: int) -> type[socketserver.
                 self.wfile.write((json.dumps(resp) + "\n").encode("utf-8"))
                 self.wfile.flush()
 
-    return MockStratumGatewayHandler
+    return MockDatumGatewayHandler
+
+
+class ReusableHTTPServer(ThreadingHTTPServer):
+    allow_reuse_address = True
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Arc Mining Pool Local E2E Mock Harness")
+    parser = argparse.ArgumentParser(description="Arc Mining Pool Local E2E Mock Harness (XBT Blake2b-256 DATUM)")
     parser.add_argument("--rpc-port", type=int, default=18332)
     parser.add_argument("--datum-port", type=int, default=23335)
-    parser.add_argument("--stratum-port", type=int, default=23334)
+    parser.add_argument("--gateway-port", type=int, default=23334)
     parser.add_argument("--db-api-url", default="http://127.0.0.1:18080")
     args = parser.parse_args()
 
-    rpc_server = ThreadingHTTPServer(("127.0.0.1", args.rpc_port), MockKnotsRPCHandler)
+    rpc_server = ReusableHTTPServer(("127.0.0.1", args.rpc_port), MockKnotsRPCHandler)
     datum_server = ThreadedTCPServer(("127.0.0.1", args.datum_port), make_datum_handler(args.db_api_url))
-    stratum_server = ThreadedTCPServer(
-        ("127.0.0.1", args.stratum_port),
-        make_stratum_handler("127.0.0.1", args.datum_port),
+    gateway_server = ThreadedTCPServer(
+        ("127.0.0.1", args.gateway_port),
+        make_datum_gateway_handler("127.0.0.1", args.datum_port),
     )
 
     threads = [
         threading.Thread(target=rpc_server.serve_forever, daemon=True),
         threading.Thread(target=datum_server.serve_forever, daemon=True),
-        threading.Thread(target=stratum_server.serve_forever, daemon=True),
+        threading.Thread(target=gateway_server.serve_forever, daemon=True),
     ]
     for t in threads:
         t.start()
@@ -246,8 +251,8 @@ def main() -> None:
             {
                 "status": "ready",
                 "rpc": f"http://127.0.0.1:{args.rpc_port}",
-                "datum": f"127.0.0.1:{args.datum_port}",
-                "stratum": f"127.0.0.1:{args.stratum_port}",
+                "datum_pool": f"datum+tcp://127.0.0.1:{args.datum_port}",
+                "datum_gateway": f"datum+tcp://127.0.0.1:{args.gateway_port}",
                 "db_api": args.db_api_url,
             }
         ),
@@ -267,7 +272,7 @@ def main() -> None:
 
     rpc_server.shutdown()
     datum_server.shutdown()
-    stratum_server.shutdown()
+    gateway_server.shutdown()
 
 
 if __name__ == "__main__":

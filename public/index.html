@@ -22,7 +22,7 @@
         <span class="brand-divider" aria-hidden="true"></span>
         <span class="brand-wordmark">
           <span class="wordmark-title">Arc<span class="wordmark-xbt">XBT</span></span>
-          <span class="wordmark-sub">Arc Mining Pool · Blake2b-256 DATUM</span>
+          <span class="wordmark-sub">Arc Mining Pool · XBT Blake2b-256 DATUM</span>
         </span>
       </a>
 
@@ -39,7 +39,7 @@
       <span class="hero-eyebrow"><span class="hero-dot"></span> Mine. Earn. Decentralize.</span>
       <h1>Your node is the new bank. Your block is the new ledger.</h1>
       <p class="hero-lead">
-        Making Bitcoin mining more accessible through connected, decentralized infrastructure. Construct your own Blake2b-256 block templates locally via Bitcoin Knots 29.4.3+ and DATUM—with zero private keys and non-custodial coinbase settlement.
+        Making XBT mining more accessible through connected, decentralized DATUM infrastructure. Construct your own Blake2b-256 block templates locally via XBT Knots 29.4.3+ and DATUM—with zero private keys and non-custodial coinbase settlement.
       </p>
       <div class="tenets-row">
         <span class="tenet-pill"><strong>01</strong> Your node, your block.</span>
@@ -72,7 +72,7 @@
       <article class="metric-card">
         <span class="metric-label">Coinbase Maturity Period</span>
         <strong id="metric-maturity" class="metric-value">25,920 blks</strong>
-        <span class="metric-meta">~180 days · Knots 29.4.3+ (Blake2b-256)</span>
+        <span class="metric-meta">~180 days · XBT Knots 29.4.3+ (Blake2b-256)</span>
       </article>
     </section>
 
@@ -80,10 +80,10 @@
     <section class="panel" aria-labelledby="pathway-heading">
       <div class="panel-header">
         <div>
-          <h2 id="pathway-heading">Deploy Your Sovereign Node</h2>
+          <h2 id="pathway-heading">Deploy Your Sovereign XBT Node</h2>
           <p class="panel-subtitle">Choose your infrastructure pathway. Only your public XBT Bech32 address (<code>xbt1...</code>) is required—private keys never leave your wallet.</p>
         </div>
-        <span class="badge badge-accent">Block Template Sovereignty</span>
+        <span class="badge badge-accent">DATUM Block Template Sovereignty</span>
       </div>
 
       <div class="pathway-grid" role="radiogroup" aria-label="Node Infrastructure Pathway">
@@ -95,9 +95,9 @@
             </div>
             <div class="pathway-price">$0 <span>/ month (100% Free Script)</span></div>
             <ul class="pathway-list">
-              <li>Automated Bitcoin Knots 29.4.3+ (Blake2b-256) pruned node on macOS or Linux</li>
-              <li>Local <code>ratum-gateway</code> bound to loopback RPC (<code>127.0.0.1:8332</code>)</li>
-              <li>Direct block-template construction directly from your personal hardware</li>
+              <li>Automated XBT Knots 29.4.3+ (Blake2b-256) pruned node on macOS or Linux</li>
+              <li>Local <code>ratum-gateway</code> (DATUM) bound to loopback RPC (<code>127.0.0.1:8332</code>)</li>
+              <li>Direct Blake2b-256 DATUM block-template construction on your own hardware</li>
             </ul>
           </div>
           <div>
@@ -113,9 +113,9 @@
             </div>
             <div class="pathway-price">$15 <span>/ month after intro</span></div>
             <ul class="pathway-list">
-              <li>Automated Knots VPS across AWS, DigitalOcean, Hetzner, or Vultr</li>
+              <li>Automated XBT Knots VPS across AWS, DigitalOcean, Hetzner, or Vultr</li>
               <li>Dedicated <code>systemd</code> persistence &amp; UFW firewall isolation (RPC blocked)</li>
-              <li>24/7 private virtual node with remote Stratum routing</li>
+              <li>24/7 private virtual node with remote DATUM template routing</li>
             </ul>
           </div>
           <div style="display:flex;flex-direction:column;gap:8px;">
@@ -142,21 +142,21 @@
         <button id="copy-cmd-btn" class="btn btn-primary" type="button">[ COPY ]</button>
       </div>
 
-      <!-- Component D: Copyable Stratum & XBT Endpoint Pill -->
+      <!-- Component D: Copyable DATUM & XBT Endpoint Pill -->
       <div class="endpoint-pill">
         <div class="endpoint-text">
-          <span class="endpoint-caption">Local DATUM Stratum Endpoint (AxeOS / Bitaxe / ASIC / Hash Marketplaces)</span>
-          <span id="stratum-endpoint-url" class="endpoint-url">stratum+tcp://127.0.0.1:23334</span>
+          <span class="endpoint-caption">XBT Blake2b-256 DATUM Endpoint (Local Gateway / Hardware Miners / Hash Routing)</span>
+          <span id="datum-endpoint-url" class="endpoint-url">datum+tcp://127.0.0.1:23334</span>
         </div>
         <div class="endpoint-actions">
-          <button id="copy-stratum-btn" class="btn btn-secondary" type="button">[ COPY ]</button>
+          <button id="copy-datum-btn" class="btn btn-secondary" type="button">[ COPY ]</button>
           <button id="show-qr-btn" class="btn btn-secondary" type="button">[ SHOW QR CODE ]</button>
         </div>
       </div>
 
       <div class="fee-comparison">
         <span><strong id="fee-comparison-text">0.5% flat pool fee. Compare to legacy pools charging 2.50%.</strong></span>
-        <span class="mono">Max Block Weight: 785,000 · Non-Custodial Coinbase</span>
+        <span class="mono">Blake2b-256 · DATUM Templates · Max Block Weight: 785,000</span>
       </div>
     </section>
 
@@ -165,7 +165,7 @@
       <div class="panel-header">
         <div>
           <h2 id="stepper-heading">Node &amp; DATUM Pipeline Status</h2>
-          <p class="panel-subtitle">Your node constructed this block template. You control transaction inclusion.</p>
+          <p class="panel-subtitle">Your node constructed this Blake2b-256 DATUM block template. You control transaction inclusion.</p>
         </div>
         <button id="toggle-logs-btn" class="btn btn-secondary" type="button" aria-expanded="false">View Real-Time Technical Logs</button>
       </div>
@@ -174,22 +174,22 @@
         <div class="step-item complete" id="step-1">
           <span class="step-indicator" aria-hidden="true">&#10003;</span>
           <div class="step-meta">
-            <span class="step-title">Step 1: Knots Node Sync</span>
-            <span class="step-desc" id="step-1-desc">Knots 29.4.3+ · 100% synced</span>
+            <span class="step-title">Step 1: XBT Knots Node Sync</span>
+            <span class="step-desc" id="step-1-desc">XBT Knots 29.4.3+ · 100% synced</span>
           </div>
         </div>
         <div class="step-item complete" id="step-2">
           <span class="step-indicator" aria-hidden="true">&#10003;</span>
           <div class="step-meta">
             <span class="step-title">Step 2: DATUM Gateway</span>
-            <span class="step-desc" id="step-2-desc">Blake2b-256 templates active</span>
+            <span class="step-desc" id="step-2-desc">Blake2b-256 DATUM templates active</span>
           </div>
         </div>
         <div class="step-item active" id="step-3">
           <span class="step-indicator" aria-hidden="true">3</span>
           <div class="step-meta">
             <span class="step-title">Step 3: Miner Connected</span>
-            <span class="step-desc" id="step-3-desc">Streaming valid shares...</span>
+            <span class="step-desc" id="step-3-desc">Streaming valid Blake2b-256 shares...</span>
           </div>
         </div>
       </div>
@@ -207,14 +207,14 @@
     <section class="panel" aria-labelledby="blocks-heading">
       <div class="panel-header">
         <div>
-          <h2 id="blocks-heading">Mined Blocks &amp; 180-Day Coinbase Maturity Period</h2>
+          <h2 id="blocks-heading">Mined XBT Blocks &amp; 180-Day Coinbase Maturity Period</h2>
           <p class="panel-subtitle">Protocol block subsidies active from height 979,919 unlock after 25,920 confirmed blocks (~180 days).</p>
         </div>
         <span class="badge badge-maturing">25,920-Block Maturity Rule</span>
       </div>
 
       <div class="maturity-callout">
-        <strong>Why 25,920 blocks?</strong> Pooled DATUM block templates follow the XBT Bitcoin Knots 29.4.3+ Coinbase Maturity Period to prevent chain-reorg balance invalidation. All rewards settle directly and non-custodially to your <code>xbt1...</code> address.
+        <strong>Why 25,920 blocks?</strong> Pooled DATUM block templates follow the XBT Knots 29.4.3+ Coinbase Maturity Period to prevent chain-reorg balance invalidation. All XBT rewards settle directly and non-custodially to your <code>xbt1...</code> address.
       </div>
 
       <div class="table-wrap">
@@ -222,7 +222,7 @@
           <thead>
             <tr>
               <th>Height</th>
-              <th>Blake2b Block Hash</th>
+              <th>Blake2b-256 Block Hash</th>
               <th>Protocol Subsidy + Fees</th>
               <th>Unlock Height</th>
               <th>Maturity Progress</th>
@@ -240,8 +240,8 @@
     <section class="panel" aria-labelledby="workers-heading">
       <div class="panel-header">
         <div>
-          <h2 id="workers-heading">Connected Workers (10-Minute Trailing)</h2>
-          <p class="panel-subtitle">Sovereign hashrate calculated from trailing valid Blake2b-256 share difficulty sums.</p>
+          <h2 id="workers-heading">Connected XBT Workers (10-Minute Trailing)</h2>
+          <p class="panel-subtitle">Sovereign hashrate calculated from trailing valid Blake2b-256 DATUM share difficulty sums.</p>
         </div>
         <form id="miner-filter-form" class="filter-form">
           <input id="miner-filter-input" type="text" placeholder="Filter by xbt1... address" spellcheck="false" />
@@ -271,31 +271,31 @@
       <div class="verify-top">
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
           <span class="badge badge-healthy"><span class="status-dot"></span> Verify, Never Trust</span>
-          <span class="badge mono">v0.2.0-knots-datum</span>
+          <span class="badge mono">v0.2.0-xbt-blake2b-datum</span>
           <span style="font-size:12px;color:var(--text-secondary);">Installer checksum: <code>client-onboarding/connect-to-pool.sh</code></span>
         </div>
         <a class="btn btn-secondary" href="https://github.com/johanf11/Arc_Mining_MVP" target="_blank" rel="noopener noreferrer">Inspect GitHub Source &rarr;</a>
       </div>
 
       <div class="verify-hash-row">
-        <code id="installer-sha256" class="verify-hash">SHA-256: 5ac7d54d4ac7d4cadd509aa59b8c2862b68d323d48e1440ec33ad482bf247960</code>
+        <code id="installer-blake2b" class="verify-hash">BLAKE2b-256: cadf10c965761e2f7c0eb2b15a99edfadc5a9521f3c82c288d961a6f37e89c81</code>
         <button id="copy-hash-btn" class="btn btn-secondary" type="button">[ Copy Hash ]</button>
       </div>
 
       <div class="footer-meta">
-        <span>ArcXBT &amp; Arc Mining Pool · Powering the Bitcoin Network.</span>
+        <span>ArcXBT &amp; Arc Mining Pool · Powering the XBT Network.</span>
         <span>Cloud-Portable: Vercel (Prototyping) &amp; AWS (Foundational Infrastructure)</span>
       </div>
     </footer>
   </main>
 
-  <!-- QR Code Modal for AxeOS / Bitaxe -->
+  <!-- QR Code Modal for DATUM Endpoint -->
   <div id="qr-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="qr-modal-title">
     <div class="modal-card">
       <div class="panel-header" style="margin:0;">
         <div>
-          <h3 id="qr-modal-title" style="margin:0;font-size:16px;">Stratum Endpoint QR</h3>
-          <p class="panel-subtitle">Scan with AxeOS / Bitaxe camera</p>
+          <h3 id="qr-modal-title" style="margin:0;font-size:16px;">DATUM Endpoint QR</h3>
+          <p class="panel-subtitle">Scan to configure your XBT Blake2b-256 miner</p>
         </div>
         <button id="close-qr-btn" class="btn btn-secondary" type="button">Close</button>
       </div>

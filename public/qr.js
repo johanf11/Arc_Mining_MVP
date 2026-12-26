@@ -1,6 +1,6 @@
 /**
- * Minimal zero-dependency QR Code (Byte mode, ECC Level L, Version 2-4) SVG renderer.
- * Produces crisp, unblurred SVG QR matrices suitable for AxeOS / Bitaxe camera scanning.
+ * Minimal zero-dependency QR Code (Byte mode, ECC Level L, Version 2-5) SVG renderer.
+ * Produces crisp, unblurred SVG QR matrices suitable for XBT Blake2b-256 DATUM miner scanning.
  */
 
 const GF_EXP = new Uint8Array(512);
@@ -202,5 +202,5 @@ export function renderQrSvg(text, pxSize = 220) {
       }
     }
   }
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${pxSize}" height="${pxSize}" viewBox="0 0 ${total} ${total}" shape-rendering="crispEdges" role="img" aria-label="Stratum Endpoint QR Code"><rect width="${total}" height="${total}" fill="#FFFFFF"/><g fill="#0C0D0F">${rects.join("")}</g></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${pxSize}" height="${pxSize}" viewBox="0 0 ${total} ${total}" shape-rendering="crispEdges" role="img" aria-label="DATUM Endpoint QR Code"><rect width="${total}" height="${total}" fill="#FFFFFF"/><g fill="#0C0D0F">${rects.join("")}</g></svg>`;
 }

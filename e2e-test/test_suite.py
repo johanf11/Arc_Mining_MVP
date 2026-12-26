@@ -1,7 +1,6 @@
-"""Unit and live HTTP integration tests for Arc Mining Pool (XBT Blake2b-256).
+"""Unit and live HTTP integration tests for Arc Mining Pool (XBT Blake2b-256 DATUM).
 
-Runs via `python3 -m unittest -v e2e-test/test_suite.py` (no external httpx
-dependency required) or `pytest` when fastapi/uvicorn are in the active venv.
+Runs via `python3 -m unittest -v e2e-test/test_suite.py`.
 """
 
 from __future__ import annotations
@@ -92,12 +91,12 @@ class _LiveAppServer:
 
 
 class TestXbtPowAndMaturity(unittest.TestCase):
-    def test_blake2b_header_hash_differs_from_sha256d(self) -> None:
+    def test_blake2b_header_hash_matches_canonical_digest(self) -> None:
         header = bytes(range(80))
         b2_hex = blake2b_header_hash_hex(header)
-        sha256d_hex = hashlib.sha256(hashlib.sha256(header).digest()).digest()[::-1].hex()
+        expected = hashlib.blake2b(header, digest_size=32).digest()[::-1].hex()
         self.assertEqual(len(b2_hex), 64)
-        self.assertNotEqual(b2_hex, sha256d_hex)
+        self.assertEqual(b2_hex, expected)
 
     def test_validate_xbt_bech32_address(self) -> None:
         self.assertTrue(validate_xbt_address(VALID_MINER))
@@ -113,12 +112,12 @@ class TestXbtPowAndMaturity(unittest.TestCase):
             miner_address=VALID_MINER,
             pool_treasury_address=VALID_POOL,
             charity_address=VALID_CHARITY,
-            pool_fee_percent=1.5,
+            pool_fee_percent=0.5,
             charity_split_percent=0.5,
         )
         by_role = {s.role: s for s in splits}
         self.assertEqual(sum(s.satoshis for s in splits), reward)
-        self.assertEqual(by_role["pool_fee"].satoshis, round(reward * 0.015))
+        self.assertEqual(by_role["pool_fee"].satoshis, round(reward * 0.005))
         self.assertEqual(by_role["charity_dev"].satoshis, round(reward * 0.005))
         self.assertEqual(
             by_role["miner"].satoshis,
@@ -173,6 +172,7 @@ class TestDbLoggerAPI(unittest.TestCase):
 
                 status, stats = _http_json(f"{srv.base_url}/api/stats")
                 self.assertEqual(status, 200)
+                self.assertEqual(stats["network"]["template_protocol"], "datum")
                 self.assertEqual(stats["pool"]["active_workers"], 1)
                 self.assertGreater(stats["pool"]["total_hashrate_hs"], 0)
                 self.assertEqual(stats["blocks"][0]["maturity_block_height"], block_height + 25_920)

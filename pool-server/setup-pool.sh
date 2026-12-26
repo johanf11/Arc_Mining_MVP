@@ -4,9 +4,9 @@
 # =============================================================================
 # Provisions a sovereign XBT (Blake2b-256) DATUM mining pool backend:
 #   - Installs system build & runtime dependencies
-#   - Fetches/installs Bitcoin Knots 29.4.3+ (Blake2b fork) enforcing
-#     blockmaxweight=785000 and the 25,920-block (~180-day) maturity rule
-#   - Generates loopback-only bitcoin.conf with random RPC credentials
+#   - Fetches/installs XBT Knots 29.4.3+ (Blake2b-256) enforcing
+#     blockmaxweight=785000 and the 25,920-block (~180-day) maturity period
+#   - Generates loopback-only knots.conf with random RPC credentials
 #   - Configures UFW firewall (allows ONLY DATUM TCP 23335 & SSH 22; blocks RPC 8332)
 #   - Provisions systemd services: xbt-knots.service, xbt-pool.service, xbt-db-logger.service
 #
@@ -24,7 +24,7 @@ DATA_DIR="${DATA_DIR:-/var/lib/arc-pool}"
 CONFIG_DIR="${CONFIG_DIR:-/etc/arc-pool}"
 KNOTS_VERSION="${KNOTS_VERSION:-29.4.3}"
 KNOTS_DOWNLOAD_URL="${KNOTS_DOWNLOAD_URL:-}"
-KNOTS_SHA256="${KNOTS_SHA256:-}"
+KNOTS_BLAKE2B="${KNOTS_BLAKE2B:-}"
 DATUM_PORT="${DATUM_PORT:-23335}"
 RPC_PORT="${RPC_PORT:-8332}"
 API_PORT="${API_PORT:-8080}"
@@ -41,11 +41,11 @@ Usage: sudo ./setup-pool.sh [options]
 
 Options:
   --dry-run                Validate environment and render configs without mutating the host
-  --data-dir <path>        Pool & blockchain data directory (default: /var/lib/arc-pool)
+  --data-dir <path>        Pool & XBT chain data directory (default: /var/lib/arc-pool)
   --config-dir <path>      Pool configuration directory (default: /etc/arc-pool)
   --datum-port <port>      Public DATUM TCP port (default: 23335)
-  --knots-url <url>        Optional verified release tarball URL for Bitcoin Knots 29.4.3+ Blake2b
-  --knots-sha256 <hash>    Expected SHA-256 checksum for --knots-url
+  --knots-url <url>        Optional verified release tarball URL for XBT Knots 29.4.3+ Blake2b-256
+  --knots-blake2b <hash>   Expected 64-hex BLAKE2b-256 checksum for --knots-url
   --no-ufw                 Skip UFW configuration (e.g., when AWS Security Groups manage ingress)
   -h, --help               Show this help message
 EOF
@@ -53,15 +53,15 @@ EOF
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --dry-run)      DRY_RUN="true"; shift ;;
-    --data-dir)     DATA_DIR="$2"; shift 2 ;;
-    --config-dir)   CONFIG_DIR="$2"; shift 2 ;;
-    --datum-port)   DATUM_PORT="$2"; shift 2 ;;
-    --knots-url)    KNOTS_DOWNLOAD_URL="$2"; shift 2 ;;
-    --knots-sha256) KNOTS_SHA256="$2"; shift 2 ;;
-    --no-ufw)       ENABLE_UFW="false"; shift ;;
-    -h|--help)      usage; exit 0 ;;
-    *)              err "Unknown argument: $1" ;;
+    --dry-run)       DRY_RUN="true"; shift ;;
+    --data-dir)      DATA_DIR="$2"; shift 2 ;;
+    --config-dir)    CONFIG_DIR="$2"; shift 2 ;;
+    --datum-port)    DATUM_PORT="$2"; shift 2 ;;
+    --knots-url)     KNOTS_DOWNLOAD_URL="$2"; shift 2 ;;
+    --knots-blake2b) KNOTS_BLAKE2B="$2"; shift 2 ;;
+    --no-ufw)        ENABLE_UFW="false"; shift ;;
+    -h|--help)       usage; exit 0 ;;
+    *)               err "Unknown argument: $1" ;;
   esac
 done
 
@@ -122,38 +122,52 @@ create_service_user() {
   run_cmd chown -R "$POOL_USER:$POOL_USER" "$DATA_DIR" "$CONFIG_DIR" /opt/arc-pool
 }
 
+verify_blake2b_256() {
+  local file_path="$1"
+  local expected="$2"
+  local actual
+  if command -v b2sum >/dev/null 2>&1; then
+    actual="$(b2sum -l 256 "$file_path" | awk '{print $1}')"
+  else
+    actual="$(python3 -c 'import hashlib, pathlib, sys; print(hashlib.blake2b(pathlib.Path(sys.argv[1]).read_bytes(), digest_size=32).hexdigest())' "$file_path")"
+  fi
+  if [[ "$actual" != "$expected" ]]; then
+    err "BLAKE2b-256 checksum mismatch for ${file_path}: expected ${expected}, got ${actual}"
+  fi
+  log "Verified BLAKE2b-256 checksum: ${actual}"
+}
+
 install_knots_blake2b() {
-  log "Checking Bitcoin Knots ${KNOTS_VERSION}+ (Blake2b-256 fork)..."
-  if command -v bitcoind >/dev/null 2>&1; then
-    log "Found existing bitcoind: $(bitcoind --version | head -n 1)"
+  log "Checking XBT Knots ${KNOTS_VERSION}+ (Blake2b-256)..."
+  if command -v xbt-knotsd >/dev/null 2>&1; then
+    log "Found existing xbt-knotsd: $(xbt-knotsd --version | head -n 1)"
     return 0
   fi
 
   if [[ -n "$KNOTS_DOWNLOAD_URL" ]]; then
-    local tmp_tar="/tmp/bitcoin-knots-blake2b-${KNOTS_VERSION}.tar.gz"
-    log "Downloading verified Bitcoin Knots Blake2b release from ${KNOTS_DOWNLOAD_URL}..."
+    local tmp_tar="/tmp/xbt-knots-blake2b-${KNOTS_VERSION}.tar.gz"
+    log "Downloading verified XBT Knots Blake2b-256 release from ${KNOTS_DOWNLOAD_URL}..."
     run_cmd curl -fsSL "$KNOTS_DOWNLOAD_URL" -o "$tmp_tar"
-    if [[ -n "$KNOTS_SHA256" && "$DRY_RUN" != "true" ]]; then
-      echo "${KNOTS_SHA256}  ${tmp_tar}" | sha256sum -c -
+    if [[ -n "$KNOTS_BLAKE2B" && "$DRY_RUN" != "true" ]]; then
+      verify_blake2b_256 "$tmp_tar" "$KNOTS_BLAKE2B"
     fi
-    run_cmd tar -xzf "$tmp_tar" -C /usr/local/bin --strip-components=2 --wildcards '*/bin/bitcoind' '*/bin/bitcoin-cli'
+    run_cmd tar -xzf "$tmp_tar" -C /usr/local/bin --strip-components=2
     run_cmd rm -f "$tmp_tar"
   else
-    warn "KNOTS_DOWNLOAD_URL not provided and bitcoind not found in PATH."
-    warn "Install Bitcoin Knots ${KNOTS_VERSION}+ (Blake2b fork) into /usr/local/bin/bitcoind before starting xbt-knots.service."
-    warn "IMPORTANT: Standard SHA-256 Bitcoin Core/Knots binaries are incompatible with XBT Blake2b-256 PoW."
+    warn "KNOTS_DOWNLOAD_URL not provided and xbt-knotsd not found in PATH."
+    warn "Install XBT Knots ${KNOTS_VERSION}+ (Blake2b-256) into /usr/local/bin/xbt-knotsd before starting xbt-knots.service."
   fi
 }
 
-configure_bitcoin_conf() {
-  local conf_path="$DATA_DIR/knots/bitcoin.conf"
+configure_knots_conf() {
+  local conf_path="$DATA_DIR/knots/xbt-knots.conf"
   local rpc_user="arc_xbt_rpc"
   local rpc_pass
   rpc_pass="$(openssl rand -hex 32)"
 
-  log "Writing loopback-isolated bitcoin.conf -> ${conf_path}"
+  log "Writing loopback-isolated xbt-knots.conf -> ${conf_path}"
   if [[ "$DRY_RUN" == "true" ]]; then
-    log "[DRY-RUN] Would write bitcoin.conf (server=1, rpcbind=127.0.0.1, rpcport=${RPC_PORT}, blockmaxweight=785000, txindex=1)"
+    log "[DRY-RUN] Would write xbt-knots.conf (server=1, rpcbind=127.0.0.1, rpcport=${RPC_PORT}, blockmaxweight=785000, txindex=1)"
     return 0
   fi
 
@@ -163,9 +177,9 @@ configure_bitcoin_conf() {
   fi
 
   cat > "$conf_path" <<EOF
-# XBT (Blake2b-256) Bitcoin Knots ${KNOTS_VERSION}+ Configuration
+# XBT (Blake2b-256) Knots ${KNOTS_VERSION}+ Node Configuration
 # Generated by Arc Mining Pool setup-pool.sh
-# Consensus note: 25,920-block (~180-day) coinbase maturity active from block 979,919.
+# Consensus note: 25,920-block (~180-day) coinbase maturity period active from block 979,919.
 
 server=1
 daemon=0
@@ -210,8 +224,8 @@ configure_ufw() {
   run_cmd ufw default deny incoming
   run_cmd ufw default allow outgoing
   run_cmd ufw allow "${SSH_PORT}/tcp" comment "SSH administration"
-  run_cmd ufw allow "${DATUM_PORT}/tcp" comment "Arc Pool DATUM Blake2b ingress"
-  run_cmd ufw deny "${RPC_PORT}/tcp" comment "Block external Bitcoin Knots RPC"
+  run_cmd ufw allow "${DATUM_PORT}/tcp" comment "Arc Pool DATUM Blake2b-256 ingress"
+  run_cmd ufw deny "${RPC_PORT}/tcp" comment "Block external XBT Knots RPC"
   run_cmd ufw --force enable
 }
 
@@ -224,7 +238,7 @@ install_systemd_units() {
 
   cat > /etc/systemd/system/xbt-knots.service <<EOF
 [Unit]
-Description=XBT Blake2b Bitcoin Knots ${KNOTS_VERSION}+ Node
+Description=XBT Blake2b-256 Knots ${KNOTS_VERSION}+ Node
 After=network-online.target
 Wants=network-online.target
 
@@ -232,7 +246,7 @@ Wants=network-online.target
 Type=simple
 User=${POOL_USER}
 Group=${POOL_USER}
-ExecStart=/usr/local/bin/bitcoind -datadir=${DATA_DIR}/knots -conf=${DATA_DIR}/knots/bitcoin.conf
+ExecStart=/usr/local/bin/xbt-knotsd -datadir=${DATA_DIR}/knots -conf=${DATA_DIR}/knots/xbt-knots.conf
 Restart=on-failure
 RestartSec=10
 LimitNOFILE=65535
@@ -268,7 +282,7 @@ EOF
 
   cat > /etc/systemd/system/xbt-pool.service <<EOF
 [Unit]
-Description=Arc Mining Pool Blake2b DATUM Server (ratum-pool)
+Description=Arc Mining Pool Blake2b-256 DATUM Server (ratum-pool)
 After=xbt-knots.service xbt-db-logger.service
 Requires=xbt-db-logger.service
 
@@ -291,10 +305,10 @@ EOF
   systemctl daemon-reload
   systemctl enable xbt-knots.service xbt-db-logger.service xbt-pool.service
   systemctl restart xbt-db-logger.service
-  if command -v bitcoind >/dev/null 2>&1; then
+  if command -v xbt-knotsd >/dev/null 2>&1; then
     systemctl restart xbt-knots.service
   else
-    warn "xbt-knots.service enabled but not started because /usr/local/bin/bitcoind is not installed yet."
+    warn "xbt-knots.service enabled but not started because /usr/local/bin/xbt-knotsd is not installed yet."
   fi
   if command -v ratum-pool >/dev/null 2>&1; then
     systemctl restart xbt-pool.service
@@ -308,7 +322,7 @@ main() {
   install_dependencies
   create_service_user
   install_knots_blake2b
-  configure_bitcoin_conf
+  configure_knots_conf
   install_db_logger
   configure_ufw
   install_systemd_units

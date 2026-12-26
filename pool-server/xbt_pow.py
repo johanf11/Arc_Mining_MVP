@@ -1,8 +1,7 @@
 """Canonical XBT (Blake2b-256) PoW, coinbase split, and maturity primitives.
 
-XBT enforces Blake2b-256 Proof-of-Work (replacing Bitcoin's double SHA-256)
-and a ~180-day (25,920-block) coinbase maturity window starting at block
-979,919 under Bitcoin Knots 29.4.3+.
+XBT enforces Blake2b-256 Proof-of-Work and a ~180-day (25,920-block)
+coinbase maturity period starting at block 979,919 under XBT Knots 29.4.3+.
 """
 
 from __future__ import annotations
@@ -11,7 +10,7 @@ import hashlib
 import re
 from dataclasses import dataclass
 
-# Consensus parameters (Bitcoin Knots 29.4.3+ Blake2b fork)
+# Consensus parameters (XBT Knots 29.4.3+ Blake2b-256)
 POW_ALGORITHM = "blake2b-256"
 KNOTS_MIN_VERSION = "29.4.3"
 BLOCK_MAX_WEIGHT = 785_000
@@ -37,11 +36,7 @@ def blake2b_256(data: bytes) -> bytes:
 
 
 def blake2b_header_hash_hex(header_bytes: bytes) -> str:
-    """Compute big-endian display hex of an 80-byte XBT block header using Blake2b-256.
-
-    Upstream SHA-256 datum_gateway implementations evaluate SHA256d and fail
-    with `high-hash` / `invalid-pow` on XBT. This helper uses native Blake2b-256.
-    """
+    """Compute big-endian display hex of an 80-byte XBT block header using Blake2b-256."""
     if len(header_bytes) != 80:
         raise ValueError(f"Block header must be exactly 80 bytes, got {len(header_bytes)}")
     digest = blake2b_256(header_bytes)
@@ -65,7 +60,7 @@ def hash_meets_difficulty(header_bytes: bytes, difficulty: float) -> bool:
 def compute_maturity_height(block_height: int) -> int:
     """Return the block height at which coinbase outputs become spendable.
 
-    Active from block 979,919 under Bitcoin Knots 29.4.3+: height + 25,920 (~180 days).
+    Active from block 979,919 under XBT Knots 29.4.3+: height + 25,920 (~180 days).
     """
     if block_height < 0:
         raise ValueError("block_height must be non-negative")
@@ -73,7 +68,7 @@ def compute_maturity_height(block_height: int) -> int:
 
 
 def estimate_maturity_days(blocks_remaining: int) -> float:
-    """Estimate remaining lockup days at the nominal 10-minute (600s) block interval."""
+    """Estimate remaining maturity period in days at the nominal 10-minute (600s) block interval."""
     if blocks_remaining <= 0:
         return 0.0
     return round((blocks_remaining * TARGET_BLOCK_INTERVAL_SECONDS) / 86_400.0, 2)
@@ -92,7 +87,7 @@ def compute_coinbase_splits(
     miner_address: str,
     pool_treasury_address: str,
     charity_address: str,
-    pool_fee_percent: float = 1.5,
+    pool_fee_percent: float = 0.5,
     charity_split_percent: float = 0.5,
 ) -> list[CoinbaseOutput]:
     """Build non-custodial multi-output coinbase allocations (miner + pool fee + charity).

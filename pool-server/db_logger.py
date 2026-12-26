@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Arc Mining Pool — High-Throughput SQLite Event Ingestion & REST API Exporter.
 
-Tracks Blake2b-256 DATUM share submissions, mined blocks with ~180-day
-(25,920-block) coinbase maturity schedules under Bitcoin Knots 29.4.3+,
+Tracks Blake2b-256 DATUM share submissions, mined XBT blocks with ~180-day
+(25,920-block) coinbase maturity periods under XBT Knots 29.4.3+,
 and 10-minute trailing worker hashrates.
 
 Designed for deployment on AWS (EC2/ECS/App Runner) and consumption by
@@ -426,6 +426,7 @@ class PoolDatabase:
                 "network": {
                     "chain": "xbt-mainnet",
                     "pow_algorithm": POW_ALGORITHM,
+                    "template_protocol": "datum",
                     "knots_min_version": KNOTS_MIN_VERSION,
                     "block_max_weight": BLOCK_MAX_WEIGHT,
                     "coinbase_maturity_blocks": COINBASE_MATURITY_BLOCKS,
@@ -442,7 +443,7 @@ class PoolDatabase:
                     "blocks_mined": len(blocks),
                     "trailing_window_seconds": TRAILING_WINDOW_SECONDS,
                     "datum_endpoint": f"{os.getenv('ARC_POOL_DATUM_HOST', 'pool.arcxbt.example')}:{os.getenv('ARC_POOL_DATUM_PORT', '23335')}",
-                    "pool_fee_percent": float(os.getenv("ARC_POOL_FEE_PERCENT", "1.5")),
+                    "pool_fee_percent": float(os.getenv("ARC_POOL_FEE_PERCENT", "0.5")),
                     "charity_split_percent": float(os.getenv("ARC_POOL_CHARITY_PERCENT", "0.5")),
                 },
                 "workers": workers,

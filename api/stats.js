@@ -54,6 +54,7 @@ function buildPrototypePayload(minerFilter) {
     network: {
       chain: "xbt-mainnet",
       pow_algorithm: "blake2b-256",
+      template_protocol: "datum",
       knots_min_version: "29.4.3",
       block_max_weight: 785000,
       coinbase_maturity_blocks: maturityBlocks,

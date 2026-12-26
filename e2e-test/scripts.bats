@@ -18,7 +18,7 @@ teardown() {
   [[ "$output" == *"Invalid XBT Bech32 payout address"* ]]
 }
 
-@test "connect-to-pool.sh generates local bitcoin.conf and gateway.toml" {
+@test "connect-to-pool.sh generates local xbt-knots.conf and DATUM gateway.toml" {
   run bash "$REPO_ROOT/client-onboarding/connect-to-pool.sh" \
     --mode local \
     --address "$VALID_ADDR" \
@@ -26,12 +26,13 @@ teardown() {
     --config-dir "$TEST_TMP/arc" \
     --no-launch
   [ "$status" -eq 0 ]
-  [ -f "$TEST_TMP/arc/knots/bitcoin.conf" ]
+  [ -f "$TEST_TMP/arc/knots/xbt-knots.conf" ]
   [ -f "$TEST_TMP/arc/gateway.toml" ]
-  grep -q "blockmaxweight=785000" "$TEST_TMP/arc/knots/bitcoin.conf"
-  grep -q "rpcbind=127.0.0.1" "$TEST_TMP/arc/knots/bitcoin.conf"
-  grep -q "prune=550" "$TEST_TMP/arc/knots/bitcoin.conf"
+  grep -q "blockmaxweight=785000" "$TEST_TMP/arc/knots/xbt-knots.conf"
+  grep -q "rpcbind=127.0.0.1" "$TEST_TMP/arc/knots/xbt-knots.conf"
+  grep -q "prune=550" "$TEST_TMP/arc/knots/xbt-knots.conf"
   grep -q "coinbase_address = \"$VALID_ADDR\"" "$TEST_TMP/arc/gateway.toml"
+  grep -q "template_protocol = \"datum\"" "$TEST_TMP/arc/gateway.toml"
   grep -q "bind_addr = \"127.0.0.1:23334\"" "$TEST_TMP/arc/gateway.toml"
 }
 
@@ -53,7 +54,7 @@ teardown() {
   [[ "$output" == *"Pool server provisioning complete."* ]]
 }
 
-@test "Vercel api/stats.js returns prototype payload when POOL_API_URL is unset" {
+@test "Vercel api/stats.js returns Blake2b-256 DATUM prototype payload when POOL_API_URL is unset" {
   run node --input-type=module -e "
     import handler from '$REPO_ROOT/api/stats.js';
     let code = 0, body = null;
@@ -66,7 +67,8 @@ teardown() {
     if (code !== 200) process.exit(1);
     if (body.mode !== 'prototype') process.exit(2);
     if (body.network.pow_algorithm !== 'blake2b-256') process.exit(3);
-    if (body.network.coinbase_maturity_blocks !== 25920) process.exit(4);
+    if (body.network.template_protocol !== 'datum') process.exit(4);
+    if (body.network.coinbase_maturity_blocks !== 25920) process.exit(5);
     console.log('VERCEL_BFF_OK');
   "
   [ "$status" -eq 0 ]
