@@ -1,0 +1,295 @@
+"""Adapter translating `iohzrd/ratum` (`ratum-prime`) `/stats.json` & `/block.json`
+into the canonical Arc Mining Pool `/api/stats` telemetry schema.
+
+Supports:
+  - Standard `ratum-prime` `--stats-listen` JSON payloads (hashrate, workers/clients/miners,
+    valid/invalid shares, tip height, blocks).
+  - Enforces XBT Knots 29.4.3+ Blake2b-256 metadata and 25,920-block (~180-day)
+    Coinbase Maturity Period calculations on all reported blocks.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import os
+import time
+import urllib.error
+import urllib.request
+from typing import Any
+
+from xbt_pow import (
+    BLOCK_MAX_WEIGHT,
+    COINBASE_MATURITY_ACTIVATION_HEIGHT,
+    COINBASE_MATURITY_BLOCKS,
+    KNOTS_MIN_VERSION,
+    POW_ALGORITHM,
+    compute_maturity_height,
+    estimate_maturity_days,
+    validate_xbt_address,
+)
+
+
+def _split_user_worker(raw_user: str) -> tuple[str, str]:
+    """Split `<address>.<worker>` (with optional `~modifier`) into `(address, worker_name)`."""
+    clean = (raw_user or "").strip()
+    if "~" in clean:
+        clean = clean.split("~", 1)[0]
+    if "." in clean:
+        addr, worker = clean.split(".", 1)
+        return addr.strip(), (worker.strip() or "default")
+    return clean, "default"
+
+
+def _to_float(value: Any, default: float = 0.0) -> float:
+    try:
+        num = float(value)
+        return num if math.isfinite(num) else default
+    except (TypeError, ValueError):
+        return default
+
+
+def _to_int(value: Any, default: int = 0) -> int:
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return default
+
+
+def adapt_ratum_prime_stats(
+    raw_stats: dict[str, Any],
+    raw_blocks: list[dict[str, Any]] | dict[str, Any] | None = None,
+    miner_address: str | None = None,
+    *,
+    allow_legacy_xbt: bool = False,
+) -> dict[str, Any]:
+    """Normalize a `ratum-prime` `/stats.json` (and optional `/block.json`) response
+    into Arc Mining Pool's canonical `/api/stats` response structure.
+    """
+    now_ts = time.time()
+    tip_height = _to_int(
+        raw_stats.get("current_tip_height")
+        or raw_stats.get("tip_height")
+        or raw_stats.get("height")
+        or raw_stats.get("block_height"),
+        0,
+    )
+
+    raw_workers = (
+        raw_stats.get("workers")
+        or raw_stats.get("miners")
+        or raw_stats.get("clients")
+        or []
+    )
+    if isinstance(raw_workers, dict):
+        # Some ratum-prime builds key workers by username string
+        expanded = []
+        for user_key, entry in raw_workers.items():
+            if isinstance(entry, dict):
+                merged = dict(entry)
+                merged.setdefault("username", user_key)
+                expanded.append(merged)
+        raw_workers = expanded
+
+    normalized_filter = miner_address.strip().lower() if miner_address else None
+    workers: list[dict[str, Any]] = []
+    total_hs = 0.0
+    total_valid = 0
+    total_invalid = 0
+
+    for item in raw_workers if isinstance(raw_workers, list) else []:
+        if not isinstance(item, dict):
+            continue
+        if item.get("miner_address"):
+            addr = str(item["miner_address"]).strip()
+            worker_name = str(item.get("worker_name") or item.get("worker") or "default").strip()
+        else:
+            addr, worker_name = _split_user_worker(
+                str(item.get("username") or item.get("user") or item.get("address") or "")
+            )
+        if not validate_xbt_address(addr, allow_legacy_xbt=allow_legacy_xbt):
+            continue
+        if normalized_filter and addr.lower() != normalized_filter:
+            continue
+
+        if "hashrate_hs" in item:
+            hs = max(0.0, _to_float(item.get("hashrate_hs")))
+        elif "hashrate_ths" in item:
+            hs = max(0.0, _to_float(item.get("hashrate_ths"))) * 1e12
+        else:
+            hs = max(0.0, _to_float(item.get("hashrate")))
+
+        valid_cnt = max(
+            0,
+            _to_int(
+                item.get("valid_shares_10m")
+                if item.get("valid_shares_10m") is not None
+                else item.get("valid_shares")
+                if item.get("valid_shares") is not None
+                else item.get("shares_accepted"),
+                0,
+            ),
+        )
+        invalid_cnt = max(
+            0,
+            _to_int(
+                item.get("invalid_shares_10m")
+                if item.get("invalid_shares_10m") is not None
+                else item.get("invalid_shares")
+                if item.get("invalid_shares") is not None
+                else item.get("shares_rejected"),
+                0,
+            ),
+        )
+        last_ts = _to_float(item.get("last_share_ts") or item.get("last_share"), now_ts)
+
+        total_hs += hs
+        total_valid += valid_cnt
+        total_invalid += invalid_cnt
+        workers.append(
+            {
+                "miner_address": addr,
+                "worker_name": worker_name or "default",
+                "hashrate_hs": round(hs, 2),
+                "hashrate_ths": round(hs / 1e12, 6),
+                "valid_shares_10m": valid_cnt,
+                "invalid_shares_10m": invalid_cnt,
+                "last_share_ts": last_ts,
+            }
+        )
+
+    # Fall back to aggregate pool hashrate if ratum-prime only reports top-level totals
+    if not workers and not normalized_filter:
+        top_hs = max(0.0, _to_float(raw_stats.get("hashrate_hs") or raw_stats.get("hashrate")))
+        if top_hs > 0:
+            total_hs = top_hs
+        total_valid = max(
+            0,
+            _to_int(raw_stats.get("valid_shares_10m") or raw_stats.get("shares_accepted"), 0),
+        )
+        total_invalid = max(
+            0,
+            _to_int(raw_stats.get("invalid_shares_10m") or raw_stats.get("shares_rejected"), 0),
+        )
+
+    # Normalize blocks from raw_blocks (/block.json) or raw_stats["blocks"]
+    block_source: list[Any] = []
+    if isinstance(raw_blocks, list):
+        block_source = raw_blocks
+    elif isinstance(raw_blocks, dict):
+        if isinstance(raw_blocks.get("blocks"), list):
+            block_source = raw_blocks["blocks"]
+        elif "height" in raw_blocks:
+            block_source = [raw_blocks]
+    elif isinstance(raw_stats.get("blocks"), list):
+        block_source = raw_stats["blocks"]
+
+    blocks: list[dict[str, Any]] = []
+    for blk in block_source:
+        if not isinstance(blk, dict):
+            continue
+        height = _to_int(blk.get("height"), -1)
+        if height < 0:
+            continue
+        addr = str(blk.get("miner_address") or blk.get("address") or "").strip()
+        if not addr and blk.get("username"):
+            addr, _ = _split_user_worker(str(blk["username"]))
+        if normalized_filter and addr.lower() != normalized_filter:
+            continue
+
+        maturity_height = _to_int(blk.get("maturity_block_height"), compute_maturity_height(height))
+        effective_tip = max(tip_height, height)
+        remaining = max(0, maturity_height - effective_tip)
+        matured = bool(blk.get("matured_status")) or remaining == 0
+        progress_pct = round(
+            min(
+                100.0,
+                ((COINBASE_MATURITY_BLOCKS - remaining) / COINBASE_MATURITY_BLOCKS) * 100.0,
+            ),
+            2,
+        )
+        reward_xbt = _to_float(
+            blk.get("reward_xbt") if blk.get("reward_xbt") is not None else blk.get("reward"),
+            3.125,
+        )
+        blocks.append(
+            {
+                "height": height,
+                "hash": str(blk.get("hash") or ""),
+                "miner_address": addr,
+                "reward_xbt": reward_xbt,
+                "maturity_block_height": maturity_height,
+                "matured_status": matured,
+                "blocks_until_mature": remaining,
+                "estimated_days_until_mature": estimate_maturity_days(remaining),
+                "maturity_progress_percent": progress_pct,
+                "timestamp": _to_float(blk.get("timestamp"), now_ts),
+            }
+        )
+
+    blocks.sort(key=lambda b: b["height"], reverse=True)
+
+    return {
+        "status": "ok",
+        "mode": "live",
+        "source": "ratum-prime",
+        "timestamp": now_ts,
+        "network": {
+            "chain": "xbt-mainnet",
+            "pow_algorithm": POW_ALGORITHM,
+            "template_protocol": "datum",
+            "knots_min_version": KNOTS_MIN_VERSION,
+            "block_max_weight": BLOCK_MAX_WEIGHT,
+            "coinbase_maturity_blocks": COINBASE_MATURITY_BLOCKS,
+            "coinbase_maturity_activation_height": COINBASE_MATURITY_ACTIVATION_HEIGHT,
+            "coinbase_maturity_days_est": 180.0,
+            "current_tip_height": tip_height,
+        },
+        "pool": {
+            "total_hashrate_hs": round(total_hs, 2),
+            "total_hashrate_ths": round(total_hs / 1e12, 6),
+            "active_workers": len(workers),
+            "valid_shares_10m": total_valid,
+            "invalid_shares_10m": total_invalid,
+            "blocks_mined": len(blocks),
+            "trailing_window_seconds": int(os.getenv("ARC_POOL_HASHRATE_WINDOW_SEC", "600")),
+            "datum_endpoint": f"{os.getenv('ARC_POOL_DATUM_HOST', 'datum.arcxbt.com')}:{os.getenv('ARC_POOL_DATUM_PORT', '23335')}",
+            "pool_fee_percent": float(os.getenv("ARC_POOL_FEE_PERCENT", "0.5")),
+            "charity_split_percent": float(os.getenv("ARC_POOL_CHARITY_PERCENT", "0.5")),
+        },
+        "workers": workers,
+        "blocks": blocks,
+    }
+
+
+def fetch_ratum_prime_stats(
+    base_url: str,
+    miner_address: str | None = None,
+    timeout: float = 3.0,
+    *,
+    allow_legacy_xbt: bool = False,
+) -> dict[str, Any]:
+    """Fetch `/stats.json` (and optionally `/block.json`) from a `ratum-prime` instance."""
+    clean_base = base_url.rstrip("/")
+    stats_url = clean_base if clean_base.endswith(".json") else f"{clean_base}/stats.json"
+    req = urllib.request.Request(stats_url, headers={"Accept": "application/json"})
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        raw_stats = json.loads(resp.read().decode("utf-8"))
+
+    raw_blocks = None
+    if not clean_base.endswith(".json"):
+        try:
+            blk_req = urllib.request.Request(
+                f"{clean_base}/block.json", headers={"Accept": "application/json"}
+            )
+            with urllib.request.urlopen(blk_req, timeout=timeout) as resp:
+                raw_blocks = json.loads(resp.read().decode("utf-8"))
+        except (OSError, urllib.error.URLError, ValueError, json.JSONDecodeError):
+            raw_blocks = None
+
+    return adapt_ratum_prime_stats(
+        raw_stats,
+        raw_blocks=raw_blocks,
+        miner_address=miner_address,
+        allow_legacy_xbt=allow_legacy_xbt,
+    )

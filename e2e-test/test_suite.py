@@ -25,6 +25,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT / "pool-server"))
 
 from db_logger import create_app
+from ratum_adapter import adapt_ratum_prime_stats
 from xbt_pow import (
     COINBASE_MATURITY_BLOCKS,
     blake2b_header_hash_hex,
@@ -34,9 +35,11 @@ from xbt_pow import (
     validate_xbt_address,
 )
 
-VALID_MINER = "xbt1qarcx2t0m0ner0test0addr0000000000000000000"
-VALID_POOL = "xbt1qarcx2t0p00l0treasury0addr0000000000000000"
-VALID_CHARITY = "xbt1qarcx2t0char2ty0wallet0addr000000000000000"
+VALID_MINER = "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4"
+VALID_TAPROOT = "bc1p0xlxvlhemja6c4dqv22uapctqupfhlxm9h8z3k2e72q4k9hcz7vqzk5jj0"
+VALID_POOL = "1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa"
+VALID_CHARITY = "3J98t1WpEZ73CNmQviecrnyiWrnqRhWNLy"
+LEGACY_XBT_MOCK = "xbt1qarcx2t0m0ner0test0addr0000000000000000000"
 
 
 def _free_port() -> int:
@@ -98,12 +101,23 @@ class TestXbtPowAndMaturity(unittest.TestCase):
         self.assertEqual(len(b2_hex), 64)
         self.assertEqual(b2_hex, expected)
 
-    def test_validate_xbt_bech32_address(self) -> None:
+    def test_validate_mainnet_addresses_and_secret_rejection(self) -> None:
         self.assertTrue(validate_xbt_address(VALID_MINER))
-        self.assertFalse(validate_xbt_address("bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4"))
-        self.assertFalse(validate_xbt_address("xbt1short"))
-        # Disallowed BIP-173 characters (b, i, o) must fail
-        self.assertFalse(validate_xbt_address("xbt1qinvalidaddresswithletterbio0000000000000"))
+        self.assertTrue(validate_xbt_address(VALID_TAPROOT))
+        self.assertTrue(validate_xbt_address(VALID_POOL))
+        self.assertTrue(validate_xbt_address(VALID_CHARITY))
+        # Legacy xbt1 rejected by default, accepted only with explicit opt-in
+        self.assertFalse(validate_xbt_address(LEGACY_XBT_MOCK))
+        self.assertTrue(validate_xbt_address(LEGACY_XBT_MOCK, allow_legacy_xbt=True))
+        # Bad checksums and secrets must fail
+        self.assertFalse(validate_xbt_address("bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t5"))
+        self.assertFalse(validate_xbt_address("1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNb"))
+        self.assertFalse(validate_xbt_address("a" * 64))
+        self.assertFalse(
+            validate_xbt_address(
+                "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about"
+            )
+        )
 
     def test_coinbase_splits_exact_satoshi_conservation(self) -> None:
         reward = 312_850_001
@@ -129,6 +143,35 @@ class TestXbtPowAndMaturity(unittest.TestCase):
         self.assertEqual(compute_maturity_height(height), height + COINBASE_MATURITY_BLOCKS)
         self.assertEqual(COINBASE_MATURITY_BLOCKS, 25_920)
         self.assertEqual(estimate_maturity_days(25_920), 180.0)
+
+    def test_ratum_prime_stats_adapter(self) -> None:
+        raw_stats = {
+            "tip_height": 980_250,
+            "workers": [
+                {
+                    "username": f"{VALID_MINER}.m4-macbook~charity",
+                    "hashrate_ths": 95.5,
+                    "valid_shares_10m": 38,
+                    "invalid_shares_10m": 1,
+                }
+            ],
+        }
+        raw_blocks = [
+            {
+                "height": 980_120,
+                "hash": "0" * 63 + "b",
+                "username": f"{VALID_MINER}.m4-macbook",
+                "reward": 3.128,
+            }
+        ]
+        adapted = adapt_ratum_prime_stats(raw_stats, raw_blocks=raw_blocks, miner_address=VALID_MINER)
+        self.assertEqual(adapted["source"], "ratum-prime")
+        self.assertEqual(adapted["network"]["pow_algorithm"], "blake2b-256")
+        self.assertEqual(adapted["pool"]["active_workers"], 1)
+        self.assertAlmostEqual(adapted["pool"]["total_hashrate_ths"], 95.5, places=2)
+        self.assertEqual(adapted["workers"][0]["worker_name"], "m4-macbook")
+        self.assertEqual(adapted["blocks"][0]["maturity_block_height"], 980_120 + 25_920)
+        self.assertFalse(adapted["blocks"][0]["matured_status"])
 
 
 class TestDbLoggerAPI(unittest.TestCase):

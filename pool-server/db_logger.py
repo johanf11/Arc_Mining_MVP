@@ -24,6 +24,7 @@ from typing import Any
 from fastapi import Depends, FastAPI, Header, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, field_validator
+from ratum_adapter import fetch_ratum_prime_stats
 from xbt_pow import (
     BLOCK_MAX_WEIGHT,
     COINBASE_MATURITY_ACTIVATION_HEIGHT,
@@ -38,8 +39,12 @@ TRAILING_WINDOW_SECONDS = int(os.getenv("ARC_POOL_HASHRATE_WINDOW_SEC", "600"))
 DIFF1_HASHES = float(2**32)
 
 
+def _allow_legacy_xbt() -> bool:
+    return os.getenv("ALLOW_LEGACY_XBT_PREFIX", "").strip().lower() == "true"
+
+
 class ShareEvent(BaseModel):
-    miner_address: str = Field(..., description="Miner public Bech32 address (xbt1...)")
+    miner_address: str = Field(..., description="Miner public mainnet address (bc1q, bc1p, 1..., 3...)")
     worker_name: str = Field(..., min_length=1, max_length=128)
     difficulty: float = Field(..., gt=0)
     is_valid: bool = Field(default=True)
@@ -48,15 +53,15 @@ class ShareEvent(BaseModel):
     @field_validator("miner_address")
     @classmethod
     def check_xbt_address(cls, value: str) -> str:
-        if not validate_xbt_address(value):
-            raise ValueError("miner_address must be a valid XBT Bech32 address (xbt1...)")
+        if not validate_xbt_address(value, allow_legacy_xbt=_allow_legacy_xbt()):
+            raise ValueError("miner_address must be a valid Bitcoin/XBT mainnet address (bc1q, bc1p, 1..., 3...)")
         return value.strip()
 
 
 class BlockEvent(BaseModel):
     height: int = Field(..., ge=0)
     hash: str = Field(..., min_length=64, max_length=64)
-    miner_address: str = Field(..., description="Winning miner public Bech32 address (xbt1...)")
+    miner_address: str = Field(..., description="Winning miner public mainnet address (bc1q, bc1p, 1..., 3...)")
     reward: float = Field(..., gt=0, description="Block reward in XBT")
     timestamp: float | None = Field(default=None)
     current_tip_height: int | None = Field(default=None, ge=0)
@@ -64,8 +69,8 @@ class BlockEvent(BaseModel):
     @field_validator("miner_address")
     @classmethod
     def check_xbt_address(cls, value: str) -> str:
-        if not validate_xbt_address(value):
-            raise ValueError("miner_address must be a valid XBT Bech32 address (xbt1...)")
+        if not validate_xbt_address(value, allow_legacy_xbt=_allow_legacy_xbt()):
+            raise ValueError("miner_address must be a valid Bitcoin/XBT mainnet address (bc1q, bc1p, 1..., 3...)")
         return value.strip()
 
     @field_validator("hash")
@@ -442,7 +447,7 @@ class PoolDatabase:
                     "invalid_shares_10m": total_invalid_10m,
                     "blocks_mined": len(blocks),
                     "trailing_window_seconds": TRAILING_WINDOW_SECONDS,
-                    "datum_endpoint": f"{os.getenv('ARC_POOL_DATUM_HOST', 'pool.arcxbt.example')}:{os.getenv('ARC_POOL_DATUM_PORT', '23335')}",
+                    "datum_endpoint": f"{os.getenv('ARC_POOL_DATUM_HOST', 'datum.arcxbt.com')}:{os.getenv('ARC_POOL_DATUM_PORT', '23335')}",
                     "pool_fee_percent": float(os.getenv("ARC_POOL_FEE_PERCENT", "0.5")),
                     "charity_split_percent": float(os.getenv("ARC_POOL_CHARITY_PERCENT", "0.5")),
                 },
@@ -462,7 +467,7 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
 
     app = FastAPI(
         title="Arc Mining Pool Telemetry & Maturity API",
-        version="0.2.0",
+        version="1.0.0",
         description="XBT (Blake2b-256) DATUM pool telemetry, share accounting, and 25,920-block (~180-day) coinbase maturity tracker.",
     )
 
@@ -495,9 +500,31 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
         }
 
     @app.get("/api/stats")
-    def stats(miner: str | None = Query(default=None, description="Optional xbt1... filter")) -> dict[str, Any]:
-        if miner and not validate_xbt_address(miner):
-            raise HTTPException(status_code=400, detail="Invalid XBT Bech32 address filter")
+    def stats(
+        miner: str | None = Query(
+            default=None,
+            description="Optional Bitcoin/XBT mainnet address filter (bc1q, bc1p, 1..., 3...)",
+        ),
+    ) -> dict[str, Any]:
+        allow_legacy = _allow_legacy_xbt()
+        if miner and not validate_xbt_address(miner, allow_legacy_xbt=allow_legacy):
+            raise HTTPException(
+                status_code=400,
+                detail="Invalid Bitcoin/XBT mainnet address filter (expected bc1q, bc1p, 1..., or 3...)",
+            )
+        ratum_url = os.getenv("RATUM_PRIME_STATS_URL", "").strip()
+        if ratum_url:
+            try:
+                return fetch_ratum_prime_stats(
+                    ratum_url,
+                    miner_address=miner,
+                    allow_legacy_xbt=allow_legacy,
+                )
+            except Exception as exc:
+                raise HTTPException(
+                    status_code=502,
+                    detail=f"Failed to query ratum-prime /stats.json: {exc}",
+                ) from exc
         return db.get_stats(miner_address=miner)
 
     @app.post("/api/shares", status_code=201, dependencies=[Depends(verify_ingest_auth)])

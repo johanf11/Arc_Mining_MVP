@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Sovereign Node · ArcXBT 4-Light Status Dashboard</title>
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./tokens.css" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand-lockup" href="/" aria-label="ArcXBT Pool Home">
+        <svg class="arc-mark" viewBox="0 0 40 28" fill="none" aria-hidden="true">
+          <path d="M5 22 A15 15 0 0 1 35 22" stroke="var(--mark-stroke)" stroke-width="3.2" stroke-linecap="round" />
+          <circle cx="35" cy="22" r="3.4" fill="#FF5700" />
+        </svg>
+        <span class="brand-divider" aria-hidden="true"></span>
+        <span class="brand-wordmark">
+          <span class="wordmark-title">Arc<span class="wordmark-xbt">XBT</span></span>
+          <span class="wordmark-sub">Paired 4-Light Sovereign Node Status</span>
+        </span>
+      </a>
+
+      <div class="topbar-controls">
+        <span id="pair-badge" class="badge"><span class="status-dot"></span> Unpaired</span>
+        <a class="btn btn-secondary" href="/">Pool Dashboard</a>
+        <button id="theme-toggle-btn" class="btn btn-secondary" type="button" aria-label="Toggle Studio Carbon Telemetry Theme">Studio Carbon</button>
+        <button id="refresh-btn" class="btn btn-secondary" type="button">Refresh</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Manual Pairing Code Input / Header -->
+    <section class="panel" aria-labelledby="pair-heading">
+      <div class="panel-header">
+        <div>
+          <span class="hero-eyebrow"><span class="hero-dot"></span> Zero-Terminal Node Monitor · XBT Blake2b-256</span>
+          <h1 id="pair-heading" class="my-node-title">My Sovereign Node</h1>
+          <p class="panel-subtitle">
+            Outbound-only paired telemetry from your local Bitcoin Knots 29.4.3+ (Blake2b-256) node &amp; <code>ratum-gateway</code>. Zero private keys or local secrets are ever transmitted.
+          </p>
+        </div>
+        <form id="pair-form" class="pair-form" autocomplete="off">
+          <label class="sr-only" for="pair-code-input">Pairing Code (ARC-XXXX)</label>
+          <input
+            id="pair-code-input"
+            type="text"
+            placeholder="ARC-7K2M"
+            maxlength="8"
+            spellcheck="false"
+            aria-label="Node Pairing Code"
+          />
+          <button class="btn btn-primary" type="submit">Load Node</button>
+        </form>
+      </div>
+
+      <div id="pair-error" class="notice notice-critical hidden" role="alert">
+        <span class="notice-tag">Pairing Notice</span>
+        <span id="pair-error-text"></span>
+      </div>
+
+      <div id="stale-banner" class="notice hidden" role="status">
+        <span class="notice-tag">Heartbeat Stale</span>
+        <span id="stale-banner-text"></span>
+      </div>
+
+      <div id="pair-empty-state" class="pair-empty">
+        <p style="margin:0 0 10px;">
+          Enter your 8-character pairing code (for example <code>ARC-7K2M</code>) printed by <code>install.sh</code> or run <code>arc-node link</code> on your machine to open this page automatically.
+        </p>
+        <div class="command-surface">
+          <pre><code>curl -fsSL https://github.com/johanf11/arc-node-installer/releases/latest/download/install.sh | bash</code></pre>
+          <button id="copy-installer-btn" class="btn btn-secondary" type="button">[ COPY ]</button>
+        </div>
+      </div>
+
+      <div id="node-meta-strip" class="meta-strip hidden">
+        <span><strong>Code:</strong> <code id="meta-pair-code">--</code></span>
+        <span><strong>Worker:</strong> <code id="meta-worker">--</code></span>
+        <span><strong>Payout Address:</strong> <code id="meta-address">--</code></span>
+        <span><strong>Last Heartbeat:</strong> <span id="meta-updated" class="tabular">--</span></span>
+        <a id="meta-pool-link" class="btn btn-secondary" href="/">View on Pool Dashboard &rarr;</a>
+      </div>
+    </section>
+
+    <!-- 4 Traffic-Light Cards -->
+    <section id="lights-grid" class="lights-grid hidden" aria-label="Four Traffic-Light Node Indicators">
+      <!-- Light 1: Sovereign Node -->
+      <article id="light-1" class="light-card" data-state="amber">
+        <div class="light-head">
+          <div class="light-title-wrap">
+            <span class="light-lamp" aria-hidden="true"></span>
+            <div>
+              <span class="light-step">Light 1 · Consensus Layer</span>
+              <h2>Sovereign Node</h2>
+            </div>
+          </div>
+          <span id="light-1-badge" class="badge badge-maturing"><span class="status-dot"></span> Checking</span>
+        </div>
+        <p id="light-1-status" class="light-summary">Waiting for Bitcoin Knots 29.4.3+ (Blake2b-256) status...</p>
+        <div class="light-metrics">
+          <div><span class="metric-label">Sync Progress</span><strong id="l1-progress" class="mono">--</strong></div>
+          <div><span class="metric-label">Tip Height</span><strong id="l1-height" class="mono">--</strong></div>
+          <div><span class="metric-label">Knots Version</span><strong id="l1-version" class="mono">--</strong></div>
+          <div><span class="metric-label">Host Mode</span><strong id="l1-mode" class="mono">--</strong></div>
+        </div>
+        <div id="l1-progress-track" class="maturity-track" style="width:100%;">
+          <span id="l1-progress-fill" class="maturity-fill" style="width:0%"></span>
+        </div>
+        <div id="l1-stopped-box" class="recovery-box hidden">
+          <span class="field-label">Node Stopped — Run on your machine to restart:</span>
+          <div class="copy-pill-row">
+            <code>arc-node restart knots</code>
+            <button id="copy-restart-knots" class="btn btn-secondary" type="button">[ COPY ]</button>
+          </div>
+        </div>
+      </article>
+
+      <!-- Light 2: DATUM Gateway -->
+      <article id="light-2" class="light-card" data-state="amber">
+        <div class="light-head">
+          <div class="light-title-wrap">
+            <span class="light-lamp" aria-hidden="true"></span>
+            <div>
+              <span class="light-step">Light 2 · Template Layer</span>
+              <h2>DATUM Gateway</h2>
+            </div>
+          </div>
+          <span id="light-2-badge" class="badge badge-maturing"><span class="status-dot"></span> Checking</span>
+        </div>
+        <p id="light-2-status" class="light-summary">Checking <code>ratum-gateway</code> ↔ Arc Mining Pool link...</p>
+        <div class="light-metrics">
+          <div><span class="metric-label">Pool Target</span><strong id="l2-pool" class="mono">--</strong></div>
+          <div><span class="metric-label">Pool Mode</span><strong id="l2-mode" class="mono">--</strong></div>
+          <div><span class="metric-label">Gateway Version</span><strong id="l2-version" class="mono">--</strong></div>
+          <div><span class="metric-label">Transaction Processing Fee</span><strong id="l2-fee" class="mono">0.5% flat</strong></div>
+        </div>
+        <div id="l2-sovereignty-pill" class="sovereignty-callout">
+          <strong>Block Template Sovereignty ON</strong> · Local Bitcoin Knots constructs your Blake2b-256 block templates.
+        </div>
+        <div id="l2-stopped-box" class="recovery-box hidden">
+          <span class="field-label">Gateway Disconnected — Run on your machine to restart:</span>
+          <div class="copy-pill-row">
+            <code>arc-node restart gateway</code>
+            <button id="copy-restart-gw" class="btn btn-secondary" type="button">[ COPY ]</button>
+          </div>
+        </div>
+      </article>
+
+      <!-- Light 3: Ready for Hash (Spot Hash Order Card) -->
+      <article id="light-3" class="light-card light-card-wide" data-state="amber">
+        <div class="light-head">
+          <div class="light-title-wrap">
+            <span class="light-lamp" aria-hidden="true"></span>
+            <div>
+              <span class="light-step">Light 3 · Spot Hash &amp; Blake2b ASIC Card</span>
+              <h2>Ready for Hash</h2>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span id="light-3-badge" class="badge badge-maturing"><span class="status-dot"></span> Checking</span>
+            <button id="show-order-qr-btn" class="btn btn-secondary" type="button">[ SHOW QR CODE ]</button>
+          </div>
+        </div>
+        <p id="light-3-status" class="light-summary">
+          Copy these details into <strong>MiningRigRentals (Blake2B)</strong>, <strong>TideHash</strong>, <strong>RouteHash</strong>, or your local Blake2b ASIC.
+        </p>
+
+        <div class="order-pills-grid">
+          <div class="copy-pill-card">
+            <div class="copy-pill-meta">
+              <span class="endpoint-caption">Pool Host</span>
+              <code id="l3-host" class="endpoint-url">--</code>
+            </div>
+            <button id="copy-l3-host" class="btn btn-secondary" type="button">[ COPY ]</button>
+          </div>
+          <div class="copy-pill-card">
+            <div class="copy-pill-meta">
+              <span class="endpoint-caption">Port</span>
+              <code id="l3-port" class="endpoint-url">--</code>
+            </div>
+            <button id="copy-l3-port" class="btn btn-secondary" type="button">[ COPY ]</button>
+          </div>
+          <div class="copy-pill-card">
+            <div class="copy-pill-meta">
+              <span class="endpoint-caption">Workername</span>
+              <code id="l3-worker" class="endpoint-url" style="word-break:break-all;">--</code>
+            </div>
+            <button id="copy-l3-worker" class="btn btn-secondary" type="button">[ COPY ]</button>
+          </div>
+          <div class="copy-pill-card">
+            <div class="copy-pill-meta">
+              <span class="endpoint-caption">Password (Difficulty Hint)</span>
+              <code id="l3-password" class="endpoint-url">--</code>
+            </div>
+            <button id="copy-l3-password" class="btn btn-secondary" type="button">[ COPY ]</button>
+          </div>
+        </div>
+
+        <div class="economics-guardrail">
+          <div class="economics-head">
+            <strong>Before You Rent — Economics Guardrail</strong>
+            <span class="badge badge-accent">Max Bid Ceiling: &le; 3,252 sats/TH/day</span>
+          </div>
+          <p style="margin:6px 0 0;font-size:12px;color:var(--text-secondary);">
+            Reference intrinsic network yield: <code>~2,710–2,760 sats/TH/day</code> (~42.32 PH/s baseline). Avoid marketplace asks exceeding <strong>3,252 sats/TH/day</strong> (+20% ceiling) after the <code>3.0%</code> checkout fee and <code>74.6%–90.0%</code> delivered efficiency. Use <strong>Blake2B</strong> rigs only (Sia-family Blake2b ASICs, MiningRigRentals <code>Blake2B</code>, TideHash, RouteHash).
+          </p>
+        </div>
+      </article>
+
+      <!-- Light 4: Live Pool Mining -->
+      <article id="light-4" class="light-card light-card-wide" data-state="amber">
+        <div class="light-head">
+          <div class="light-title-wrap">
+            <span class="light-lamp" aria-hidden="true"></span>
+            <div>
+              <span class="light-step">Light 4 · Arc Mining Pool Telemetry</span>
+              <h2>Live Pool Mining</h2>
+            </div>
+          </div>
+          <span id="light-4-badge" class="badge badge-maturing"><span class="status-dot"></span> Waiting for Share</span>
+        </div>
+        <p id="light-4-status" class="light-summary">Waiting for your first valid Blake2b-256 share on Arc Mining Pool...</p>
+
+        <div class="light-metrics light-metrics-4">
+          <div><span class="metric-label">Sovereign Hashrate (10m)</span><strong id="l4-hashrate" class="mono">0.00 TH/s</strong></div>
+          <div><span class="metric-label">Valid / Invalid Shares (10m)</span><strong id="l4-shares" class="mono">0 / 0</strong></div>
+          <div><span class="metric-label">Last Valid Share</span><strong id="l4-last-share" class="mono">--</strong></div>
+          <div><span class="metric-label">Coinbase Maturity Period</span><strong class="mono">25,920 blks (~180d)</strong></div>
+        </div>
+
+        <div class="maturity-callout" id="l4-maturity-summary">
+          <strong>25,920-Block (~180-Day) Coinbase Maturity Period:</strong> Newly mined XBT block rewards (active from block #979,919 under Bitcoin Knots 29.4.3+) appear immediately at your non-custodial payout address and become spendable after <code>25,920</code> confirmations.
+        </div>
+
+        <div id="l4-blocks-wrap" class="table-wrap hidden">
+          <table>
+            <thead>
+              <tr>
+                <th>Height</th>
+                <th>Reward</th>
+                <th>Unlock Height</th>
+                <th>Maturity Progress (25,920 blks)</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="l4-blocks-tbody"></tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+
+    <footer class="verify-footer" aria-label="Privacy & Open-Source Integrity">
+      <div class="verify-top">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span class="badge badge-healthy"><span class="status-dot"></span> Zero-Key &amp; Zero-Localhost</span>
+          <span class="badge mono">schema_version: 1</span>
+          <span style="font-size:12px;color:var(--text-secondary);">24h ephemeral TTL · Opt out anytime with <code>--no-telemetry</code></span>
+        </div>
+        <a class="btn btn-secondary" href="https://github.com/johanf11/arc-node-installer" target="_blank" rel="noopener noreferrer">Inspect Installer Source &rarr;</a>
+      </div>
+      <div class="footer-meta">
+        <span>ArcXBT &amp; Arc Mining Pool · Blake2b-256 Sovereign Hashrate</span>
+        <span>Works on Safari, Chrome, Linux, and mobile browsers</span>
+      </div>
+    </footer>
+  </main>
+
+  <!-- QR Modal -->
+  <div id="qr-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="qr-modal-title">
+    <div class="modal-card">
+      <div class="panel-header" style="margin:0;">
+        <div>
+          <h3 id="qr-modal-title" style="margin:0;font-size:16px;">Stratum Endpoint QR</h3>
+          <p class="panel-subtitle">Scan to configure your Blake2b-256 miner</p>
+        </div>
+        <button id="close-qr-btn" class="btn btn-secondary" type="button">Close</button>
+      </div>
+      <div id="qr-container" class="qr-frame"></div>
+      <code id="qr-modal-text" class="endpoint-url" style="word-break:break-all;text-align:center;"></code>
+    </div>
+  </div>
+
+  <script src="./my-node.js" type="module"></script>
+</body>
+</html>

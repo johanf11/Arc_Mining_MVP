@@ -902,3 +902,242 @@ td.mono {
   display: flex;
   justify-content: center;
 }
+
+/* --- /my-node Paired 4-Light Novice Dashboard ---------------------------- */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  border: 0;
+}
+
+.my-node-title {
+  margin: 4px 0 0;
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+}
+
+.pair-form {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.pair-form input {
+  width: 148px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-weight: 600;
+}
+
+.notice-critical {
+  border-color: var(--status-critical);
+  background: var(--status-critical-tint);
+}
+
+.notice-critical .notice-tag {
+  color: var(--status-critical);
+}
+
+.pair-empty {
+  padding: var(--space-2);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface);
+  border: 1px dashed var(--border-subtle);
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.meta-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: 12px var(--space-2);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.meta-strip strong {
+  color: var(--text-primary);
+}
+
+.lights-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+@media (max-width: 820px) {
+  .lights-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.light-card {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  border-left: 4px solid var(--status-maturing);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-subtle);
+  padding: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.light-card[data-state="green"] {
+  border-left-color: var(--status-healthy);
+}
+
+.light-card[data-state="red"] {
+  border-left-color: var(--status-critical);
+}
+
+.light-card-wide {
+  grid-column: 1 / -1;
+}
+
+.light-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.light-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.light-lamp {
+  width: 14px;
+  height: 14px;
+  border-radius: var(--radius-pill);
+  flex-shrink: 0;
+  background: var(--status-maturing);
+  box-shadow: 0 0 0 4px var(--status-maturing-tint);
+}
+
+.light-card[data-state="green"] .light-lamp {
+  background: var(--status-healthy);
+  box-shadow: 0 0 0 4px var(--status-healthy-tint);
+}
+
+.light-card[data-state="red"] .light-lamp {
+  background: var(--status-critical);
+  box-shadow: 0 0 0 4px var(--status-critical-tint);
+}
+
+.light-step {
+  display: block;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.light-card h2 {
+  margin: 2px 0 0;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+
+.light-summary {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-primary);
+}
+
+.light-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+  padding: 12px;
+  border-radius: var(--radius-control);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+}
+
+.light-metrics-4 {
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+}
+
+.light-metrics strong {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--text-primary);
+}
+
+.sovereignty-callout,
+.economics-guardrail,
+.recovery-box {
+  padding: 12px var(--space-2);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.economics-guardrail {
+  border-color: var(--accent-primary);
+  background: var(--accent-tint);
+}
+
+.economics-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  color: var(--text-primary);
+}
+
+.copy-pill-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-top: 6px;
+}
+
+.order-pills-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: var(--space-2);
+}
+
+.copy-pill-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: 10px 12px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+}
+
+.copy-pill-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+

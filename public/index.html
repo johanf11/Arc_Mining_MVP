@@ -28,6 +28,7 @@
 
       <div class="topbar-controls">
         <span id="mode-badge" class="badge"><span class="status-dot"></span> Connecting</span>
+        <a class="btn btn-primary" href="/my-node">My Node (4-Light)</a>
         <button id="theme-toggle-btn" class="btn btn-secondary" type="button" aria-label="Toggle Studio Carbon Telemetry Theme">Studio Carbon</button>
         <button id="refresh-btn" class="btn btn-secondary" type="button">Refresh</button>
       </div>
@@ -81,9 +82,9 @@
       <div class="panel-header">
         <div>
           <h2 id="pathway-heading">Deploy Your Sovereign XBT Node</h2>
-          <p class="panel-subtitle">Choose your infrastructure pathway. Only your public XBT Bech32 address (<code>xbt1...</code>) is required—private keys never leave your wallet.</p>
+          <p class="panel-subtitle">Choose your infrastructure pathway. Only your public Bitcoin/XBT mainnet address (<code>bc1q...</code>, <code>bc1p...</code>, <code>1...</code>, or <code>3...</code>) is required—private keys never leave your wallet.</p>
         </div>
-        <span class="badge badge-accent">DATUM Block Template Sovereignty</span>
+        <span class="badge badge-accent">Block Template Sovereignty</span>
       </div>
 
       <div class="pathway-grid" role="radiogroup" aria-label="Node Infrastructure Pathway">
@@ -119,7 +120,7 @@
             </ul>
           </div>
           <div style="display:flex;flex-direction:column;gap:8px;">
-            <p class="pathway-footnote">Single-Tenant Dedicated Instance — Never shared cloud mining.</p>
+            <p class="pathway-footnote">Single-Tenant Dedicated Instance — Never shared hosting.</p>
             <button type="button" class="btn btn-primary" data-select-mode="vps" style="width:100%;">Deploy Private Dedicated Node</button>
           </div>
         </article>
@@ -127,8 +128,8 @@
 
       <div class="form-grid">
         <label class="field">
-          <span class="field-label">Public XBT Bech32 Payout Address (xbt1...)</span>
-          <input id="input-address" type="text" placeholder="xbt1q..." autocomplete="off" spellcheck="false" />
+          <span class="field-label">Public Bitcoin / XBT Mainnet Payout Address (bc1q..., bc1p..., 1..., 3...)</span>
+          <input id="input-address" type="text" placeholder="bc1q..." autocomplete="off" spellcheck="false" />
         </label>
         <label class="field">
           <span class="field-label">Worker Identifier</span>
@@ -138,14 +139,14 @@
       <p id="addr-validation" class="validation-hint"></p>
 
       <div class="command-surface">
-        <pre><code id="generated-cmd">./client-onboarding/connect-to-pool.sh --mode local --address xbt1q... --worker laptop-01</code></pre>
+        <pre><code id="generated-cmd">curl -fsSL https://github.com/johanf11/arc-node-installer/releases/latest/download/install.sh | bash -s -- --mode local --address bc1q... --worker laptop-01</code></pre>
         <button id="copy-cmd-btn" class="btn btn-primary" type="button">[ COPY ]</button>
       </div>
 
       <!-- Component D: Copyable DATUM & XBT Endpoint Pill -->
       <div class="endpoint-pill">
         <div class="endpoint-text">
-          <span class="endpoint-caption">XBT Blake2b-256 DATUM Endpoint (Local Gateway / Hardware Miners / Hash Routing)</span>
+          <span class="endpoint-caption">XBT Blake2b-256 DATUM Endpoint (Local Gateway / Blake2b ASICs / Spot Hash Routing)</span>
           <span id="datum-endpoint-url" class="endpoint-url">datum+tcp://127.0.0.1:23334</span>
         </div>
         <div class="endpoint-actions">
@@ -155,7 +156,7 @@
       </div>
 
       <div class="fee-comparison">
-        <span><strong id="fee-comparison-text">0.5% flat pool fee. Compare to legacy pools charging 2.50%.</strong></span>
+        <span><strong id="fee-comparison-text">0.5% flat Transaction Processing Fee. Compare to legacy pools charging 2.50%.</strong></span>
         <span class="mono">Blake2b-256 · DATUM Templates · Max Block Weight: 785,000</span>
       </div>
     </section>
@@ -214,7 +215,7 @@
       </div>
 
       <div class="maturity-callout">
-        <strong>Why 25,920 blocks?</strong> Pooled DATUM block templates follow the XBT Knots 29.4.3+ Coinbase Maturity Period to prevent chain-reorg balance invalidation. All XBT rewards settle directly and non-custodially to your <code>xbt1...</code> address.
+        <strong>Why 25,920 blocks?</strong> Pooled DATUM block templates follow the XBT Knots 29.4.3+ Coinbase Maturity Period to prevent chain-reorg balance invalidation. All XBT rewards settle directly and non-custodially to your public payout address (<code>bc1q...</code>, <code>bc1p...</code>, <code>1...</code>, or <code>3...</code>).
       </div>
 
       <div class="table-wrap">
@@ -244,7 +245,7 @@
           <p class="panel-subtitle">Sovereign hashrate calculated from trailing valid Blake2b-256 DATUM share difficulty sums.</p>
         </div>
         <form id="miner-filter-form" class="filter-form">
-          <input id="miner-filter-input" type="text" placeholder="Filter by xbt1... address" spellcheck="false" />
+          <input id="miner-filter-input" type="text" placeholder="Filter by bc1q / bc1p / 1 / 3 address" spellcheck="false" />
           <button class="btn btn-secondary" type="submit">Filter</button>
         </form>
       </div>
@@ -271,20 +272,20 @@
       <div class="verify-top">
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
           <span class="badge badge-healthy"><span class="status-dot"></span> Verify, Never Trust</span>
-          <span class="badge mono">v0.2.0-xbt-blake2b-datum</span>
-          <span style="font-size:12px;color:var(--text-secondary);">Installer checksum: <code>client-onboarding/connect-to-pool.sh</code></span>
+          <span class="badge mono">BLAKE2b-256 Primary</span>
+          <span style="font-size:12px;color:var(--text-secondary);">Verify <code>install.sh</code> against release <code>BLAKE2BSUMS</code> (secondary <code>SHA256SUMS</code> for stock macOS)</span>
         </div>
-        <a class="btn btn-secondary" href="https://github.com/johanf11/Arc_Mining_MVP" target="_blank" rel="noopener noreferrer">Inspect GitHub Source &rarr;</a>
+        <a class="btn btn-secondary" href="https://github.com/johanf11/arc-node-installer" target="_blank" rel="noopener noreferrer">Inspect GitHub Source &rarr;</a>
       </div>
 
       <div class="verify-hash-row">
-        <code id="installer-blake2b" class="verify-hash">BLAKE2b-256: cadf10c965761e2f7c0eb2b15a99edfadc5a9521f3c82c288d961a6f37e89c81</code>
-        <button id="copy-hash-btn" class="btn btn-secondary" type="button">[ Copy Hash ]</button>
+        <code id="installer-blake2b" class="verify-hash">b2sum -l 256 -c BLAKE2BSUMS   # Secondary macOS fallback: shasum -a 256 -c SHA256SUMS</code>
+        <button id="copy-hash-btn" class="btn btn-secondary" type="button">[ Copy Verify Cmd ]</button>
       </div>
 
       <div class="footer-meta">
         <span>ArcXBT &amp; Arc Mining Pool · Powering the XBT Network.</span>
-        <span>Cloud-Portable: Vercel (Prototyping) &amp; AWS (Foundational Infrastructure)</span>
+        <span>Cloud-Portable: Vercel &amp; AWS (Foundational Infrastructure)</span>
       </div>
     </footer>
   </main>

@@ -7,7 +7,9 @@
  * `prototype` payload reflecting XBT Blake2b-256 and 25,920-block (~180-day) maturity rules.
  */
 
-const XBT_ADDR_REGEX = /^xbt1[qpzry9x8gf2tvdw0s3jn54khce6mua7l]{38,59}$/;
+import { validateMainnetAddress } from "./_lib/address.js";
+
+const PROTOTYPE_MINER_ADDR = "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4";
 
 function buildPrototypePayload(minerFilter) {
   const nowSec = Math.floor(Date.now() / 1000);
@@ -17,7 +19,7 @@ function buildPrototypePayload(minerFilter) {
     {
       height: 980120,
       hash: "0000000000000000000b2b9e8f1a4d7c3e6b8a2f1c9d0e4a7b5c3d2e1f0a9b8c",
-      miner_address: "xbt1qarcx2t0pr0t0type0char2ty0addr000000000000",
+      miner_address: PROTOTYPE_MINER_ADDR,
       reward_xbt: 3.1285,
       maturity_block_height: 980120 + maturityBlocks,
       matured_status: false,
@@ -29,7 +31,7 @@ function buildPrototypePayload(minerFilter) {
   ];
   const sampleWorkers = [
     {
-      miner_address: "xbt1qarcx2t0pr0t0type0char2ty0addr000000000000",
+      miner_address: PROTOTYPE_MINER_ADDR,
       worker_name: "mrr-100th-poc",
       hashrate_hs: 98.4e12,
       hashrate_ths: 98.4,
@@ -39,11 +41,12 @@ function buildPrototypePayload(minerFilter) {
     },
   ];
 
-  const workers = minerFilter
-    ? sampleWorkers.filter((w) => w.miner_address === minerFilter)
+  const normalizedFilter = minerFilter ? minerFilter.toLowerCase() : "";
+  const workers = normalizedFilter
+    ? sampleWorkers.filter((w) => w.miner_address.toLowerCase() === normalizedFilter)
     : sampleWorkers;
-  const blocks = minerFilter
-    ? sampleBlocks.filter((b) => b.miner_address === minerFilter)
+  const blocks = normalizedFilter
+    ? sampleBlocks.filter((b) => b.miner_address.toLowerCase() === normalizedFilter)
     : sampleBlocks;
 
   return {
@@ -70,7 +73,7 @@ function buildPrototypePayload(minerFilter) {
       invalid_shares_10m: workers.reduce((acc, w) => acc + w.invalid_shares_10m, 0),
       blocks_mined: blocks.length,
       trailing_window_seconds: 600,
-      datum_endpoint: `${process.env.ARC_POOL_DATUM_HOST || "pool.arcxbt.example"}:${process.env.ARC_POOL_DATUM_PORT || "23335"}`,
+      datum_endpoint: `${process.env.ARC_POOL_DATUM_HOST || "datum.arcxbt.com"}:${process.env.ARC_POOL_DATUM_PORT || "23335"}`,
       pool_fee_percent: Number(process.env.ARC_POOL_FEE_PERCENT || "0.5"),
       charity_split_percent: Number(process.env.ARC_POOL_CHARITY_PERCENT || "0.5"),
     },
@@ -85,9 +88,16 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: "Method not allowed" });
   }
 
-  const miner = typeof req.query?.miner === "string" ? req.query.miner.trim() : "";
-  if (miner && !XBT_ADDR_REGEX.test(miner)) {
-    return res.status(400).json({ error: "Invalid XBT Bech32 miner address (xbt1...)" });
+  const rawMiner = typeof req.query?.miner === "string" ? req.query.miner.trim() : "";
+  let miner = "";
+  if (rawMiner) {
+    const check = validateMainnetAddress(rawMiner, {
+      allowLegacyXbt: process.env.ALLOW_LEGACY_XBT_PREFIX === "true",
+    });
+    if (!check.valid) {
+      return res.status(400).json({ error: check.error });
+    }
+    miner = check.normalized;
   }
 
   const poolApiUrl = (process.env.POOL_API_URL || "").trim().replace(/\/+$/, "");

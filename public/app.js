@@ -1,10 +1,11 @@
 import { renderQrSvg } from "./qr.js";
+import { validateMainnetAddress } from "./address.js";
 
-const XBT_ADDR_REGEX = /^xbt1[qpzry9x8gf2tvdw0s3jn54khce6mua7l]{38,59}$/;
-const INSTALLER_BLAKE2B = "cadf10c965761e2f7c0eb2b15a99edfadc5a9521f3c82c288d961a6f37e89c81";
+const INSTALLER_RELEASE_URL = "https://github.com/johanf11/arc-node-installer/releases/latest/download/install.sh";
+const INSTALLER_BLAKE2B_NOTE = "BLAKE2BSUMS (BLAKE2b-256 primary · SHA256SUMS secondary)";
 
 let selectedMode = "local";
-let currentDatumHost = "pool.arcxbt.example";
+let currentDatumHost = "datum.arcxbt.com";
 let currentDatumPort = "23335";
 let latestStats = null;
 
@@ -107,21 +108,25 @@ function selectPathway(mode) {
 function updateOnboardingCommand() {
   const addr = els.inputAddress.value.trim();
   const worker = (els.inputWorker.value.trim() || "laptop-01").replace(/[^a-zA-Z0-9._-]/g, "");
-  const displayAddr = addr || "xbt1qarcx2t0m0ner0test0addr0000000000000000000";
+  let displayAddr = "bc1q...";
 
   if (!addr) {
     els.addrValidation.textContent = "";
     els.addrValidation.className = "validation-hint";
-  } else if (XBT_ADDR_REGEX.test(addr)) {
-    els.addrValidation.textContent = "Valid XBT Bech32 public receiving address. Private keys are never requested.";
-    els.addrValidation.className = "validation-hint ok";
   } else {
-    els.addrValidation.textContent = "Enter a valid lowercase XBT Bech32 address (xbt1... followed by 38–59 Bech32 characters).";
-    els.addrValidation.className = "validation-hint err";
+    const check = validateMainnetAddress(addr);
+    if (check.valid) {
+      displayAddr = check.normalized;
+      els.addrValidation.textContent = `Valid ${check.label} public payout address. Private keys are never requested.`;
+      els.addrValidation.className = "validation-hint ok";
+    } else {
+      els.addrValidation.textContent = check.error;
+      els.addrValidation.className = "validation-hint err";
+    }
   }
 
   els.generatedCmd.textContent =
-    `./client-onboarding/connect-to-pool.sh --mode ${selectedMode} --address ${displayAddr} --worker ${worker} --pool-host ${currentDatumHost} --pool-port ${currentDatumPort}`;
+    `curl -fsSL ${INSTALLER_RELEASE_URL} | bash -s -- --mode ${selectedMode} --address ${displayAddr} --worker ${worker}`;
 }
 
 function renderTechnicalLogs(data) {
@@ -133,7 +138,7 @@ function renderTechnicalLogs(data) {
     `[arc-verify] tip_height=${net.current_tip_height || 0} coinbase_maturity_blocks=${net.coinbase_maturity_blocks || 25920} (~180.0 days)`,
     `[arc-verify] datum_endpoint=datum+tcp://${pool.datum_endpoint || "--"} active_workers=${pool.active_workers ?? 0} hashrate_ths=${Number(pool.total_hashrate_ths || 0).toFixed(4)}`,
     `[arc-verify] shares_10m valid=${pool.valid_shares_10m || 0} invalid=${pool.invalid_shares_10m || 0} pool_fee=${pool.pool_fee_percent ?? 0.5}%`,
-    `[arc-verify] installer_blake2b_256=${INSTALLER_BLAKE2B}`,
+    `[arc-verify] installer_verification=${INSTALLER_BLAKE2B_NOTE}`,
     `[arc-verify] Your node constructed this Blake2b-256 DATUM block template. You control transaction inclusion.`,
   ];
   els.techLogOutput.textContent = lines.join("\n");
@@ -301,7 +306,7 @@ els.copyDatumBtn.addEventListener("click", () =>
   copyWithFeedback(els.copyDatumBtn, els.datumEndpointUrl.textContent, "[ COPIED ]", "[ COPY ]")
 );
 els.copyHashBtn.addEventListener("click", () =>
-  copyWithFeedback(els.copyHashBtn, INSTALLER_BLAKE2B, "[ Copied ]", "[ Copy Hash ]")
+  copyWithFeedback(els.copyHashBtn, "b2sum -l 256 -c BLAKE2BSUMS", "[ Copied ]", "[ Copy Verify Cmd ]")
 );
 els.copyLogsBtn.addEventListener("click", () =>
   copyWithFeedback(els.copyLogsBtn, els.techLogOutput.textContent, "Copied Output", "Copy Verification Output")

@@ -1,0 +1,288 @@
+/**
+ * Node.js API & Address Validation Test Suite (`node --test e2e-test/api.test.mjs`)
+ */
+
+import assert from "node:assert/strict";
+import { beforeEach, describe, it } from "node:test";
+
+import { validateMainnetAddress as validateServerAddr } from "../api/_lib/address.js";
+import { validateMainnetAddress as validateClientAddr } from "../public/address.js";
+import nodeStatusHandler, {
+  TTL_SECONDS,
+  _resetMemoryStores,
+} from "../api/node-status.js";
+import statsHandler from "../api/stats.js";
+
+const VALID_BECH32 = "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4";
+const VALID_BECH32M = "bc1p0xlxvlhemja6c4dqv22uapctqupfhlxm9h8z3k2e72q4k9hcz7vqzk5jj0";
+const VALID_P2PKH = "1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa";
+const VALID_P2SH = "3J98t1WpEZ73CNmQviecrnyiWrnqRhWNLy";
+
+const TOKEN_A = "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718";
+const TOKEN_B = "ffffffffffffffffffffffffffffffffffffffffffffffff";
+const PAIR_CODE = "ARC-7K2M";
+
+function mockRes() {
+  const res = {
+    statusCode: 200,
+    headers: {},
+    body: null,
+    setHeader(k, v) {
+      this.headers[k.toLowerCase()] = v;
+    },
+    status(code) {
+      this.statusCode = code;
+      return this;
+    },
+    json(payload) {
+      this.body = payload;
+      return this;
+    },
+  };
+  return res;
+}
+
+function samplePayload(overrides = {}) {
+  return {
+    schema_version: 1,
+    pair_code: PAIR_CODE,
+    telemetry_enabled: true,
+    miner_address: VALID_BECH32,
+    address_type: "p2wpkh",
+    worker_name: "m4-macbook",
+    node: {
+      running: true,
+      synced: false,
+      progress_pct: 64.2,
+      tip_height: 980120,
+      mode: "local",
+      knots_version: "29.4.3.knots20260508",
+    },
+    gateway: {
+      running: true,
+      pool_connected: true,
+      pool_mode: "pool",
+      pool_host: "datum.arcxbt.com",
+      pool_port: 23335,
+      ratum_version: "0.1.74",
+    },
+    stratum: {
+      ready: true,
+      reachability: "tunnel",
+      public_host: "ingress.arcxbt.com",
+      public_port: 31422,
+      hash_tier: "small",
+      password_hint: "d=232830",
+    },
+    services: {
+      knots: "running",
+      gateway: "running",
+      tunnel: "running",
+    },
+    error_code: null,
+    updated_at: "2026-12-26T21:14:00Z",
+    ...overrides,
+  };
+}
+
+describe("Bitcoin/XBT Mainnet Address Validation (Server & Client parity)", () => {
+  for (const [label, fn] of [
+    ["server", validateServerAddr],
+    ["client", validateClientAddr],
+  ]) {
+    it(`${label}: accepts bc1q, bc1p, 1..., 3... with valid checksums`, () => {
+      assert.equal(fn(VALID_BECH32).valid, true);
+      assert.equal(fn(VALID_BECH32).type, "p2wpkh");
+      assert.equal(fn(VALID_BECH32M).valid, true);
+      assert.equal(fn(VALID_BECH32M).type, "p2tr");
+      assert.equal(fn(VALID_P2PKH).valid, true);
+      assert.equal(fn(VALID_P2PKH).type, "p2pkh");
+      assert.equal(fn(VALID_P2SH).valid, true);
+      assert.equal(fn(VALID_P2SH).type, "p2sh");
+    });
+
+    it(`${label}: rejects bad checksums and secret material without echoing input`, () => {
+      assert.equal(fn("bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t5").valid, false);
+      assert.equal(fn("1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNb").valid, false);
+      const fakeHexKey = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+      const hexRes = fn(fakeHexKey);
+      assert.equal(hexRes.valid, false);
+      assert.equal(hexRes.isSecret, true);
+      assert.ok(!hexRes.error.includes(fakeHexKey));
+
+      const fakeSeed =
+        "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
+      const seedRes = fn(fakeSeed);
+      assert.equal(seedRes.valid, false);
+      assert.equal(seedRes.isSecret, true);
+      assert.ok(!seedRes.error.includes("abandon"));
+    });
+  }
+});
+
+describe("POST & GET /api/node-status", () => {
+  beforeEach(() => {
+    _resetMemoryStores();
+    delete process.env.ARC_NODE_STATUS_RATE_LIMIT;
+  });
+
+  it("rejects missing, malformed, or query-string bearer tokens with 401", async () => {
+    const res1 = mockRes();
+    await nodeStatusHandler({ method: "POST", headers: {}, body: samplePayload() }, res1);
+    assert.equal(res1.statusCode, 401);
+
+    const res2 = mockRes();
+    await nodeStatusHandler(
+      {
+        method: "POST",
+        headers: { authorization: `Bearer ${TOKEN_A}` },
+        query: { token: TOKEN_A },
+        body: samplePayload(),
+      },
+      res2
+    );
+    assert.equal(res2.statusCode, 401);
+  });
+
+  it("rejects invalid schema_version or pair_code with 400", async () => {
+    const resSchema = mockRes();
+    await nodeStatusHandler(
+      {
+        method: "POST",
+        headers: { authorization: `Bearer ${TOKEN_A}` },
+        body: samplePayload({ schema_version: 2 }),
+      },
+      resSchema
+    );
+    assert.equal(resSchema.statusCode, 400);
+
+    const resCode = mockRes();
+    await nodeStatusHandler(
+      {
+        method: "POST",
+        headers: { authorization: `Bearer ${TOKEN_A}` },
+        body: samplePayload({ pair_code: "ARC-0000" }), // '0' disallowed in alphabet
+      },
+      resCode
+    );
+    assert.equal(resCode.statusCode, 400);
+  });
+
+  it("binds first write to token hash, enforces 403 on mismatch, and strips unknown/private fields", async () => {
+    const dirtyPayload = samplePayload({
+      admin_password: "super-secret-password",
+      cookie_contents: "__cookie__:deadbeef",
+      local_path: "/Users/alice/.arcxbt/knots/.cookie",
+      stratum: {
+        ready: true,
+        reachability: "tunnel",
+        public_host: "192.168.1.42", // RFC1918 must be stripped to null
+        public_port: 23334,
+        hash_tier: "small",
+        password_hint: "d=232830",
+        extra_secret: "nope",
+      },
+    });
+
+    const post1 = mockRes();
+    await nodeStatusHandler(
+      {
+        method: "POST",
+        headers: { authorization: `Bearer ${TOKEN_A}` },
+        body: dirtyPayload,
+      },
+      post1
+    );
+    assert.equal(post1.statusCode, 200);
+    assert.equal(post1.body.ttl_seconds, TTL_SECONDS);
+
+    // Mismatched token must return 403
+    const postMismatch = mockRes();
+    await nodeStatusHandler(
+      {
+        method: "POST",
+        headers: { authorization: `Bearer ${TOKEN_B}` },
+        body: samplePayload(),
+      },
+      postMismatch
+    );
+    assert.equal(postMismatch.statusCode, 403);
+
+    // Matching token updates successfully
+    const post2 = mockRes();
+    await nodeStatusHandler(
+      {
+        method: "POST",
+        headers: { authorization: `Bearer ${TOKEN_A}` },
+        body: dirtyPayload,
+      },
+      post2
+    );
+    assert.equal(post2.statusCode, 200);
+
+    // GET returns strictly public allowlisted fields, no tokenHash, no unknown fields, no private IP
+    const getRes = mockRes();
+    await nodeStatusHandler(
+      {
+        method: "GET",
+        query: { code: PAIR_CODE },
+        headers: { "x-forwarded-for": "203.0.113.10" },
+      },
+      getRes
+    );
+    assert.equal(getRes.statusCode, 200);
+    assert.equal(getRes.body.pair_code, PAIR_CODE);
+    assert.equal(getRes.body.stale, false);
+    assert.equal("tokenHash" in getRes.body, false);
+    assert.equal("admin_password" in getRes.body, false);
+    assert.equal("cookie_contents" in getRes.body, false);
+    assert.equal("local_path" in getRes.body, false);
+    assert.equal("extra_secret" in getRes.body.stratum, false);
+    assert.equal(getRes.body.stratum.public_host, null);
+    assert.equal(getRes.body.stratum.public_port, null);
+  });
+
+  it("returns 404 for unknown code and 429 when per-IP rate limit is exceeded", async () => {
+    const notFound = mockRes();
+    await nodeStatusHandler(
+      {
+        method: "GET",
+        query: { code: "ARC-9Z8Y" },
+        headers: { "x-forwarded-for": "198.51.100.7" },
+      },
+      notFound
+    );
+    assert.equal(notFound.statusCode, 404);
+
+    process.env.ARC_NODE_STATUS_RATE_LIMIT = "3";
+    const ip = "198.51.100.99";
+    for (let i = 0; i < 3; i++) {
+      const r = mockRes();
+      await nodeStatusHandler({ method: "GET", query: { code: "ARC-9Z8Y" }, headers: { "x-forwarded-for": ip } }, r);
+      assert.equal(r.statusCode, 404);
+    }
+    const limited = mockRes();
+    await nodeStatusHandler({ method: "GET", query: { code: "ARC-9Z8Y" }, headers: { "x-forwarded-for": ip } }, limited);
+    assert.equal(limited.statusCode, 429);
+    assert.ok(Number(limited.headers["retry-after"]) >= 1);
+  });
+});
+
+describe("GET /api/stats", () => {
+  it("supports Bitcoin/XBT mainnet addresses and rejects invalid addresses", async () => {
+    const okRes = mockRes();
+    await statsHandler({ method: "GET", query: { miner: VALID_BECH32 } }, okRes);
+    assert.equal(okRes.statusCode, 200);
+    assert.equal(okRes.body.workers.length, 1);
+    assert.equal(okRes.body.pool.datum_endpoint, "datum.arcxbt.com:23335");
+
+    const okTaproot = mockRes();
+    await statsHandler({ method: "GET", query: { miner: VALID_BECH32M } }, okTaproot);
+    assert.equal(okTaproot.statusCode, 200);
+    assert.equal(okTaproot.body.workers.length, 0);
+
+    const badRes = mockRes();
+    await statsHandler({ method: "GET", query: { miner: "not-an-address" } }, badRes);
+    assert.equal(badRes.statusCode, 400);
+  });
+});

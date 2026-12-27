@@ -39,9 +39,9 @@ from xbt_pow import (
 MOCK_TIP_HEIGHT = 980_000
 MOCK_REWARD_SATS = 312_850_000  # 3.1285 XBT
 POOL_SECRET = b"arc-mock-datum-signing-key-blake2b"
-MINER_ADDR = "xbt1qarcx2t0m0ner0test0addr0000000000000000000"
-POOL_TREASURY_ADDR = "xbt1qarcx2t0p00l0treasury0addr0000000000000000"
-CHARITY_ADDR = "xbt1qarcx2t0char2ty0wallet0addr000000000000000"
+MINER_ADDR = "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4"
+POOL_TREASURY_ADDR = "bc1p0xlxvlhemja6c4dqv22uapctqupfhlxm9h8z3k2e72q4k9hcz7vqzk5jj0"
+CHARITY_ADDR = "1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa"
 
 
 def post_json(url: str, payload: dict[str, Any]) -> dict[str, Any]:
