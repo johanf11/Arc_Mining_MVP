@@ -12,6 +12,11 @@ export const TRANSLATIONS = {
     // Header & common buttons
     nav_my_node: "My Node",
     nav_pool: "Pool",
+    nav_guide: "Guide",
+    read_tech_guide: "Read Technical Guide →",
+    tip_local_host: "Local addresses (<code>127.0.0.1</code> / LAN) only work for local or same-network miners. Remote rentals (MRR) need a public IP, port forward, tunnel, or VPS.",
+    tip_mode_switch: "Arc Pool smooths variance (1.00% base fee). Solo mode is 0% fee with high variance. Switching tabs does not edit a remote node's config file.",
+    tip_reward_unlock: "Per XBT consensus, mined coinbase rewards unlock after 25,920 blocks (~180 days).",
     theme_dark: "Dark",
     theme_light: "Light",
     btn_refresh: "Refresh",
@@ -182,6 +187,11 @@ export const TRANSLATIONS = {
   es: {
     nav_my_node: "Mi Nodo",
     nav_pool: "Pool",
+    nav_guide: "Guía",
+    read_tech_guide: "Leer Guía Técnica →",
+    tip_local_host: "Las direcciones locales (<code>127.0.0.1</code> / LAN) solo funcionan para mineros locales o de la misma red. Los alquileres remotos (MRR) requieren IP pública, puerto abierto, túnel o VPS.",
+    tip_mode_switch: "Arc Pool suaviza la varianza (1.00% comisión base). El modo Solo tiene 0% comisión y alta varianza. Cambiar pestañas no edita la configuración de un nodo remoto.",
+    tip_reward_unlock: "Según el consenso de XBT, las recompensas coinbase minadas se desbloquean tras 25,920 bloques (~180 días).",
     theme_dark: "Oscuro",
     theme_light: "Claro",
     btn_refresh: "Actualizar",
@@ -343,6 +353,11 @@ export const TRANSLATIONS = {
   fr: {
     nav_my_node: "Mon Nœud",
     nav_pool: "Pool",
+    nav_guide: "Guide",
+    read_tech_guide: "Lire le Guide Technique →",
+    tip_local_host: "Les adresses locales (<code>127.0.0.1</code> / LAN) ne fonctionnent que pour les mineurs locaux ou sur le même réseau. Les locations distantes (MRR) nécessitent une IP publique, une redirection de port, un tunnel ou un VPS.",
+    tip_mode_switch: "Arc Pool lisse la variance (1.00% de frais de base). Le mode Solo est à 0% de frais avec haute variance. Changer d'onglet ne modifie pas la configuration d'un nœud distant.",
+    tip_reward_unlock: "Selon le consensus XBT, les récompenses coinbase minées se débloquent après 25 920 blocs (~180 jours).",
     theme_dark: "Sombre",
     theme_light: "Clair",
     btn_refresh: "Actualiser",
@@ -626,4 +641,46 @@ export function initLanguageMenu(onLangChange) {
 
   syncMenuState();
   applyTranslations();
+  initTooltips();
+}
+
+function initTooltips() {
+  const wraps = Array.from(document.querySelectorAll(".tip-wrap"));
+  if (wraps.length === 0) return;
+
+  function closeAll(exceptWrap = null) {
+    wraps.forEach((w) => {
+      if (w === exceptWrap) return;
+      const b = w.querySelector(".tip-btn");
+      const p = w.querySelector(".tip-popover");
+      if (p) p.classList.add("hidden");
+      if (b) b.setAttribute("aria-expanded", "false");
+    });
+  }
+
+  wraps.forEach((wrap) => {
+    const btn = wrap.querySelector(".tip-btn");
+    const pop = wrap.querySelector(".tip-popover");
+    if (!btn || !pop) return;
+
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const willOpen = pop.classList.contains("hidden");
+      closeAll(willOpen ? wrap : null);
+      pop.classList.toggle("hidden", !willOpen);
+      btn.setAttribute("aria-expanded", String(willOpen));
+    });
+  });
+
+  document.addEventListener("click", (e) => {
+    if (!e.target.closest(".tip-wrap")) {
+      closeAll();
+    }
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      closeAll();
+    }
+  });
 }

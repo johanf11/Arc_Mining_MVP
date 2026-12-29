@@ -25,6 +25,7 @@
 
       <nav class="topbar-controls" aria-label="Primary">
         <a class="nav-link" href="/" data-i18n="nav_pool">Pool</a>
+        <a class="nav-link" href="https://arcxbt.ai.studio/docs" target="_blank" rel="noopener noreferrer" data-i18n="nav_guide">Guide</a>
         <button id="theme-toggle-btn" class="btn-ghost" type="button" aria-label="Toggle theme">Dark</button>
         <div class="settings-wrap">
           <button
@@ -205,9 +206,18 @@
             <p class="card-sub" data-i18n="point_sub">Paste these into MiningRigRentals (Blake2B), TideHash, RouteHash, or your miner.</p>
           </div>
           <div class="card-head-actions">
-            <div class="segmented-control" role="tablist" aria-label="Mining mode">
-              <button id="node-mode-pool" class="segmented-btn is-active" type="button" role="tab" aria-selected="true" data-mode="pool" data-i18n="mode_arc_pool">Arc Pool</button>
-              <button id="node-mode-solo" class="segmented-btn" type="button" role="tab" aria-selected="false" data-mode="solo" data-i18n="mode_solo">Solo / Self-Hosted</button>
+            <div class="inline-label-tip">
+              <div class="segmented-control" role="tablist" aria-label="Mining mode">
+                <button id="node-mode-pool" class="segmented-btn is-active" type="button" role="tab" aria-selected="true" data-mode="pool" data-i18n="mode_arc_pool">Arc Pool</button>
+                <button id="node-mode-solo" class="segmented-btn" type="button" role="tab" aria-selected="false" data-mode="solo" data-i18n="mode_solo">Solo / Self-Hosted</button>
+              </div>
+              <span class="tip-wrap">
+                <button class="tip-btn" type="button" aria-expanded="false" aria-label="Mode info">i</button>
+                <div class="tip-popover tip-popover-right hidden" role="tooltip">
+                  <p data-i18n-html="tip_mode_switch">Arc Pool smooths variance (1.00% base fee). Solo mode is 0% fee with high variance. Switching tabs does not edit a remote node's config file.</p>
+                  <a class="tip-link" href="https://arcxbt.ai.studio/docs#solo-guide" target="_blank" rel="noopener noreferrer" data-i18n="read_tech_guide">Read Technical Guide &rarr;</a>
+                </div>
+              </span>
             </div>
             <button id="show-order-qr-btn" class="btn-quiet" type="button" data-i18n="btn_qr_code">QR Code</button>
           </div>
@@ -223,6 +233,13 @@
             <div class="kv-value-wrap">
               <code id="l3-host" class="kv-value">--</code>
               <span id="l3-host-badge" class="pill-mini pill-amber" data-i18n="host_badge_local">Local only</span>
+              <span id="l3-host-tip" class="tip-wrap">
+                <button class="tip-btn" type="button" aria-expanded="false" aria-label="Pool Host info">i</button>
+                <div class="tip-popover hidden" role="tooltip">
+                  <p data-i18n-html="tip_local_host">Local addresses (<code>127.0.0.1</code> / LAN) only work for local or same-network miners. Remote rentals (MRR) need a public IP, port forward, tunnel, or VPS.</p>
+                  <a class="tip-link" href="https://arcxbt.ai.studio/docs#solo-guide" target="_blank" rel="noopener noreferrer" data-i18n="read_tech_guide">Read Technical Guide &rarr;</a>
+                </div>
+              </span>
             </div>
             <button id="copy-l3-host" class="btn-chip" type="button" data-i18n="btn_copy">Copy</button>
             <div id="l3-local-guardrail" class="local-guardrail-note hidden">
@@ -270,7 +287,16 @@
             <strong id="l4-shares" class="stat-num tabular">0</strong>
           </div>
           <div class="stat-item">
-            <span class="stat-label" data-i18n="stat_reward_unlock">Reward Unlock</span>
+            <span class="stat-label inline-label-tip">
+              <span data-i18n="stat_reward_unlock">Reward Unlock</span>
+              <span class="tip-wrap">
+                <button class="tip-btn" type="button" aria-expanded="false" aria-label="Reward unlock info">i</button>
+                <div class="tip-popover tip-popover-right hidden" role="tooltip">
+                  <p data-i18n-html="tip_reward_unlock">Per XBT consensus, mined coinbase rewards unlock after 25,920 blocks (~180 days).</p>
+                  <a class="tip-link" href="https://arcxbt.ai.studio/docs#maturity" target="_blank" rel="noopener noreferrer" data-i18n="read_tech_guide">Read Technical Guide &rarr;</a>
+                </div>
+              </span>
+            </span>
             <strong class="stat-num tabular" data-i18n="stat_days_180">~180 days</strong>
           </div>
         </div>
@@ -303,7 +329,10 @@
 
     <footer class="minimal-footer">
       <span data-i18n="footer_tagline">ArcXBT · Non-custodial · Zero private keys stored</span>
-      <a href="https://github.com/johanf11/arc-node-installer" target="_blank" rel="noopener noreferrer" data-i18n="footer_open_source">Open source</a>
+      <span class="footer-links">
+        <a href="https://arcxbt.ai.studio/docs" target="_blank" rel="noopener noreferrer" data-i18n="read_tech_guide">Read Technical Guide &rarr;</a>
+        <a href="https://github.com/johanf11/arc-node-installer" target="_blank" rel="noopener noreferrer" data-i18n="footer_open_source">Open source</a>
+      </span>
     </footer>
   </main>
 
