@@ -1,0 +1,593 @@
+// ============================================================================
+// ArcXBT — Lightweight EN / ES / FR Internationalization & Settings Dropdown
+// Persists selection in localStorage ("arcxbt_lang") across / and /my-node.
+// Technical identifiers (bc1q..., ARC-XXXX, TH/s, sats/TH/day, XBT, etc.) stay untouched.
+// ============================================================================
+
+const STORAGE_KEY = "arcxbt_lang";
+const SUPPORTED = ["en", "es", "fr"];
+
+export const TRANSLATIONS = {
+  en: {
+    // Header & common buttons
+    nav_my_node: "My Node",
+    nav_pool: "Pool",
+    theme_dark: "Dark",
+    theme_light: "Light",
+    btn_refresh: "Refresh",
+    btn_lookup: "Look Up",
+    btn_view_node: "View Node",
+    btn_copy: "Copy",
+    btn_copied: "Copied",
+    btn_failed: "Failed",
+    btn_qr_code: "QR Code",
+    btn_done: "Done",
+    btn_show_all: "Show all",
+    btn_copy_setup: "Copy Setup Command",
+    settings_aria: "Language settings",
+    lang_heading: "Language",
+
+    // Footer
+    footer_tagline: "ArcXBT · Non-custodial · Zero private keys stored",
+    footer_open_source: "Open source",
+
+    // Pool page (/)
+    pool_title: "Arc Mining Pool",
+    pool_subtitle: "Simple, non-custodial Bitcoin (Blake2b-256) mining with a 1.00% base fee.",
+    pool_lookup_placeholder: "Enter pairing code (ARC-XXXX) or bc1q... address",
+    pool_lookup_error: "Enter a pairing code like ARC-7K2M or a valid Bitcoin/XBT address (bc1q..., bc1p..., 1..., 3...).",
+    pool_status_connecting: "Connecting",
+    pool_status_live: "Live Pool",
+    pool_status_preview: "Preview Data",
+    pool_status_offline: "Offline",
+    kpi_hashrate: "Pool Hashrate",
+    kpi_miners: "Active Miners",
+    kpi_blocks: "Blocks Mined",
+    workers_heading: "Active miners",
+    workers_sub: "Live 10-minute hashrate and accepted shares",
+    workers_filtered: "Filtered to {addr}",
+    workers_empty: "No active miners in the last 10 minutes.",
+    th_worker: "Worker",
+    th_address: "Address",
+    th_hashrate: "Hashrate",
+    th_shares: "Shares",
+    th_last_seen: "Last seen",
+    blocks_heading: "Recent blocks",
+    blocks_sub: "Rewards go straight to your wallet and unlock after ~180 days (25,920 blocks).",
+    blocks_empty: "No blocks mined yet.",
+    th_block: "Block",
+    th_reward: "Reward",
+    th_maturity: "Maturity",
+    th_status: "Status",
+    status_spendable: "Spendable",
+    status_days_left: "~{days}d left",
+    connect_heading: "Connect your Mac or Linux laptop",
+    connect_sub: "Run your own Bitcoin node in minutes. Only your public receiving address is needed.",
+    connect_addr_placeholder: "Your public bc1q... receiving address",
+    addr_valid: "Valid {label} address.",
+    mrr_prompt: "Renting hash on <strong>MiningRigRentals (MRR)</strong>? Point your order to this pool address:",
+    preview_details: "Preview command & endpoint details",
+    detail_pool_endpoint: "Pool Endpoint",
+    detail_pool_fee: "Pool Fee",
+    fee_base: "{pct}% base",
+    loading: "Loading...",
+
+    // /my-node page
+    my_welcome_title: "Check your node",
+    my_welcome_sub: "Enter the pairing code from your setup script to see your live connection and mining details.",
+    my_code_invalid: "Please enter a valid code like ARC-7K2M.",
+    my_code_not_found: 'Code {code} wasn\'t found. Run "arc-node link" on your device to get a fresh link.',
+    my_rate_limited: "Checking paused briefly — will resume automatically.",
+    my_load_error: "Unable to load node status right now.",
+    my_conn_interrupted: "Connection interrupted — retrying automatically.",
+    my_stale_note: 'Last update {age}. Run "arc-node link" on your device to refresh.',
+    my_meta_device: "Device",
+    my_meta_payout: "Payout",
+    my_meta_updated: "Updated",
+    my_default_device: "My Laptop",
+
+    // Overall hero states
+    hero_pill_attention: "Action needed",
+    hero_title_attention: "Your node needs attention",
+    hero_sub_attention: "One of your local services is paused. See the step below to restart it.",
+    hero_pill_syncing: "Syncing · {pct}%",
+    hero_title_connected: "Your node is connected",
+    hero_sub_syncing: "Finishing initial sync quietly in the background. You're all set.",
+    hero_pill_active: "Mining active",
+    hero_title_mining: "You're mining Bitcoin",
+    hero_sub_mining: "Your node is synced, connected, and submitting live shares.",
+    hero_pill_ready: "Ready to mine",
+    hero_title_ready: "Your node is ready",
+    hero_sub_ready: "Point your hashrate using the details below to start earning.",
+
+    // Checklist
+    checklist_heading: "Connection status",
+    checklist_count: "{ready} of 4 ready",
+    step1_title: "Bitcoin Node",
+    step1_paused_badge: "Paused",
+    step1_paused_desc: "Your Bitcoin node is paused.",
+    step1_synced_badge: "Synced",
+    step1_synced_desc: "Up to date at block #{height}.",
+    step1_syncing_desc: "Syncing quietly in the background.",
+    step2_title: "Mining Gateway",
+    step2_offline_badge: "Offline",
+    step2_offline_desc: "Your mining gateway is not running.",
+    step2_connected_badge: "Connected",
+    step2_connected_solo: "Connected directly to your node (Solo mode, 0% fee).",
+    step2_connected_pool: "Connected to Arc Mining Pool (1.00% base fee).",
+    step2_connecting_badge: "Connecting",
+    step2_connecting_desc: "Connecting to Arc Mining Pool...",
+    step3_title: "Hashrate Connection",
+    step3_ready_badge: "Ready",
+    step3_ready_desc: "Ready to accept hashrate. Copy your details below.",
+    step3_starting_badge: "Starting",
+    step3_starting_desc: "Warming up your mining port...",
+    step3_not_ready_badge: "Not ready",
+    step3_not_ready_desc: "Start your node and gateway first.",
+    step4_title: "Live Mining",
+    step4_active_badge: "Active",
+    step4_active_desc: "{ths} TH/s · {shares} valid share(s) in the last 10 minutes.",
+    step4_waiting_badge: "Waiting",
+    step4_waiting_desc: "Waiting for your first share.",
+    run_to_restart: "Run to restart:",
+
+    // Point your hashrate
+    point_heading: "Point your hashrate",
+    point_sub: "Paste these into MiningRigRentals (Blake2B), TideHash, RouteHash, or your miner.",
+    kv_pool_host: "Pool Host",
+    kv_port: "Port",
+    kv_worker: "Worker",
+    kv_password: "Password",
+    host_local: "This device (local)",
+    rental_tip: "<strong>Rental tip:</strong> Keep Blake2B bids at or below <strong>3,252 sats/TH/day</strong> for healthy margins.",
+
+    // Mining activity
+    activity_heading: "Mining activity",
+    activity_view_pool: "View pool →",
+    stat_hashrate: "Hashrate",
+    stat_valid_shares: "Valid Shares",
+    stat_reward_unlock: "Reward Unlock",
+    stat_days_180: "~180 days",
+    tech_details: "Technical details",
+    detail_block_height: "Block Height",
+    detail_node_version: "Node Version",
+    detail_gateway: "Gateway",
+    detail_mode_fee: "Mode / Fee",
+    mode_solo_fee: "Solo · 0% fee",
+    mode_pool_fee: "Arc Pool · 1.00% base",
+
+    // QR Modal
+    qr_title: "Mining Endpoint QR",
+    qr_sub: "Scan with your Blake2b miner",
+
+    // Relative time
+    time_just_now: "Just now",
+    time_sec_ago: "{n}s ago",
+    time_min_ago: "{n}m ago",
+    time_hr_ago: "{n}h ago",
+  },
+
+  es: {
+    nav_my_node: "Mi Nodo",
+    nav_pool: "Pool",
+    theme_dark: "Oscuro",
+    theme_light: "Claro",
+    btn_refresh: "Actualizar",
+    btn_lookup: "Buscar",
+    btn_view_node: "Ver Nodo",
+    btn_copy: "Copiar",
+    btn_copied: "Copiado",
+    btn_failed: "Error",
+    btn_qr_code: "Código QR",
+    btn_done: "Listo",
+    btn_show_all: "Ver todos",
+    btn_copy_setup: "Copiar comando",
+    settings_aria: "Idioma",
+    lang_heading: "Idioma",
+
+    footer_tagline: "ArcXBT · Sin custodia · Sin claves privadas",
+    footer_open_source: "Código abierto",
+
+    pool_title: "Arc Mining Pool",
+    pool_subtitle: "Minería de Bitcoin (Blake2b-256) sencilla y sin custodia con comisión base del 1.00%.",
+    pool_lookup_placeholder: "Ingresa código (ARC-XXXX) o dirección bc1q...",
+    pool_lookup_error: "Ingresa un código como ARC-7K2M o una dirección Bitcoin/XBT válida (bc1q..., bc1p..., 1..., 3...).",
+    pool_status_connecting: "Conectando",
+    pool_status_live: "Pool en vivo",
+    pool_status_preview: "Vista previa",
+    pool_status_offline: "Sin conexión",
+    kpi_hashrate: "Hashrate del Pool",
+    kpi_miners: "Mineros activos",
+    kpi_blocks: "Bloques minados",
+    workers_heading: "Mineros activos",
+    workers_sub: "Hashrate en vivo (10 min) y shares aceptados",
+    workers_filtered: "Filtrado por {addr}",
+    workers_empty: "No hay mineros activos en los últimos 10 minutos.",
+    th_worker: "Worker",
+    th_address: "Dirección",
+    th_hashrate: "Hashrate",
+    th_shares: "Shares",
+    th_last_seen: "Última vez",
+    blocks_heading: "Bloques recientes",
+    blocks_sub: "Las recompensas van directo a tu billetera y se desbloquean tras ~180 días (25,920 bloques).",
+    blocks_empty: "Aún no se han minado bloques.",
+    th_block: "Bloque",
+    th_reward: "Recompensa",
+    th_maturity: "Madurez",
+    th_status: "Estado",
+    status_spendable: "Disponible",
+    status_days_left: "~{days}d rest.",
+    connect_heading: "Conecta tu Mac o portátil Linux",
+    connect_sub: "Ejecuta tu propio nodo de Bitcoin en minutos. Solo necesitas tu dirección pública.",
+    connect_addr_placeholder: "Tu dirección pública bc1q...",
+    addr_valid: "Dirección {label} válida.",
+    mrr_prompt: "¿Alquilas hash en <strong>MiningRigRentals (MRR)</strong>? Apunta tu orden a esta dirección:",
+    preview_details: "Ver comando y detalles del endpoint",
+    detail_pool_endpoint: "Endpoint del Pool",
+    detail_pool_fee: "Comisión del Pool",
+    fee_base: "{pct}% base",
+    loading: "Cargando...",
+
+    my_welcome_title: "Revisa tu nodo",
+    my_welcome_sub: "Ingresa el código de vinculación de tu instalador para ver tu conexión y datos de minería.",
+    my_code_invalid: "Ingresa un código válido como ARC-7K2M.",
+    my_code_not_found: 'No se encontró el código {code}. Ejecuta "arc-node link" en tu dispositivo.',
+    my_rate_limited: "Pausa breve — se reanudará automáticamente.",
+    my_load_error: "No se pudo cargar el estado del nodo ahora.",
+    my_conn_interrupted: "Conexión interrumpida — reintentando automáticamente.",
+    my_stale_note: 'Última actualización {age}. Ejecuta "arc-node link" para actualizar.',
+    my_meta_device: "Dispositivo",
+    my_meta_payout: "Pago",
+    my_meta_updated: "Actualizado",
+    my_default_device: "Mi portátil",
+
+    hero_pill_attention: "Requiere atención",
+    hero_title_attention: "Tu nodo requiere atención",
+    hero_sub_attention: "Uno de tus servicios locales está pausado. Revisa el paso de abajo para reiniciarlo.",
+    hero_pill_syncing: "Sincronizando · {pct}%",
+    hero_title_connected: "Tu nodo está conectado",
+    hero_sub_syncing: "Terminando la sincronización inicial en segundo plano. Todo está listo.",
+    hero_pill_active: "Minería activa",
+    hero_title_mining: "Estás minando Bitcoin",
+    hero_sub_mining: "Tu nodo está sincronizado, conectado y enviando shares en vivo.",
+    hero_pill_ready: "Listo para minar",
+    hero_title_ready: "Tu nodo está listo",
+    hero_sub_ready: "Apunta tu hashrate con los datos de abajo para empezar.",
+
+    checklist_heading: "Estado de conexión",
+    checklist_count: "{ready} de 4 listos",
+    step1_title: "Nodo Bitcoin",
+    step1_paused_badge: "Pausado",
+    step1_paused_desc: "Tu nodo de Bitcoin está pausado.",
+    step1_synced_badge: "Sincronizado",
+    step1_synced_desc: "Al día en el bloque #{height}.",
+    step1_syncing_desc: "Sincronizando silenciosamente en segundo plano.",
+    step2_title: "Gateway de Minería",
+    step2_offline_badge: "Desconectado",
+    step2_offline_desc: "Tu gateway de minería no está activo.",
+    step2_connected_badge: "Conectado",
+    step2_connected_solo: "Conectado directo a tu nodo (modo Solo, 0% comisión).",
+    step2_connected_pool: "Conectado a Arc Mining Pool (1.00% comisión base).",
+    step2_connecting_badge: "Conectando",
+    step2_connecting_desc: "Conectando a Arc Mining Pool...",
+    step3_title: "Conexión de Hashrate",
+    step3_ready_badge: "Listo",
+    step3_ready_desc: "Listo para recibir hashrate. Copia tus datos abajo.",
+    step3_starting_badge: "Iniciando",
+    step3_starting_desc: "Preparando tu puerto de minería...",
+    step3_not_ready_badge: "No listo",
+    step3_not_ready_desc: "Inicia primero tu nodo y gateway.",
+    step4_title: "Minería en Vivo",
+    step4_active_badge: "Activa",
+    step4_active_desc: "{ths} TH/s · {shares} share(s) válidos en los últimos 10 minutos.",
+    step4_waiting_badge: "Esperando",
+    step4_waiting_desc: "Esperando tu primer share.",
+    run_to_restart: "Ejecuta para reiniciar:",
+
+    point_heading: "Apunta tu hashrate",
+    point_sub: "Pega estos datos en MiningRigRentals (Blake2B), TideHash, RouteHash o tu minero.",
+    kv_pool_host: "Host del Pool",
+    kv_port: "Puerto",
+    kv_worker: "Worker",
+    kv_password: "Contraseña",
+    host_local: "Este dispositivo (local)",
+    rental_tip: "<strong>Consejo de alquiler:</strong> Mantén tus ofertas Blake2B en o por debajo de <strong>3,252 sats/TH/day</strong> para márgenes saludables.",
+
+    activity_heading: "Actividad de minería",
+    activity_view_pool: "Ver pool →",
+    stat_hashrate: "Hashrate",
+    stat_valid_shares: "Shares válidos",
+    stat_reward_unlock: "Desbloqueo",
+    stat_days_180: "~180 días",
+    tech_details: "Detalles técnicos",
+    detail_block_height: "Altura de bloque",
+    detail_node_version: "Versión del nodo",
+    detail_gateway: "Gateway",
+    detail_mode_fee: "Modo / Comisión",
+    mode_solo_fee: "Solo · 0% comisión",
+    mode_pool_fee: "Arc Pool · 1.00% base",
+
+    qr_title: "QR de conexión",
+    qr_sub: "Escanea con tu minero Blake2b",
+
+    time_just_now: "Ahora mismo",
+    time_sec_ago: "hace {n}s",
+    time_min_ago: "hace {n}m",
+    time_hr_ago: "hace {n}h",
+  },
+
+  fr: {
+    nav_my_node: "Mon Nœud",
+    nav_pool: "Pool",
+    theme_dark: "Sombre",
+    theme_light: "Clair",
+    btn_refresh: "Actualiser",
+    btn_lookup: "Rechercher",
+    btn_view_node: "Voir le Nœud",
+    btn_copy: "Copier",
+    btn_copied: "Copié",
+    btn_failed: "Échec",
+    btn_qr_code: "Code QR",
+    btn_done: "Fermer",
+    btn_show_all: "Tout voir",
+    btn_copy_setup: "Copier la commande",
+    settings_aria: "Langue",
+    lang_heading: "Langue",
+
+    footer_tagline: "ArcXBT · Non dépositaire · Aucune clé privée stockée",
+    footer_open_source: "Open source",
+
+    pool_title: "Arc Mining Pool",
+    pool_subtitle: "Minage Bitcoin (Blake2b-256) simple et non dépositaire avec 1.00% de frais de base.",
+    pool_lookup_placeholder: "Code d'appairage (ARC-XXXX) ou adresse bc1q...",
+    pool_lookup_error: "Entrez un code comme ARC-7K2M ou une adresse Bitcoin/XBT valide (bc1q..., bc1p..., 1..., 3...).",
+    pool_status_connecting: "Connexion",
+    pool_status_live: "Pool en direct",
+    pool_status_preview: "Aperçu",
+    pool_status_offline: "Hors ligne",
+    kpi_hashrate: "Hashrate du Pool",
+    kpi_miners: "Mineurs actifs",
+    kpi_blocks: "Blocs minés",
+    workers_heading: "Mineurs actifs",
+    workers_sub: "Hashrate en direct (10 min) et shares acceptés",
+    workers_filtered: "Filtré sur {addr}",
+    workers_empty: "Aucun mineur actif au cours des 10 dernières minutes.",
+    th_worker: "Worker",
+    th_address: "Adresse",
+    th_hashrate: "Hashrate",
+    th_shares: "Shares",
+    th_last_seen: "Vu",
+    blocks_heading: "Blocs récents",
+    blocks_sub: "Les récompenses vont directement vers votre portefeuille et se débloquent après ~180 jours (25 920 blocs).",
+    blocks_empty: "Aucun bloc miné pour le moment.",
+    th_block: "Bloc",
+    th_reward: "Récompense",
+    th_maturity: "Maturité",
+    th_status: "Statut",
+    status_spendable: "Disponible",
+    status_days_left: "~{days}j rest.",
+    connect_heading: "Connectez votre Mac ou portable Linux",
+    connect_sub: "Lancez votre propre nœud Bitcoin en quelques minutes. Seule votre adresse publique est requise.",
+    connect_addr_placeholder: "Votre adresse publique bc1q...",
+    addr_valid: "Adresse {label} valide.",
+    mrr_prompt: "Vous louez du hash sur <strong>MiningRigRentals (MRR)</strong> ? Pointez votre commande vers cette adresse :",
+    preview_details: "Aperçu de la commande et du serveur",
+    detail_pool_endpoint: "Adresse du Pool",
+    detail_pool_fee: "Frais du Pool",
+    fee_base: "{pct}% de base",
+    loading: "Chargement...",
+
+    my_welcome_title: "Vérifiez votre nœud",
+    my_welcome_sub: "Saisissez le code d'appairage affiché par l'installateur pour voir votre connexion en direct.",
+    my_code_invalid: "Veuillez saisir un code valide comme ARC-7K2M.",
+    my_code_not_found: 'Code {code} introuvable. Lancez « arc-node link » sur votre appareil.',
+    my_rate_limited: "Pause temporaire — reprise automatique imminente.",
+    my_load_error: "Impossible de charger l'état du nœud pour l'instant.",
+    my_conn_interrupted: "Connexion interrompue — nouvelle tentative automatique.",
+    my_stale_note: 'Dernière mise à jour {age}. Lancez « arc-node link » pour actualiser.',
+    my_meta_device: "Appareil",
+    my_meta_payout: "Paiement",
+    my_meta_updated: "Mis à jour",
+    my_default_device: "Mon ordinateur",
+
+    hero_pill_attention: "Action requise",
+    hero_title_attention: "Votre nœud nécessite attention",
+    hero_sub_attention: "L'un de vos services locaux est en pause. Suivez l'étape ci-dessous pour le redémarrer.",
+    hero_pill_syncing: "Synchronisation · {pct}%",
+    hero_title_connected: "Votre nœud est connecté",
+    hero_sub_syncing: "Synchronisation initiale en cours en arrière-plan. Tout est prêt.",
+    hero_pill_active: "Minage actif",
+    hero_title_mining: "Vous minez du Bitcoin",
+    hero_sub_mining: "Votre nœud est synchronisé, connecté et envoie des shares en direct.",
+    hero_pill_ready: "Prêt à miner",
+    hero_title_ready: "Votre nœud est prêt",
+    hero_sub_ready: "Pointez votre hashrate avec les paramètres ci-dessous pour commencer.",
+
+    checklist_heading: "État de la connexion",
+    checklist_count: "{ready} sur 4 prêts",
+    step1_title: "Nœud Bitcoin",
+    step1_paused_badge: "En pause",
+    step1_paused_desc: "Votre nœud Bitcoin est en pause.",
+    step1_synced_badge: "Synchronisé",
+    step1_synced_desc: "À jour au bloc #{height}.",
+    step1_syncing_desc: "Synchronisation discrète en arrière-plan.",
+    step2_title: "Passerelle de Minage",
+    step2_offline_badge: "Hors ligne",
+    step2_offline_desc: "Votre passerelle de minage est arrêtée.",
+    step2_connected_badge: "Connectée",
+    step2_connected_solo: "Connectée directement à votre nœud (mode Solo, 0% frais).",
+    step2_connected_pool: "Connectée à Arc Mining Pool (1.00% de frais de base).",
+    step2_connecting_badge: "Connexion",
+    step2_connecting_desc: "Connexion à Arc Mining Pool...",
+    step3_title: "Connexion Hashrate",
+    step3_ready_badge: "Prête",
+    step3_ready_desc: "Prête à recevoir du hashrate. Copiez vos paramètres ci-dessous.",
+    step3_starting_badge: "Démarrage",
+    step3_starting_desc: "Préparation de votre port de minage...",
+    step3_not_ready_badge: "Non prête",
+    step3_not_ready_desc: "Démarrez d'abord votre nœud et la passerelle.",
+    step4_title: "Minage en Direct",
+    step4_active_badge: "Actif",
+    step4_active_desc: "{ths} TH/s · {shares} share(s) valides sur les 10 dernières minutes.",
+    step4_waiting_badge: "En attente",
+    step4_waiting_desc: "En attente de votre premier share.",
+    run_to_restart: "Exécuter pour redémarrer :",
+
+    point_heading: "Pointer votre hashrate",
+    point_sub: "Collez ces paramètres dans MiningRigRentals (Blake2B), TideHash, RouteHash ou votre mineur.",
+    kv_pool_host: "Hôte du Pool",
+    kv_port: "Port",
+    kv_worker: "Worker",
+    kv_password: "Mot de passe",
+    host_local: "Cet appareil (local)",
+    rental_tip: "<strong>Conseil location :</strong> Gardez vos offres Blake2B à <strong>3,252 sats/TH/day</strong> ou moins pour des marges saines.",
+
+    activity_heading: "Activité de minage",
+    activity_view_pool: "Voir le pool →",
+    stat_hashrate: "Hashrate",
+    stat_valid_shares: "Shares valides",
+    stat_reward_unlock: "Déblocage",
+    stat_days_180: "~180 jours",
+    tech_details: "Détails techniques",
+    detail_block_height: "Hauteur de bloc",
+    detail_node_version: "Version du nœud",
+    detail_gateway: "Passerelle",
+    detail_mode_fee: "Mode / Frais",
+    mode_solo_fee: "Solo · 0% frais",
+    mode_pool_fee: "Arc Pool · 1.00% de base",
+
+    qr_title: "Code QR de connexion",
+    qr_sub: "Scannez avec votre mineur Blake2b",
+
+    time_just_now: "À l'instant",
+    time_sec_ago: "il y a {n}s",
+    time_min_ago: "il y a {n}m",
+    time_hr_ago: "il y a {n}h",
+  },
+};
+
+let currentLang = "en";
+
+export function getLang() {
+  return currentLang;
+}
+
+function loadStoredLang() {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved && SUPPORTED.includes(saved)) return saved;
+  } catch {
+    // Ignore storage restriction
+  }
+  return "en";
+}
+
+export function setLang(lang) {
+  currentLang = SUPPORTED.includes(lang) ? lang : "en";
+  document.documentElement.lang = currentLang;
+  try {
+    localStorage.setItem(STORAGE_KEY, currentLang);
+  } catch {
+    // Ignore storage restriction
+  }
+  return currentLang;
+}
+
+export function t(key, vars = null) {
+  const dict = TRANSLATIONS[currentLang] || TRANSLATIONS.en;
+  let str = dict[key] ?? TRANSLATIONS.en[key] ?? key;
+  if (vars) {
+    for (const [k, v] of Object.entries(vars)) {
+      str = str.replaceAll(`{${k}}`, String(v));
+    }
+  }
+  return str;
+}
+
+export function applyTranslations(root = document) {
+  root.querySelectorAll("[data-i18n]").forEach((el) => {
+    const key = el.getAttribute("data-i18n");
+    if (key) el.textContent = t(key);
+  });
+  root.querySelectorAll("[data-i18n-html]").forEach((el) => {
+    const key = el.getAttribute("data-i18n-html");
+    if (key) el.innerHTML = t(key);
+  });
+  root.querySelectorAll("[data-i18n-placeholder]").forEach((el) => {
+    const key = el.getAttribute("data-i18n-placeholder");
+    if (key) el.setAttribute("placeholder", t(key));
+  });
+  root.querySelectorAll("[data-i18n-aria]").forEach((el) => {
+    const key = el.getAttribute("data-i18n-aria");
+    if (key) el.setAttribute("aria-label", t(key));
+  });
+}
+
+export function initLanguageMenu(onLangChange) {
+  currentLang = loadStoredLang();
+  document.documentElement.lang = currentLang;
+
+  const btn = document.getElementById("settings-btn");
+  const menu = document.getElementById("lang-menu");
+  if (!btn || !menu) {
+    applyTranslations();
+    return;
+  }
+
+  const options = Array.from(menu.querySelectorAll("[data-lang]"));
+
+  function syncMenuState() {
+    options.forEach((opt) => {
+      const active = opt.getAttribute("data-lang") === currentLang;
+      opt.classList.toggle("is-active", active);
+      opt.setAttribute("aria-checked", String(active));
+    });
+  }
+
+  function closeMenu() {
+    menu.classList.add("hidden");
+    btn.setAttribute("aria-expanded", "false");
+  }
+
+  function openMenu() {
+    syncMenuState();
+    menu.classList.remove("hidden");
+    btn.setAttribute("aria-expanded", "true");
+  }
+
+  btn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (menu.classList.contains("hidden")) {
+      openMenu();
+    } else {
+      closeMenu();
+    }
+  });
+
+  options.forEach((opt) => {
+    opt.addEventListener("click", () => {
+      const chosen = opt.getAttribute("data-lang");
+      setLang(chosen);
+      syncMenuState();
+      applyTranslations();
+      closeMenu();
+      if (typeof onLangChange === "function") onLangChange(currentLang);
+    });
+  });
+
+  document.addEventListener("click", (e) => {
+    if (!menu.classList.contains("hidden") && !menu.contains(e.target) && e.target !== btn) {
+      closeMenu();
+    }
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !menu.classList.contains("hidden")) {
+      closeMenu();
+      btn.focus();
+    }
+  });
+
+  syncMenuState();
+  applyTranslations();
+}

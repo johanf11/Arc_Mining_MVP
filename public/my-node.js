@@ -1,10 +1,12 @@
 import { renderQrSvg } from "./qr.js";
+import { initLanguageMenu, t } from "./i18n.js";
 
 const PAIR_CODE_REGEX = /^ARC-[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{4}$/;
 const POLL_INTERVAL_MS = 12000;
 
 let activeCode = "";
 let latestStatus = null;
+let latestPoolStats = null;
 let fullWorkerValue = "";
 let fullHostValue = "";
 let pollTimer = null;
@@ -91,27 +93,26 @@ function shortAddr(addr) {
 
 function formatAgeSeconds(sec) {
   const s = Math.max(0, Math.floor(Number(sec) || 0));
-  if (s < 15) return "Just now";
-  if (s < 60) return `${s}s ago`;
-  if (s < 3600) return `${Math.floor(s / 60)}m ago`;
-  return `${Math.floor(s / 3600)}h ago`;
+  if (s < 15) return t("time_just_now");
+  if (s < 60) return t("time_sec_ago", { n: s });
+  if (s < 3600) return t("time_min_ago", { n: Math.floor(s / 60) });
+  return t("time_hr_ago", { n: Math.floor(s / 3600) });
 }
 
 async function copyWithFeedback(button, text) {
   if (!text || text === "--") return;
-  const original = button.textContent;
   try {
     await navigator.clipboard.writeText(text);
-    button.textContent = "Copied";
+    button.textContent = t("btn_copied");
     button.classList.add("is-copied");
     setTimeout(() => {
-      button.textContent = original;
+      button.textContent = t("btn_copy");
       button.classList.remove("is-copied");
     }, 1800);
   } catch {
-    button.textContent = "Failed";
+    button.textContent = t("btn_failed");
     setTimeout(() => {
-      button.textContent = original;
+      button.textContent = t("btn_copy");
     }, 1800);
   }
 }
@@ -119,7 +120,7 @@ async function copyWithFeedback(button, text) {
 function applyTheme(theme) {
   const isDark = theme === "dark";
   document.documentElement.setAttribute("data-theme", isDark ? "dark" : "light");
-  els.themeToggleBtn.textContent = isDark ? "Light" : "Dark";
+  els.themeToggleBtn.textContent = isDark ? t("theme_light") : t("theme_dark");
   try {
     localStorage.setItem("arcxbt-theme", isDark ? "dark" : "light");
   } catch {
@@ -153,7 +154,7 @@ function showPairingForm(errorMsg = "") {
 function updateChecklistCount() {
   const rows = [els.light1, els.light2, els.light3, els.light4];
   const ready = rows.filter((r) => r.dataset.state === "green").length;
-  els.checklistCount.textContent = `${ready} of 4 ready`;
+  els.checklistCount.textContent = t("checklist_count", { ready });
 }
 
 function renderNodeStatus(data) {
@@ -164,14 +165,14 @@ function renderNodeStatus(data) {
   els.pairedContent.classList.remove("hidden");
 
   els.switchCodeBtn.textContent = data.pair_code;
-  els.metaWorker.textContent = data.worker_name || "My Laptop";
+  els.metaWorker.textContent = data.worker_name || t("my_default_device");
   els.metaAddress.textContent = shortAddr(data.miner_address);
   els.metaAddress.title = data.miner_address;
   els.metaUpdated.textContent = formatAgeSeconds(data.age_seconds);
   els.metaPoolLink.href = `/?miner=${encodeURIComponent(data.miner_address)}`;
 
   if (data.stale) {
-    els.staleNoteText.textContent = `Last update ${formatAgeSeconds(data.age_seconds)}. Run "arc-node link" on your device to refresh.`;
+    els.staleNoteText.textContent = t("my_stale_note", { age: formatAgeSeconds(data.age_seconds) });
     els.staleNote.classList.remove("hidden");
   } else {
     els.staleNote.classList.add("hidden");
@@ -185,18 +186,20 @@ function renderNodeStatus(data) {
   els.l1ProgressFill.style.width = `${pct}%`;
 
   if (!node.running) {
-    setRowState(els.light1, els.light1Badge, "red", "Paused");
-    els.light1Status.textContent = "Your Bitcoin node is paused.";
+    setRowState(els.light1, els.light1Badge, "red", t("step1_paused_badge"));
+    els.light1Status.textContent = t("step1_paused_desc");
     els.l1ProgressWrap.classList.add("hidden");
     els.l1StoppedBox.classList.remove("hidden");
   } else if (node.synced) {
-    setRowState(els.light1, els.light1Badge, "green", "Synced");
-    els.light1Status.textContent = `Up to date at block #${Number(node.tip_height || 0).toLocaleString()}.`;
+    setRowState(els.light1, els.light1Badge, "green", t("step1_synced_badge"));
+    els.light1Status.textContent = t("step1_synced_desc", {
+      height: Number(node.tip_height || 0).toLocaleString(),
+    });
     els.l1ProgressWrap.classList.add("hidden");
     els.l1StoppedBox.classList.add("hidden");
   } else {
     setRowState(els.light1, els.light1Badge, "amber", `${pct.toFixed(1)}%`);
-    els.light1Status.textContent = "Syncing quietly in the background.";
+    els.light1Status.textContent = t("step1_syncing_desc");
     els.l1ProgressWrap.classList.remove("hidden");
     els.l1StoppedBox.classList.add("hidden");
   }
@@ -205,21 +208,19 @@ function renderNodeStatus(data) {
   const gw = data.gateway || {};
   const isSolo = gw.pool_mode === "solo";
   els.l2Version.textContent = `ratum-gateway ${gw.ratum_version || "0.1.74"}`;
-  els.l2Fee.textContent = isSolo ? "Solo · 0% fee" : "Arc Pool · 1% fee";
+  els.l2Fee.textContent = isSolo ? t("mode_solo_fee") : t("mode_pool_fee");
 
   if (!gw.running) {
-    setRowState(els.light2, els.light2Badge, "red", "Offline");
-    els.light2Status.textContent = "Your mining gateway is not running.";
+    setRowState(els.light2, els.light2Badge, "red", t("step2_offline_badge"));
+    els.light2Status.textContent = t("step2_offline_desc");
     els.l2StoppedBox.classList.remove("hidden");
   } else if (gw.pool_connected) {
-    setRowState(els.light2, els.light2Badge, "green", "Connected");
-    els.light2Status.textContent = isSolo
-      ? "Connected directly to your node (Solo mode, 0% fee)."
-      : "Connected to Arc Mining Pool (1% flat fee).";
+    setRowState(els.light2, els.light2Badge, "green", t("step2_connected_badge"));
+    els.light2Status.textContent = isSolo ? t("step2_connected_solo") : t("step2_connected_pool");
     els.l2StoppedBox.classList.add("hidden");
   } else {
-    setRowState(els.light2, els.light2Badge, "amber", "Connecting");
-    els.light2Status.textContent = "Connecting to Arc Mining Pool...";
+    setRowState(els.light2, els.light2Badge, "amber", t("step2_connecting_badge"));
+    els.light2Status.textContent = t("step2_connecting_desc");
     els.l2StoppedBox.classList.add("hidden");
   }
 
@@ -229,7 +230,7 @@ function renderNodeStatus(data) {
     ? `${data.miner_address}.${data.worker_name}`
     : data.miner_address;
   fullHostValue = stratum.public_host || "127.0.0.1";
-  const hostDisplay = stratum.public_host ? stratum.public_host : "This device (local)";
+  const hostDisplay = stratum.public_host ? stratum.public_host : t("host_local");
   const portDisplay = stratum.public_port ? String(stratum.public_port) : "23334";
   const pwDisplay = stratum.password_hint || "x";
 
@@ -240,39 +241,40 @@ function renderNodeStatus(data) {
   els.l3Password.textContent = pwDisplay;
 
   if (stratum.ready && (stratum.public_host || stratum.reachability === "lan" || stratum.reachability === "local")) {
-    setRowState(els.light3, els.light3Badge, "green", "Ready");
-    els.light3Status.textContent = "Ready to accept hashrate. Copy your details below.";
+    setRowState(els.light3, els.light3Badge, "green", t("step3_ready_badge"));
+    els.light3Status.textContent = t("step3_ready_desc");
   } else if (gw.running) {
-    setRowState(els.light3, els.light3Badge, "amber", "Starting");
-    els.light3Status.textContent = "Warming up your mining port...";
+    setRowState(els.light3, els.light3Badge, "amber", t("step3_starting_badge"));
+    els.light3Status.textContent = t("step3_starting_desc");
   } else {
-    setRowState(els.light3, els.light3Badge, "red", "Not ready");
-    els.light3Status.textContent = "Start your node and gateway first.";
+    setRowState(els.light3, els.light3Badge, "red", t("step3_not_ready_badge"));
+    els.light3Status.textContent = t("step3_not_ready_desc");
   }
 
   // Overall Hero Summary
   if (!node.running || !gw.running) {
-    setOverallPill("red", "Action needed");
-    els.nodeHeadline.textContent = "Your node needs attention";
-    els.nodeSubline.textContent = "One of your local services is paused. See the step below to restart it.";
+    setOverallPill("red", t("hero_pill_attention"));
+    els.nodeHeadline.textContent = t("hero_title_attention");
+    els.nodeSubline.textContent = t("hero_sub_attention");
   } else if (!node.synced) {
-    setOverallPill("amber", `Syncing · ${pct.toFixed(1)}%`);
-    els.nodeHeadline.textContent = "Your node is connected";
-    els.nodeSubline.textContent = "Finishing initial sync quietly in the background. You're all set.";
+    setOverallPill("amber", t("hero_pill_syncing", { pct: pct.toFixed(1) }));
+    els.nodeHeadline.textContent = t("hero_title_connected");
+    els.nodeSubline.textContent = t("hero_sub_syncing");
   } else if (els.light4.dataset.state === "green") {
-    setOverallPill("green", "Mining active");
-    els.nodeHeadline.textContent = "You're mining Bitcoin";
-    els.nodeSubline.textContent = "Your node is synced, connected, and submitting live shares.";
+    setOverallPill("green", t("hero_pill_active"));
+    els.nodeHeadline.textContent = t("hero_title_mining");
+    els.nodeSubline.textContent = t("hero_sub_mining");
   } else {
-    setOverallPill("green", "Ready to mine");
-    els.nodeHeadline.textContent = "Your node is ready";
-    els.nodeSubline.textContent = "Point your hashrate using the details below to start earning.";
+    setOverallPill("green", t("hero_pill_ready"));
+    els.nodeHeadline.textContent = t("hero_title_ready");
+    els.nodeSubline.textContent = t("hero_sub_ready");
   }
 
   updateChecklistCount();
 }
 
 function renderPoolStats(stats) {
+  latestPoolStats = stats;
   const workers = Array.isArray(stats?.workers) ? stats.workers : [];
   const blocks = Array.isArray(stats?.blocks) ? stats.blocks : [];
 
@@ -283,16 +285,19 @@ function renderPoolStats(stats) {
   els.l4Shares.textContent = validShares.toLocaleString();
 
   if (validShares > 0 || totalThs > 0) {
-    setRowState(els.light4, els.light4Badge, "green", "Active");
-    els.light4Status.textContent = `${totalThs.toFixed(2)} TH/s · ${validShares} valid share(s) in the last 10 minutes.`;
+    setRowState(els.light4, els.light4Badge, "green", t("step4_active_badge"));
+    els.light4Status.textContent = t("step4_active_desc", {
+      ths: totalThs.toFixed(2),
+      shares: validShares,
+    });
     if (latestStatus?.node?.running && latestStatus?.gateway?.running && latestStatus?.node?.synced) {
-      setOverallPill("green", "Mining active");
-      els.nodeHeadline.textContent = "You're mining Bitcoin";
-      els.nodeSubline.textContent = "Your node is synced, connected, and submitting live shares.";
+      setOverallPill("green", t("hero_pill_active"));
+      els.nodeHeadline.textContent = t("hero_title_mining");
+      els.nodeSubline.textContent = t("hero_sub_mining");
     }
   } else {
-    setRowState(els.light4, els.light4Badge, "amber", "Waiting");
-    els.light4Status.textContent = "Waiting for your first share.";
+    setRowState(els.light4, els.light4Badge, "amber", t("step4_waiting_badge"));
+    els.light4Status.textContent = t("step4_waiting_desc");
   }
 
   if (blocks.length > 0) {
@@ -301,8 +306,8 @@ function renderPoolStats(stats) {
       .map((b) => {
         const pct = Math.min(100, Math.max(0, Number(b.maturity_progress_percent || 0)));
         const badge = b.matured_status
-          ? '<span class="pill-mini pill-green">Spendable</span>'
-          : `<span class="pill-mini pill-amber">~${escapeHtml(b.estimated_days_until_mature)}d left</span>`;
+          ? `<span class="pill-mini pill-green">${escapeHtml(t("status_spendable"))}</span>`
+          : `<span class="pill-mini pill-amber">${escapeHtml(t("status_days_left", { days: b.estimated_days_until_mature }))}</span>`;
         return `
           <tr>
             <td class="mono">#${Number(b.height).toLocaleString()}</td>
@@ -330,12 +335,12 @@ async function pollPairedNode() {
     const data = await res.json();
     if (!res.ok) {
       if (res.status === 404) {
-        showPairingForm(`Code ${activeCode} wasn't found. Run "arc-node link" on your device to get a fresh link.`);
+        showPairingForm(t("my_code_not_found", { code: activeCode }));
       } else if (res.status === 429) {
-        els.staleNoteText.textContent = "Checking paused briefly — will resume automatically.";
+        els.staleNoteText.textContent = t("my_rate_limited");
         els.staleNote.classList.remove("hidden");
       } else {
-        showPairingForm(data.error || "Unable to load node status right now.");
+        showPairingForm(data.error || t("my_load_error"));
       }
       return;
     }
@@ -355,7 +360,7 @@ async function pollPairedNode() {
       }
     }
   } catch {
-    els.staleNoteText.textContent = "Connection interrupted — retrying automatically.";
+    els.staleNoteText.textContent = t("my_conn_interrupted");
     els.staleNote.classList.remove("hidden");
   }
 }
@@ -370,7 +375,7 @@ function activateCode(rawCode, pushHistory = true) {
     return;
   }
   if (!PAIR_CODE_REGEX.test(cleaned)) {
-    showPairingForm("Please enter a valid code like ARC-7K2M.");
+    showPairingForm(t("my_code_invalid"));
     return;
   }
 
@@ -385,6 +390,13 @@ function activateCode(rawCode, pushHistory = true) {
   pollPairedNode();
   pollTimer = setInterval(pollPairedNode, POLL_INTERVAL_MS);
 }
+
+initLanguageMenu(() => {
+  const currentTheme = document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
+  applyTheme(currentTheme);
+  if (latestStatus) renderNodeStatus(latestStatus);
+  if (latestPoolStats) renderPoolStats(latestPoolStats);
+});
 
 try {
   applyTheme(localStorage.getItem("arcxbt-theme") === "dark" ? "dark" : "light");

@@ -24,8 +24,36 @@
       </a>
 
       <nav class="topbar-controls" aria-label="Primary">
-        <a class="btn-solid btn-sm" href="/my-node">My Node</a>
+        <a class="btn-solid btn-sm" href="/my-node" data-i18n="nav_my_node">My Node</a>
         <button id="theme-toggle-btn" class="btn-ghost" type="button" aria-label="Toggle theme">Dark</button>
+        <div class="settings-wrap">
+          <button
+            id="settings-btn"
+            class="btn-icon"
+            type="button"
+            aria-haspopup="menu"
+            aria-expanded="false"
+            aria-controls="lang-menu"
+            data-i18n-aria="settings_aria"
+            aria-label="Language settings"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="3"></circle>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+            </svg>
+          </button>
+          <div id="lang-menu" class="lang-menu hidden" role="menu" aria-label="Language">
+            <button class="lang-option is-active" type="button" role="menuitemradio" aria-checked="true" data-lang="en">
+              <span>English (EN)</span><span class="lang-check" aria-hidden="true">&#10003;</span>
+            </button>
+            <button class="lang-option" type="button" role="menuitemradio" aria-checked="false" data-lang="es">
+              <span>Español (ES)</span><span class="lang-check" aria-hidden="true">&#10003;</span>
+            </button>
+            <button class="lang-option" type="button" role="menuitemradio" aria-checked="false" data-lang="fr">
+              <span>Français (FR)</span><span class="lang-check" aria-hidden="true">&#10003;</span>
+            </button>
+          </div>
+        </div>
       </nav>
     </div>
   </header>
@@ -36,13 +64,13 @@
       <div class="paired-top-row">
         <span id="mode-badge" class="status-pill status-pill-amber">
           <span class="status-dot"></span>
-          <span id="mode-badge-text">Connecting</span>
+          <span id="mode-badge-text" data-i18n="pool_status_connecting">Connecting</span>
         </span>
-        <button id="refresh-btn" class="btn-quiet" type="button">Refresh</button>
+        <button id="refresh-btn" class="btn-quiet" type="button" data-i18n="btn_refresh">Refresh</button>
       </div>
 
-      <h1 id="pool-heading" class="display-title">Arc Mining Pool</h1>
-      <p class="lead-copy">
+      <h1 id="pool-heading" class="display-title" data-i18n="pool_title">Arc Mining Pool</h1>
+      <p class="lead-copy" data-i18n="pool_subtitle">
         Simple, non-custodial Bitcoin (Blake2b-256) mining with a 1.00% base fee.
       </p>
 
@@ -53,23 +81,24 @@
           class="input-clean mono"
           type="text"
           placeholder="Enter pairing code (ARC-XXXX) or bc1q... address"
+          data-i18n-placeholder="pool_lookup_placeholder"
           spellcheck="false"
         />
-        <button class="btn-solid" type="submit">Look Up</button>
+        <button class="btn-solid" type="submit" data-i18n="btn_lookup">Look Up</button>
       </form>
       <p id="lookup-hint" class="inline-alert hidden" role="status"></p>
 
       <div class="stat-trio" style="margin-top:24px;padding-top:20px;border-top:1px solid var(--border-subtle);">
         <div class="stat-item">
-          <span class="stat-label">Pool Hashrate</span>
+          <span class="stat-label" data-i18n="kpi_hashrate">Pool Hashrate</span>
           <strong id="metric-hashrate" class="stat-num tabular">--</strong>
         </div>
         <div class="stat-item">
-          <span class="stat-label">Active Miners</span>
+          <span class="stat-label" data-i18n="kpi_miners">Active Miners</span>
           <strong id="metric-workers" class="stat-num tabular">--</strong>
         </div>
         <div class="stat-item">
-          <span class="stat-label">Blocks Mined</span>
+          <span class="stat-label" data-i18n="kpi_blocks">Blocks Mined</span>
           <strong id="metric-blocks" class="stat-num tabular">--</strong>
         </div>
       </div>
@@ -79,25 +108,25 @@
     <section class="card" aria-labelledby="workers-heading">
       <div class="card-head">
         <div>
-          <h2 id="workers-heading">Active miners</h2>
-          <p id="workers-sub" class="card-sub">Live 10-minute hashrate and accepted shares</p>
+          <h2 id="workers-heading" data-i18n="workers_heading">Active miners</h2>
+          <p id="workers-sub" class="card-sub" data-i18n="workers_sub">Live 10-minute hashrate and accepted shares</p>
         </div>
-        <button id="clear-filter-btn" class="btn-quiet hidden" type="button">Show all</button>
+        <button id="clear-filter-btn" class="btn-quiet hidden" type="button" data-i18n="btn_show_all">Show all</button>
       </div>
 
       <div class="table-wrap">
         <table class="clean-table">
           <thead>
             <tr>
-              <th>Worker</th>
-              <th>Address</th>
-              <th>Hashrate</th>
-              <th>Shares</th>
-              <th>Last seen</th>
+              <th data-i18n="th_worker">Worker</th>
+              <th data-i18n="th_address">Address</th>
+              <th data-i18n="th_hashrate">Hashrate</th>
+              <th data-i18n="th_shares">Shares</th>
+              <th data-i18n="th_last_seen">Last seen</th>
             </tr>
           </thead>
           <tbody id="workers-tbody">
-            <tr><td colspan="5" class="empty-cell">Loading...</td></tr>
+            <tr><td colspan="5" class="empty-cell" data-i18n="loading">Loading...</td></tr>
           </tbody>
         </table>
       </div>
@@ -107,8 +136,8 @@
     <section class="card" aria-labelledby="blocks-heading">
       <div class="card-head">
         <div>
-          <h2 id="blocks-heading">Recent blocks</h2>
-          <p class="card-sub">Rewards go straight to your wallet and unlock after ~180 days (25,920 blocks).</p>
+          <h2 id="blocks-heading" data-i18n="blocks_heading">Recent blocks</h2>
+          <p class="card-sub" data-i18n="blocks_sub">Rewards go straight to your wallet and unlock after ~180 days (25,920 blocks).</p>
         </div>
       </div>
 
@@ -116,14 +145,14 @@
         <table class="clean-table">
           <thead>
             <tr>
-              <th>Block</th>
-              <th>Reward</th>
-              <th>Maturity</th>
-              <th>Status</th>
+              <th data-i18n="th_block">Block</th>
+              <th data-i18n="th_reward">Reward</th>
+              <th data-i18n="th_maturity">Maturity</th>
+              <th data-i18n="th_status">Status</th>
             </tr>
           </thead>
           <tbody id="blocks-tbody">
-            <tr><td colspan="4" class="empty-cell">Loading...</td></tr>
+            <tr><td colspan="4" class="empty-cell" data-i18n="loading">Loading...</td></tr>
           </tbody>
         </table>
       </div>
@@ -133,8 +162,8 @@
     <section class="card" aria-labelledby="start-heading">
       <div class="card-head">
         <div>
-          <h2 id="start-heading">Connect your Mac or Linux laptop</h2>
-          <p class="card-sub">Run your own Bitcoin node in minutes. Only your public receiving address is needed.</p>
+          <h2 id="start-heading" data-i18n="connect_heading">Connect your Mac or Linux laptop</h2>
+          <p class="card-sub" data-i18n="connect_sub">Run your own Bitcoin node in minutes. Only your public receiving address is needed.</p>
         </div>
       </div>
 
@@ -144,34 +173,35 @@
           class="input-clean mono"
           type="text"
           placeholder="Your public bc1q... receiving address"
+          data-i18n-placeholder="connect_addr_placeholder"
           autocomplete="off"
           spellcheck="false"
           aria-label="Public receiving address"
         />
-        <button id="copy-cmd-btn" class="btn-solid" type="button">Copy Setup Command</button>
+        <button id="copy-cmd-btn" class="btn-solid" type="button" data-i18n="btn_copy_setup">Copy Setup Command</button>
       </div>
       <p id="addr-validation" class="inline-note"></p>
 
       <div class="calm-tip" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:16px;">
-        <span>Renting hash on <strong>MiningRigRentals (MRR)</strong>? Point your order to this pool address: <code id="mrr-pool-addr" style="color:var(--text-primary);font-weight:600;">datum.arcxbt.com:23335</code></span>
-        <button id="copy-mrr-btn" class="btn-chip" type="button">Copy</button>
+        <span><span data-i18n-html="mrr_prompt">Renting hash on <strong>MiningRigRentals (MRR)</strong>? Point your order to this pool address:</span> <code id="mrr-pool-addr" style="color:var(--text-primary);font-weight:600;">datum.arcxbt.com:23335</code></span>
+        <button id="copy-mrr-btn" class="btn-chip" type="button" data-i18n="btn_copy">Copy</button>
       </div>
 
       <details class="tech-details">
-        <summary>Preview command &amp; endpoint details</summary>
+        <summary data-i18n="preview_details">Preview command &amp; endpoint details</summary>
         <div class="tech-command-block">
           <code id="generated-cmd" class="mono">curl -fsSL https://github.com/johanf11/arc-node-installer/releases/latest/download/install.sh | bash -s -- --address bc1q...</code>
         </div>
         <div class="tech-details-grid" style="margin-top:12px;">
-          <div><span class="muted-label">Pool Endpoint</span><span id="metric-endpoint" class="mono">datum.arcxbt.com:23335</span></div>
-          <div><span class="muted-label">Pool Fee</span><span id="fee-comparison-text" class="mono">1.00% base</span></div>
+          <div><span class="muted-label" data-i18n="detail_pool_endpoint">Pool Endpoint</span><span id="metric-endpoint" class="mono">datum.arcxbt.com:23335</span></div>
+          <div><span class="muted-label" data-i18n="detail_pool_fee">Pool Fee</span><span id="fee-comparison-text" class="mono">1.00% base</span></div>
         </div>
       </details>
     </section>
 
     <footer class="minimal-footer">
-      <span>ArcXBT · Non-custodial · Zero private keys stored</span>
-      <a href="https://github.com/johanf11/arc-node-installer" target="_blank" rel="noopener noreferrer">Open source</a>
+      <span data-i18n="footer_tagline">ArcXBT · Non-custodial · Zero private keys stored</span>
+      <a href="https://github.com/johanf11/arc-node-installer" target="_blank" rel="noopener noreferrer" data-i18n="footer_open_source">Open source</a>
     </footer>
   </main>
 

@@ -24,8 +24,36 @@
       </a>
 
       <nav class="topbar-controls" aria-label="Primary">
-        <a class="nav-link" href="/">Pool</a>
+        <a class="nav-link" href="/" data-i18n="nav_pool">Pool</a>
         <button id="theme-toggle-btn" class="btn-ghost" type="button" aria-label="Toggle theme">Dark</button>
+        <div class="settings-wrap">
+          <button
+            id="settings-btn"
+            class="btn-icon"
+            type="button"
+            aria-haspopup="menu"
+            aria-expanded="false"
+            aria-controls="lang-menu"
+            data-i18n-aria="settings_aria"
+            aria-label="Language settings"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="3"></circle>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+            </svg>
+          </button>
+          <div id="lang-menu" class="lang-menu hidden" role="menu" aria-label="Language">
+            <button class="lang-option is-active" type="button" role="menuitemradio" aria-checked="true" data-lang="en">
+              <span>English (EN)</span><span class="lang-check" aria-hidden="true">&#10003;</span>
+            </button>
+            <button class="lang-option" type="button" role="menuitemradio" aria-checked="false" data-lang="es">
+              <span>Español (ES)</span><span class="lang-check" aria-hidden="true">&#10003;</span>
+            </button>
+            <button class="lang-option" type="button" role="menuitemradio" aria-checked="false" data-lang="fr">
+              <span>Français (FR)</span><span class="lang-check" aria-hidden="true">&#10003;</span>
+            </button>
+          </div>
+        </div>
       </nav>
     </div>
   </header>
@@ -35,8 +63,8 @@
     <section class="card hero-status-card" aria-labelledby="node-headline">
       <!-- Empty / Manual Pairing State -->
       <div id="pair-empty-state" class="pair-welcome">
-        <h1 id="pair-welcome-heading" class="display-title">Check your node</h1>
-        <p class="lead-copy">
+        <h1 id="pair-welcome-heading" class="display-title" data-i18n="my_welcome_title">Check your node</h1>
+        <p class="lead-copy" data-i18n="my_welcome_sub">
           Enter the pairing code from your setup script to see your live connection and mining details.
         </p>
         <form id="pair-form" class="pair-input-row" autocomplete="off">
@@ -50,7 +78,7 @@
             spellcheck="false"
             aria-label="Pairing Code"
           />
-          <button class="btn-solid" type="submit">View Node</button>
+          <button class="btn-solid" type="submit" data-i18n="btn_view_node">View Node</button>
         </form>
         <p id="pair-error" class="inline-alert hidden" role="alert"></p>
       </div>
@@ -64,30 +92,30 @@
           </span>
           <div class="paired-actions">
             <button id="switch-code-btn" class="btn-quiet mono" type="button" title="Switch pairing code">ARC-XXXX</button>
-            <button id="refresh-btn" class="btn-quiet" type="button">Refresh</button>
+            <button id="refresh-btn" class="btn-quiet" type="button" data-i18n="btn_refresh">Refresh</button>
           </div>
         </div>
 
-        <h1 id="node-headline" class="display-title">Your node is syncing</h1>
-        <p id="node-subline" class="lead-copy">Everything is running quietly in the background.</p>
+        <h1 id="node-headline" class="display-title" data-i18n="hero_title_connected">Your node is connected</h1>
+        <p id="node-subline" class="lead-copy" data-i18n="hero_sub_syncing">Finishing initial sync quietly in the background. You're all set.</p>
 
         <div id="stale-note" class="subtle-note hidden" role="status">
-          <span id="stale-note-text">Last updated a moment ago.</span>
+          <span id="stale-note-text"></span>
         </div>
 
         <div class="identity-row">
           <span class="identity-item">
-            <span class="identity-label">Device</span>
+            <span class="identity-label" data-i18n="my_meta_device">Device</span>
             <span id="meta-worker" class="identity-value">--</span>
           </span>
           <span class="identity-dot" aria-hidden="true"></span>
           <span class="identity-item">
-            <span class="identity-label">Payout</span>
+            <span class="identity-label" data-i18n="my_meta_payout">Payout</span>
             <span id="meta-address" class="identity-value mono">--</span>
           </span>
           <span class="identity-dot" aria-hidden="true"></span>
           <span class="identity-item">
-            <span class="identity-label">Updated</span>
+            <span class="identity-label" data-i18n="my_meta_updated">Updated</span>
             <span id="meta-updated" class="identity-value tabular">--</span>
           </span>
         </div>
@@ -99,7 +127,7 @@
       <!-- 4-Step Checklist Card -->
       <section class="card" aria-label="Connection Checklist">
         <div class="card-head">
-          <h2>Connection status</h2>
+          <h2 data-i18n="checklist_heading">Connection status</h2>
           <span id="checklist-count" class="muted-label">0 of 4 ready</span>
         </div>
 
@@ -109,19 +137,19 @@
             <span class="check-icon" aria-hidden="true"></span>
             <div class="check-body">
               <div class="check-top">
-                <span class="check-title">Bitcoin Node</span>
-                <span id="light-1-badge" class="row-status">Checking</span>
+                <span class="check-title" data-i18n="step1_title">Bitcoin Node</span>
+                <span id="light-1-badge" class="row-status">--</span>
               </div>
-              <p id="light-1-status" class="check-desc">Connecting to your local node...</p>
+              <p id="light-1-status" class="check-desc">--</p>
               <div id="l1-progress-wrap" class="slim-progress-wrap">
                 <div class="slim-progress-track">
                   <div id="l1-progress-fill" class="slim-progress-fill" style="width:0%"></div>
                 </div>
               </div>
               <div id="l1-stopped-box" class="inline-fix hidden">
-                <span>Run to restart:</span>
+                <span data-i18n="run_to_restart">Run to restart:</span>
                 <code>arc-node restart knots</code>
-                <button id="copy-restart-knots" class="btn-chip" type="button">Copy</button>
+                <button id="copy-restart-knots" class="btn-chip" type="button" data-i18n="btn_copy">Copy</button>
               </div>
             </div>
           </div>
@@ -131,14 +159,14 @@
             <span class="check-icon" aria-hidden="true"></span>
             <div class="check-body">
               <div class="check-top">
-                <span class="check-title">Mining Gateway</span>
-                <span id="light-2-badge" class="row-status">Checking</span>
+                <span class="check-title" data-i18n="step2_title">Mining Gateway</span>
+                <span id="light-2-badge" class="row-status">--</span>
               </div>
-              <p id="light-2-status" class="check-desc">Checking your DATUM connection...</p>
+              <p id="light-2-status" class="check-desc">--</p>
               <div id="l2-stopped-box" class="inline-fix hidden">
-                <span>Run to restart:</span>
+                <span data-i18n="run_to_restart">Run to restart:</span>
                 <code>arc-node restart gateway</code>
-                <button id="copy-restart-gw" class="btn-chip" type="button">Copy</button>
+                <button id="copy-restart-gw" class="btn-chip" type="button" data-i18n="btn_copy">Copy</button>
               </div>
             </div>
           </div>
@@ -148,10 +176,10 @@
             <span class="check-icon" aria-hidden="true"></span>
             <div class="check-body">
               <div class="check-top">
-                <span class="check-title">Hashrate Connection</span>
-                <span id="light-3-badge" class="row-status">Checking</span>
+                <span class="check-title" data-i18n="step3_title">Hashrate Connection</span>
+                <span id="light-3-badge" class="row-status">--</span>
               </div>
-              <p id="light-3-status" class="check-desc">Preparing your mining connection details...</p>
+              <p id="light-3-status" class="check-desc">--</p>
             </div>
           </div>
 
@@ -160,10 +188,10 @@
             <span class="check-icon" aria-hidden="true"></span>
             <div class="check-body">
               <div class="check-top">
-                <span class="check-title">Live Mining</span>
-                <span id="light-4-badge" class="row-status">Waiting</span>
+                <span class="check-title" data-i18n="step4_title">Live Mining</span>
+                <span id="light-4-badge" class="row-status" data-i18n="step4_waiting_badge">Waiting</span>
               </div>
-              <p id="light-4-status" class="check-desc">Waiting for your first share...</p>
+              <p id="light-4-status" class="check-desc" data-i18n="step4_waiting_desc">Waiting for your first share.</p>
             </div>
           </div>
         </div>
@@ -173,36 +201,36 @@
       <section class="card" aria-labelledby="point-hash-heading">
         <div class="card-head">
           <div>
-            <h2 id="point-hash-heading">Point your hashrate</h2>
-            <p class="card-sub">Paste these into MiningRigRentals (Blake2B), TideHash, RouteHash, or your miner.</p>
+            <h2 id="point-hash-heading" data-i18n="point_heading">Point your hashrate</h2>
+            <p class="card-sub" data-i18n="point_sub">Paste these into MiningRigRentals (Blake2B), TideHash, RouteHash, or your miner.</p>
           </div>
-          <button id="show-order-qr-btn" class="btn-quiet" type="button">QR Code</button>
+          <button id="show-order-qr-btn" class="btn-quiet" type="button" data-i18n="btn_qr_code">QR Code</button>
         </div>
 
         <div class="kv-list">
           <div class="kv-row">
-            <span class="kv-label">Pool Host</span>
+            <span class="kv-label" data-i18n="kv_pool_host">Pool Host</span>
             <code id="l3-host" class="kv-value">--</code>
-            <button id="copy-l3-host" class="btn-chip" type="button">Copy</button>
+            <button id="copy-l3-host" class="btn-chip" type="button" data-i18n="btn_copy">Copy</button>
           </div>
           <div class="kv-row">
-            <span class="kv-label">Port</span>
+            <span class="kv-label" data-i18n="kv_port">Port</span>
             <code id="l3-port" class="kv-value">--</code>
-            <button id="copy-l3-port" class="btn-chip" type="button">Copy</button>
+            <button id="copy-l3-port" class="btn-chip" type="button" data-i18n="btn_copy">Copy</button>
           </div>
           <div class="kv-row">
-            <span class="kv-label">Worker</span>
+            <span class="kv-label" data-i18n="kv_worker">Worker</span>
             <code id="l3-worker" class="kv-value kv-truncate">--</code>
-            <button id="copy-l3-worker" class="btn-chip" type="button">Copy</button>
+            <button id="copy-l3-worker" class="btn-chip" type="button" data-i18n="btn_copy">Copy</button>
           </div>
           <div class="kv-row">
-            <span class="kv-label">Password</span>
+            <span class="kv-label" data-i18n="kv_password">Password</span>
             <code id="l3-password" class="kv-value">--</code>
-            <button id="copy-l3-password" class="btn-chip" type="button">Copy</button>
+            <button id="copy-l3-password" class="btn-chip" type="button" data-i18n="btn_copy">Copy</button>
           </div>
         </div>
 
-        <p class="calm-tip">
+        <p class="calm-tip" data-i18n-html="rental_tip">
           <strong>Rental tip:</strong> Keep Blake2B bids at or below <strong>3,252 sats/TH/day</strong> for healthy margins.
         </p>
       </section>
@@ -210,22 +238,22 @@
       <!-- Live Activity Summary -->
       <section class="card" aria-labelledby="activity-heading">
         <div class="card-head">
-          <h2 id="activity-heading">Mining activity</h2>
-          <a id="meta-pool-link" class="text-link" href="/">View pool &rarr;</a>
+          <h2 id="activity-heading" data-i18n="activity_heading">Mining activity</h2>
+          <a id="meta-pool-link" class="text-link" href="/" data-i18n="activity_view_pool">View pool &rarr;</a>
         </div>
 
         <div class="stat-trio">
           <div class="stat-item">
-            <span class="stat-label">Hashrate</span>
+            <span class="stat-label" data-i18n="stat_hashrate">Hashrate</span>
             <strong id="l4-hashrate" class="stat-num tabular">0.00 TH/s</strong>
           </div>
           <div class="stat-item">
-            <span class="stat-label">Valid Shares</span>
+            <span class="stat-label" data-i18n="stat_valid_shares">Valid Shares</span>
             <strong id="l4-shares" class="stat-num tabular">0</strong>
           </div>
           <div class="stat-item">
-            <span class="stat-label">Reward Unlock</span>
-            <strong class="stat-num tabular">~180 days</strong>
+            <span class="stat-label" data-i18n="stat_reward_unlock">Reward Unlock</span>
+            <strong class="stat-num tabular" data-i18n="stat_days_180">~180 days</strong>
           </div>
         </div>
 
@@ -233,10 +261,10 @@
           <table class="clean-table">
             <thead>
               <tr>
-                <th>Block</th>
-                <th>Reward</th>
-                <th>Maturity</th>
-                <th>Status</th>
+                <th data-i18n="th_block">Block</th>
+                <th data-i18n="th_reward">Reward</th>
+                <th data-i18n="th_maturity">Maturity</th>
+                <th data-i18n="th_status">Status</th>
               </tr>
             </thead>
             <tbody id="l4-blocks-tbody"></tbody>
@@ -244,20 +272,20 @@
         </div>
 
         <details class="tech-details">
-          <summary>Technical details</summary>
+          <summary data-i18n="tech_details">Technical details</summary>
           <div class="tech-details-grid">
-            <div><span class="muted-label">Block Height</span><span id="l1-height" class="mono">--</span></div>
-            <div><span class="muted-label">Node Version</span><span id="l1-version" class="mono">--</span></div>
-            <div><span class="muted-label">Gateway</span><span id="l2-version" class="mono">--</span></div>
-            <div><span class="muted-label">Mode / Fee</span><span id="l2-fee" class="mono">--</span></div>
+            <div><span class="muted-label" data-i18n="detail_block_height">Block Height</span><span id="l1-height" class="mono">--</span></div>
+            <div><span class="muted-label" data-i18n="detail_node_version">Node Version</span><span id="l1-version" class="mono">--</span></div>
+            <div><span class="muted-label" data-i18n="detail_gateway">Gateway</span><span id="l2-version" class="mono">--</span></div>
+            <div><span class="muted-label" data-i18n="detail_mode_fee">Mode / Fee</span><span id="l2-fee" class="mono">--</span></div>
           </div>
         </details>
       </section>
     </div>
 
     <footer class="minimal-footer">
-      <span>ArcXBT · Non-custodial · Zero private keys stored</span>
-      <a href="https://github.com/johanf11/arc-node-installer" target="_blank" rel="noopener noreferrer">Open source</a>
+      <span data-i18n="footer_tagline">ArcXBT · Non-custodial · Zero private keys stored</span>
+      <a href="https://github.com/johanf11/arc-node-installer" target="_blank" rel="noopener noreferrer" data-i18n="footer_open_source">Open source</a>
     </footer>
   </main>
 
@@ -266,10 +294,10 @@
     <div class="modal-card">
       <div class="card-head" style="margin-bottom:16px;">
         <div>
-          <h3 id="qr-modal-title" style="margin:0;font-size:16px;">Mining Endpoint QR</h3>
-          <p class="card-sub">Scan with your Blake2b miner</p>
+          <h3 id="qr-modal-title" style="margin:0;font-size:16px;" data-i18n="qr_title">Mining Endpoint QR</h3>
+          <p class="card-sub" data-i18n="qr_sub">Scan with your Blake2b miner</p>
         </div>
-        <button id="close-qr-btn" class="btn-quiet" type="button">Done</button>
+        <button id="close-qr-btn" class="btn-quiet" type="button" data-i18n="btn_done">Done</button>
       </div>
       <div id="qr-container" class="qr-frame"></div>
       <code id="qr-modal-text" class="kv-value" style="text-align:center;word-break:break-all;margin-top:12px;"></code>
