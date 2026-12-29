@@ -165,7 +165,15 @@
           <h2 id="start-heading" data-i18n="connect_heading">Connect your Mac or Linux laptop</h2>
           <p class="card-sub" data-i18n="connect_sub">Run your own Bitcoin node in minutes. Only your public receiving address is needed.</p>
         </div>
+        <div class="segmented-control" role="tablist" aria-label="Mining mode">
+          <button id="mode-btn-pool" class="segmented-btn is-active" type="button" role="tab" aria-selected="true" data-mode="pool" data-i18n="mode_arc_pool">Arc Pool</button>
+          <button id="mode-btn-solo" class="segmented-btn" type="button" role="tab" aria-selected="false" data-mode="solo" data-i18n="mode_solo">Solo / Self-Hosted</button>
+        </div>
       </div>
+
+      <p id="connect-mode-summary" class="mode-summary" data-i18n="mode_desc_pool">
+        Pooled non-custodial DATUM mining · 1.00% base fee · steady share payouts with 25,920-block (~180d) maturity tracking.
+      </p>
 
       <div class="connect-row">
         <input
@@ -194,9 +202,14 @@
       </div>
       <p id="addr-validation" class="inline-note"></p>
 
-      <div class="calm-tip" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:16px;">
+      <div id="mrr-pool-strip" class="calm-tip" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:16px;">
         <span><span data-i18n-html="mrr_prompt">Renting hash on <strong>MiningRigRentals (MRR)</strong>? Point your order to this pool address:</span> <code id="mrr-pool-addr" style="color:var(--text-primary);font-weight:600;">datum.arcxbt.com:23335</code></span>
         <button id="copy-mrr-btn" class="btn-chip" type="button" data-i18n="btn_copy">Copy</button>
+      </div>
+
+      <div id="solo-local-strip" class="calm-tip hidden" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:16px;">
+        <span class="pill-mini pill-amber" data-i18n="host_badge_local">Local only</span>
+        <span data-i18n-html="solo_local_gateway_tip">Local gateway listens on <code>127.0.0.1:23334</code> for local miners — expose a public/forwarded port before renting remote MRR hash.</span>
       </div>
 
       <details class="tech-details">

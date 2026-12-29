@@ -204,8 +204,18 @@
             <h2 id="point-hash-heading" data-i18n="point_heading">Point your hashrate</h2>
             <p class="card-sub" data-i18n="point_sub">Paste these into MiningRigRentals (Blake2B), TideHash, RouteHash, or your miner.</p>
           </div>
-          <button id="show-order-qr-btn" class="btn-quiet" type="button" data-i18n="btn_qr_code">QR Code</button>
+          <div class="card-head-actions">
+            <div class="segmented-control" role="tablist" aria-label="Mining mode">
+              <button id="node-mode-pool" class="segmented-btn is-active" type="button" role="tab" aria-selected="true" data-mode="pool" data-i18n="mode_arc_pool">Arc Pool</button>
+              <button id="node-mode-solo" class="segmented-btn" type="button" role="tab" aria-selected="false" data-mode="solo" data-i18n="mode_solo">Solo / Self-Hosted</button>
+            </div>
+            <button id="show-order-qr-btn" class="btn-quiet" type="button" data-i18n="btn_qr_code">QR Code</button>
+          </div>
         </div>
+
+        <p id="node-mode-summary" class="mode-summary" data-i18n="mode_desc_pool">
+          Pooled non-custodial DATUM mining · 1.00% base fee · steady share payouts with 25,920-block (~180d) maturity tracking.
+        </p>
 
         <div class="kv-list">
           <div class="kv-row kv-row-host">

@@ -11,6 +11,8 @@ let latestHashIndex = null;
 let fullWorkerValue = "";
 let fullHostValue = "";
 let hostIsLocalOnly = true;
+let selectedNodeMode = "pool";
+let userPickedNodeMode = false;
 let copyNoticeTimer = null;
 let pollTimer = null;
 
@@ -57,6 +59,9 @@ const els = {
   light3: document.getElementById("light-3"),
   light3Badge: document.getElementById("light-3-badge"),
   light3Status: document.getElementById("light-3-status"),
+  nodeModePool: document.getElementById("node-mode-pool"),
+  nodeModeSolo: document.getElementById("node-mode-solo"),
+  nodeModeSummary: document.getElementById("node-mode-summary"),
   l3Host: document.getElementById("l3-host"),
   l3HostBadge: document.getElementById("l3-host-badge"),
   l3LocalGuardrail: document.getElementById("l3-local-guardrail"),
@@ -233,6 +238,11 @@ function renderNodeStatus(data) {
   }
 
   // Step 3: Ready for Hash
+  if (!userPickedNodeMode) {
+    selectedNodeMode = isSolo ? "solo" : "pool";
+  }
+  applyNodeModeUi();
+
   const stratum = data.stratum || {};
   fullWorkerValue = data.worker_name
     ? `${data.miner_address}.${data.worker_name}`
@@ -464,13 +474,44 @@ async function fetchHashIndex() {
   }
 }
 
+function applyNodeModeUi() {
+  const isSolo = selectedNodeMode === "solo";
+  if (els.nodeModePool) {
+    els.nodeModePool.classList.toggle("is-active", !isSolo);
+    els.nodeModePool.setAttribute("aria-selected", String(!isSolo));
+  }
+  if (els.nodeModeSolo) {
+    els.nodeModeSolo.classList.toggle("is-active", isSolo);
+    els.nodeModeSolo.setAttribute("aria-selected", String(isSolo));
+  }
+  if (els.nodeModeSummary) {
+    els.nodeModeSummary.textContent = isSolo ? t("mode_desc_solo") : t("mode_desc_pool");
+  }
+}
+
 initLanguageMenu(() => {
   const currentTheme = document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
   applyTheme(currentTheme);
+  applyNodeModeUi();
   if (latestStatus) renderNodeStatus(latestStatus);
   if (latestPoolStats) renderPoolStats(latestPoolStats);
   renderHashIndex(latestHashIndex);
 });
+
+if (els.nodeModePool) {
+  els.nodeModePool.addEventListener("click", () => {
+    userPickedNodeMode = true;
+    selectedNodeMode = "pool";
+    applyNodeModeUi();
+  });
+}
+if (els.nodeModeSolo) {
+  els.nodeModeSolo.addEventListener("click", () => {
+    userPickedNodeMode = true;
+    selectedNodeMode = "solo";
+    applyNodeModeUi();
+  });
+}
 
 try {
   applyTheme(localStorage.getItem("arcxbt-theme") === "dark" ? "dark" : "light");

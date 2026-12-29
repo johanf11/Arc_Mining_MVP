@@ -7,6 +7,7 @@ const PAIR_CODE_REGEX = /^ARC-[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{4}$/;
 
 let activeMinerFilter = "";
 let latestStatsData = null;
+let selectedConnectMode = "pool";
 
 const els = {
   modeBadge: document.getElementById("mode-badge"),
@@ -25,6 +26,11 @@ const els = {
   feeComparisonText: document.getElementById("fee-comparison-text"),
   workersTbody: document.getElementById("workers-tbody"),
   blocksTbody: document.getElementById("blocks-tbody"),
+  modeBtnPool: document.getElementById("mode-btn-pool"),
+  modeBtnSolo: document.getElementById("mode-btn-solo"),
+  connectModeSummary: document.getElementById("connect-mode-summary"),
+  mrrPoolStrip: document.getElementById("mrr-pool-strip"),
+  soloLocalStrip: document.getElementById("solo-local-strip"),
   inputAddress: document.getElementById("input-address"),
   inputWorker: document.getElementById("input-worker"),
   addrValidation: document.getElementById("addr-validation"),
@@ -67,6 +73,30 @@ function applyTheme(theme) {
   }
 }
 
+function setConnectMode(mode) {
+  selectedConnectMode = mode === "solo" ? "solo" : "pool";
+  const isSolo = selectedConnectMode === "solo";
+
+  if (els.modeBtnPool) {
+    els.modeBtnPool.classList.toggle("is-active", !isSolo);
+    els.modeBtnPool.setAttribute("aria-selected", String(!isSolo));
+  }
+  if (els.modeBtnSolo) {
+    els.modeBtnSolo.classList.toggle("is-active", isSolo);
+    els.modeBtnSolo.setAttribute("aria-selected", String(isSolo));
+  }
+  if (els.connectModeSummary) {
+    els.connectModeSummary.textContent = isSolo ? t("mode_desc_solo") : t("mode_desc_pool");
+  }
+  if (els.mrrPoolStrip) {
+    els.mrrPoolStrip.classList.toggle("hidden", isSolo);
+  }
+  if (els.soloLocalStrip) {
+    els.soloLocalStrip.classList.toggle("hidden", !isSolo);
+  }
+  updateSetupCommand();
+}
+
 function updateSetupCommand() {
   const raw = els.inputAddress.value.trim();
   const workerRaw = els.inputWorker ? els.inputWorker.value.trim() : "";
@@ -88,8 +118,9 @@ function updateSetupCommand() {
     }
   }
 
+  const modeArg = selectedConnectMode === "solo" ? " --pool-mode solo" : "";
   const workerArg = worker ? ` --worker ${worker}` : "";
-  els.generatedCmd.textContent = `curl -fsSL ${INSTALLER_RELEASE_URL} | bash -s -- --address ${addr}${workerArg}`;
+  els.generatedCmd.textContent = `curl -fsSL ${INSTALLER_RELEASE_URL} | bash -s --${modeArg} --address ${addr}${workerArg}`;
 }
 
 function renderStats(data) {
@@ -184,9 +215,16 @@ async function fetchStats() {
 initLanguageMenu(() => {
   const currentTheme = document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
   applyTheme(currentTheme);
-  updateSetupCommand();
+  setConnectMode(selectedConnectMode);
   if (latestStatsData) renderStats(latestStatsData);
 });
+
+if (els.modeBtnPool) {
+  els.modeBtnPool.addEventListener("click", () => setConnectMode("pool"));
+}
+if (els.modeBtnSolo) {
+  els.modeBtnSolo.addEventListener("click", () => setConnectMode("solo"));
+}
 
 try {
   applyTheme(localStorage.getItem("arcxbt-theme") === "dark" ? "dark" : "light");
