@@ -485,7 +485,7 @@ function applyNodeModeUi() {
     els.nodeModeSolo.setAttribute("aria-selected", String(isSolo));
   }
   if (els.nodeModeSummary) {
-    els.nodeModeSummary.textContent = isSolo ? t("mode_desc_solo") : t("mode_desc_pool");
+    els.nodeModeSummary.innerHTML = isSolo ? t("mode_desc_solo") : t("mode_desc_pool");
   }
 }
 

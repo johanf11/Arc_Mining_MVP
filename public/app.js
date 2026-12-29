@@ -86,7 +86,7 @@ function setConnectMode(mode) {
     els.modeBtnSolo.setAttribute("aria-selected", String(isSolo));
   }
   if (els.connectModeSummary) {
-    els.connectModeSummary.textContent = isSolo ? t("mode_desc_solo") : t("mode_desc_pool");
+    els.connectModeSummary.innerHTML = isSolo ? t("mode_desc_solo") : t("mode_desc_pool");
   }
   if (els.mrrPoolStrip) {
     els.mrrPoolStrip.classList.toggle("hidden", isSolo);
