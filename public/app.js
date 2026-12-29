@@ -27,6 +27,8 @@ const els = {
   addrValidation: document.getElementById("addr-validation"),
   generatedCmd: document.getElementById("generated-cmd"),
   copyCmdBtn: document.getElementById("copy-cmd-btn"),
+  mrrPoolAddr: document.getElementById("mrr-pool-addr"),
+  copyMrrBtn: document.getElementById("copy-mrr-btn"),
 };
 
 function escapeHtml(str) {
@@ -93,11 +95,13 @@ function renderStats(data) {
   const ths = Number(pool.total_hashrate_ths || 0);
   const feePct = pool.pool_fee_percent ?? 1;
 
+  const endpoint = pool.datum_endpoint || "datum.arcxbt.com:23335";
   els.metricHashrate.textContent = `${ths.toFixed(2)} TH/s`;
   els.metricWorkers.textContent = String(pool.active_workers ?? 0);
   els.metricBlocks.textContent = String(pool.blocks_mined ?? 0);
-  els.metricEndpoint.textContent = pool.datum_endpoint || "datum.arcxbt.com:23335";
-  els.feeComparisonText.textContent = `${feePct}% flat`;
+  els.metricEndpoint.textContent = endpoint;
+  if (els.mrrPoolAddr) els.mrrPoolAddr.textContent = endpoint;
+  els.feeComparisonText.textContent = `${Number(feePct).toFixed(2)}% base`;
 
   if (activeMinerFilter) {
     els.workersSub.textContent = `Filtered to ${shortAddr(activeMinerFilter)}`;
@@ -233,6 +237,26 @@ els.copyCmdBtn.addEventListener("click", async () => {
     }, 1800);
   }
 });
+
+if (els.copyMrrBtn && els.mrrPoolAddr) {
+  els.copyMrrBtn.addEventListener("click", async () => {
+    const original = els.copyMrrBtn.textContent;
+    try {
+      await navigator.clipboard.writeText(els.mrrPoolAddr.textContent.trim());
+      els.copyMrrBtn.textContent = "Copied";
+      els.copyMrrBtn.classList.add("is-copied");
+      setTimeout(() => {
+        els.copyMrrBtn.textContent = original;
+        els.copyMrrBtn.classList.remove("is-copied");
+      }, 1800);
+    } catch {
+      els.copyMrrBtn.textContent = "Failed";
+      setTimeout(() => {
+        els.copyMrrBtn.textContent = original;
+      }, 1800);
+    }
+  });
+}
 
 const initialMiner = new URLSearchParams(window.location.search).get("miner");
 if (initialMiner) {

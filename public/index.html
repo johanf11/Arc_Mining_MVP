@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Arc Mining Pool · ArcXBT</title>
-  <meta name="description" content="Simple, non-custodial Bitcoin (Blake2b-256) mining with a 1% flat fee." />
+  <meta name="description" content="Simple, non-custodial Bitcoin (Blake2b-256) mining with a 1.00% base fee." />
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -43,7 +43,7 @@
 
       <h1 id="pool-heading" class="display-title">Arc Mining Pool</h1>
       <p class="lead-copy">
-        Simple, non-custodial Bitcoin (Blake2b-256) mining with a 1% flat fee.
+        Simple, non-custodial Bitcoin (Blake2b-256) mining with a 1.00% base fee.
       </p>
 
       <form id="lookup-form" class="pair-input-row" autocomplete="off">
@@ -152,6 +152,11 @@
       </div>
       <p id="addr-validation" class="inline-note"></p>
 
+      <div class="calm-tip" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:16px;">
+        <span>Renting hash on <strong>MiningRigRentals (MRR)</strong>? Point your order to this pool address: <code id="mrr-pool-addr" style="color:var(--text-primary);font-weight:600;">datum.arcxbt.com:23335</code></span>
+        <button id="copy-mrr-btn" class="btn-chip" type="button">Copy</button>
+      </div>
+
       <details class="tech-details">
         <summary>Preview command &amp; endpoint details</summary>
         <div class="tech-command-block">
@@ -159,7 +164,7 @@
         </div>
         <div class="tech-details-grid" style="margin-top:12px;">
           <div><span class="muted-label">Pool Endpoint</span><span id="metric-endpoint" class="mono">datum.arcxbt.com:23335</span></div>
-          <div><span class="muted-label">Pool Fee</span><span id="fee-comparison-text" class="mono">1% flat</span></div>
+          <div><span class="muted-label">Pool Fee</span><span id="fee-comparison-text" class="mono">1.00% base</span></div>
         </div>
       </details>
     </section>
