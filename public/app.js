@@ -26,6 +26,7 @@ const els = {
   workersTbody: document.getElementById("workers-tbody"),
   blocksTbody: document.getElementById("blocks-tbody"),
   inputAddress: document.getElementById("input-address"),
+  inputWorker: document.getElementById("input-worker"),
   addrValidation: document.getElementById("addr-validation"),
   generatedCmd: document.getElementById("generated-cmd"),
   copyCmdBtn: document.getElementById("copy-cmd-btn"),
@@ -68,6 +69,8 @@ function applyTheme(theme) {
 
 function updateSetupCommand() {
   const raw = els.inputAddress.value.trim();
+  const workerRaw = els.inputWorker ? els.inputWorker.value.trim() : "";
+  const worker = workerRaw.replace(/[^a-zA-Z0-9._-]/g, "").replace(/^\.+/, "").slice(0, 32);
   let addr = "bc1q...";
 
   if (!raw) {
@@ -85,7 +88,8 @@ function updateSetupCommand() {
     }
   }
 
-  els.generatedCmd.textContent = `curl -fsSL ${INSTALLER_RELEASE_URL} | bash -s -- --address ${addr}`;
+  const workerArg = worker ? ` --worker ${worker}` : "";
+  els.generatedCmd.textContent = `curl -fsSL ${INSTALLER_RELEASE_URL} | bash -s -- --address ${addr}${workerArg}`;
 }
 
 function renderStats(data) {
@@ -231,6 +235,9 @@ els.clearFilterBtn.addEventListener("click", () => {
 });
 
 els.inputAddress.addEventListener("input", updateSetupCommand);
+if (els.inputWorker) {
+  els.inputWorker.addEventListener("input", updateSetupCommand);
+}
 
 els.copyCmdBtn.addEventListener("click", async () => {
   try {
