@@ -244,64 +244,6 @@ function renderNodeStatus(data) {
   applyNodeModeUi();
 
   const stratum = data.stratum || {};
-  fullWorkerValue = data.worker_name
-    ? `${data.miner_address}.${data.worker_name}`
-    : data.miner_address;
-
-  const rawHost = String(stratum.public_host || "").trim();
-  const lowHost = rawHost.toLowerCase();
-  const isLocalHost =
-    !rawHost ||
-    lowHost === "localhost" ||
-    lowHost === "localhost." ||
-    lowHost === "0.0.0.0" ||
-    lowHost === "::" ||
-    lowHost === "[::]" ||
-    lowHost === "::1" ||
-    lowHost === "[::1]" ||
-    lowHost === "this device (local)" ||
-    lowHost.startsWith("127.") ||
-    lowHost.startsWith("10.") ||
-    lowHost.startsWith("192.168.") ||
-    lowHost.startsWith("169.254.") ||
-    /^172\.(1[6-9]|2[0-9]|3[0-1])\./.test(lowHost) ||
-    /^100\.(6[4-9]|[7-9][0-9]|1[0-1][0-9]|12[0-7])\./.test(lowHost) ||
-    lowHost.startsWith("fe80:") ||
-    lowHost.startsWith("[fe80:") ||
-    lowHost.startsWith("::ffff:") ||
-    lowHost.startsWith("[::ffff:") ||
-    lowHost.endsWith(".local");
-
-  hostIsLocalOnly = isLocalHost;
-  fullHostValue = isLocalHost ? "127.0.0.1" : rawHost;
-  const hostDisplay = isLocalHost ? t("host_local") : rawHost;
-  const portDisplay = stratum.public_port ? String(stratum.public_port) : "23334";
-  const pwDisplay = stratum.password_hint || "x";
-
-  els.l3Host.textContent = hostDisplay;
-  els.l3Port.textContent = portDisplay;
-  els.l3Worker.textContent = fullWorkerValue;
-  els.l3Worker.title = fullWorkerValue;
-  els.l3Password.textContent = pwDisplay;
-
-  if (els.l3HostBadge) {
-    els.l3HostBadge.className = `pill-mini ${isLocalHost ? "pill-amber" : "pill-green"}`;
-    els.l3HostBadge.textContent = isLocalHost ? t("host_badge_local") : t("host_badge_mrr");
-  }
-  if (els.l3LocalGuardrail) {
-    els.l3LocalGuardrail.classList.toggle("hidden", !isLocalHost);
-  }
-  if (els.l3LocalTooltip) {
-    els.l3LocalTooltip.title = t("host_local_tooltip");
-  }
-  if (els.copyL3Host) {
-    els.copyL3Host.classList.toggle("is-muted", isLocalHost);
-    els.copyL3Host.title = isLocalHost ? t("host_local_copy_warn") : "";
-  }
-  if (els.l3CopyNotice && !isLocalHost) {
-    els.l3CopyNotice.classList.add("hidden");
-  }
-
   if (stratum.ready && (stratum.public_host || stratum.reachability === "lan" || stratum.reachability === "local")) {
     setRowState(els.light3, els.light3Badge, "green", t("step3_ready_badge"));
     els.light3Status.textContent = t("step3_ready_desc");
@@ -474,18 +416,98 @@ async function fetchHashIndex() {
   }
 }
 
+function isLocalOrPrivateHost(rawHost) {
+  const lowHost = String(rawHost || "").trim().toLowerCase();
+  return (
+    !lowHost ||
+    lowHost === "localhost" ||
+    lowHost === "localhost." ||
+    lowHost === "0.0.0.0" ||
+    lowHost === "::" ||
+    lowHost === "[::]" ||
+    lowHost === "::1" ||
+    lowHost === "[::1]" ||
+    lowHost === "this device (local)" ||
+    /^0\.[0-9]+\.[0-9]+\.[0-9]+$/.test(lowHost) ||
+    lowHost.startsWith("127.") ||
+    lowHost.startsWith("10.") ||
+    lowHost.startsWith("192.168.") ||
+    lowHost.startsWith("169.254.") ||
+    /^172\.(1[6-9]|2[0-9]|3[0-1])\./.test(lowHost) ||
+    /^100\.(6[4-9]|[7-9][0-9]|1[0-1][0-9]|12[0-7])\./.test(lowHost) ||
+    lowHost.startsWith("fe80:") ||
+    lowHost.startsWith("[fe80:") ||
+    lowHost.startsWith("::ffff:") ||
+    lowHost.startsWith("[::ffff:") ||
+    lowHost.endsWith(".local")
+  );
+}
+
 function applyNodeModeUi() {
-  const isSolo = selectedNodeMode === "solo";
+  const isSoloTab = selectedNodeMode === "solo";
   if (els.nodeModePool) {
-    els.nodeModePool.classList.toggle("is-active", !isSolo);
-    els.nodeModePool.setAttribute("aria-selected", String(!isSolo));
+    els.nodeModePool.classList.toggle("is-active", !isSoloTab);
+    els.nodeModePool.setAttribute("aria-selected", String(!isSoloTab));
   }
   if (els.nodeModeSolo) {
-    els.nodeModeSolo.classList.toggle("is-active", isSolo);
-    els.nodeModeSolo.setAttribute("aria-selected", String(isSolo));
+    els.nodeModeSolo.classList.toggle("is-active", isSoloTab);
+    els.nodeModeSolo.setAttribute("aria-selected", String(isSoloTab));
   }
   if (els.nodeModeSummary) {
-    els.nodeModeSummary.innerHTML = isSolo ? t("mode_desc_solo") : t("mode_desc_pool");
+    els.nodeModeSummary.innerHTML = isSoloTab ? t("mode_desc_solo") : t("mode_desc_pool");
+  }
+
+  if (!latestStatus) return;
+  const gw = latestStatus.gateway || {};
+  const stratum = latestStatus.stratum || {};
+
+  fullWorkerValue = latestStatus.worker_name
+    ? `${latestStatus.miner_address}.${latestStatus.worker_name}`
+    : latestStatus.miner_address;
+
+  let rawHost = "";
+  let portDisplay = "23334";
+  let pwDisplay = stratum.password_hint || "x";
+
+  if (!isSoloTab) {
+    // Arc Pool tab: show Arc Mining Pool hosted endpoint & port
+    rawHost = String(gw.pool_host || "").trim() || "datum.arcxbt.com";
+    portDisplay = String(gw.pool_port || 23335);
+    if (!stratum.password_hint || stratum.password_hint === "x") {
+      pwDisplay = "x";
+    }
+  } else {
+    // Solo / Self-Hosted tab: show node's own public tunnel or local gateway
+    rawHost = String(stratum.public_host || "").trim();
+    portDisplay = stratum.public_port ? String(stratum.public_port) : "23334";
+  }
+
+  const isLocalHost = isLocalOrPrivateHost(rawHost);
+  hostIsLocalOnly = isLocalHost;
+  fullHostValue = isLocalHost ? "127.0.0.1" : rawHost;
+
+  els.l3Host.textContent = isLocalHost ? t("host_local") : rawHost;
+  els.l3Port.textContent = portDisplay;
+  els.l3Worker.textContent = fullWorkerValue;
+  els.l3Worker.title = fullWorkerValue;
+  els.l3Password.textContent = pwDisplay;
+
+  if (els.l3HostBadge) {
+    els.l3HostBadge.className = `pill-mini ${isLocalHost ? "pill-amber" : "pill-green"}`;
+    els.l3HostBadge.textContent = isLocalHost ? t("host_badge_local") : t("host_badge_mrr");
+  }
+  if (els.l3LocalGuardrail) {
+    els.l3LocalGuardrail.classList.toggle("hidden", !isLocalHost);
+  }
+  if (els.l3LocalTooltip) {
+    els.l3LocalTooltip.title = t("host_local_tooltip");
+  }
+  if (els.copyL3Host) {
+    els.copyL3Host.classList.toggle("is-muted", isLocalHost);
+    els.copyL3Host.title = isLocalHost ? t("host_local_copy_warn") : "";
+  }
+  if (els.l3CopyNotice && !isLocalHost) {
+    els.l3CopyNotice.classList.add("hidden");
   }
 }
 
@@ -568,8 +590,8 @@ els.copyL3Password.addEventListener("click", () =>
 );
 
 els.showOrderQrBtn.addEventListener("click", () => {
-  const host = latestStatus?.stratum?.public_host || "127.0.0.1";
-  const port = latestStatus?.stratum?.public_port || 23334;
+  const host = fullHostValue || "127.0.0.1";
+  const port = els.l3Port.textContent.trim() || "23334";
   const stratumUri = `stratum+tcp://${host}:${port}`;
   els.qrContainer.innerHTML = renderQrSvg(stratumUri, 220);
   els.qrModalText.textContent = stratumUri;
