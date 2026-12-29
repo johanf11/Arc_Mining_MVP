@@ -205,7 +205,7 @@ function renderNodeStatus(data) {
   const gw = data.gateway || {};
   const isSolo = gw.pool_mode === "solo";
   els.l2Version.textContent = `ratum-gateway ${gw.ratum_version || "0.1.74"}`;
-  els.l2Fee.textContent = isSolo ? "Solo · 0% fee" : "Arc Pool · 0.5% fee";
+  els.l2Fee.textContent = isSolo ? "Solo · 0% fee" : "Arc Pool · 1% fee";
 
   if (!gw.running) {
     setRowState(els.light2, els.light2Badge, "red", "Offline");
@@ -215,7 +215,7 @@ function renderNodeStatus(data) {
     setRowState(els.light2, els.light2Badge, "green", "Connected");
     els.light2Status.textContent = isSolo
       ? "Connected directly to your node (Solo mode, 0% fee)."
-      : "Connected to Arc Mining Pool (0.5% flat fee).";
+      : "Connected to Arc Mining Pool (1% flat fee).";
     els.l2StoppedBox.classList.add("hidden");
   } else {
     setRowState(els.light2, els.light2Badge, "amber", "Connecting");

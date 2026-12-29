@@ -91,7 +91,7 @@ function renderStats(data) {
 
   const pool = data.pool || {};
   const ths = Number(pool.total_hashrate_ths || 0);
-  const feePct = pool.pool_fee_percent ?? 0.5;
+  const feePct = pool.pool_fee_percent ?? 1;
 
   els.metricHashrate.textContent = `${ths.toFixed(2)} TH/s`;
   els.metricWorkers.textContent = String(pool.active_workers ?? 0);
