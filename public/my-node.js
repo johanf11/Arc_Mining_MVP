@@ -1,54 +1,54 @@
 import { renderQrSvg } from "./qr.js";
 
 const PAIR_CODE_REGEX = /^ARC-[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{4}$/;
-const POLL_INTERVAL_MS = 12000; // 12s polling (within 10-15s spec)
+const POLL_INTERVAL_MS = 12000;
 
 let activeCode = "";
 let latestStatus = null;
+let fullWorkerValue = "";
+let fullHostValue = "";
 let pollTimer = null;
 
 const els = {
-  pairBadge: document.getElementById("pair-badge"),
   themeToggleBtn: document.getElementById("theme-toggle-btn"),
-  refreshBtn: document.getElementById("refresh-btn"),
+  pairEmptyState: document.getElementById("pair-empty-state"),
   pairForm: document.getElementById("pair-form"),
   pairCodeInput: document.getElementById("pair-code-input"),
   pairError: document.getElementById("pair-error"),
-  pairErrorText: document.getElementById("pair-error-text"),
-  staleBanner: document.getElementById("stale-banner"),
-  staleBannerText: document.getElementById("stale-banner-text"),
-  pairEmptyState: document.getElementById("pair-empty-state"),
-  copyInstallerBtn: document.getElementById("copy-installer-btn"),
-  nodeMetaStrip: document.getElementById("node-meta-strip"),
-  metaPairCode: document.getElementById("meta-pair-code"),
+  pairedHeader: document.getElementById("paired-header"),
+  pairedContent: document.getElementById("paired-content"),
+  overallPill: document.getElementById("overall-pill"),
+  overallPillText: document.getElementById("overall-pill-text"),
+  switchCodeBtn: document.getElementById("switch-code-btn"),
+  refreshBtn: document.getElementById("refresh-btn"),
+  nodeHeadline: document.getElementById("node-headline"),
+  nodeSubline: document.getElementById("node-subline"),
+  staleNote: document.getElementById("stale-note"),
+  staleNoteText: document.getElementById("stale-note-text"),
   metaWorker: document.getElementById("meta-worker"),
   metaAddress: document.getElementById("meta-address"),
   metaUpdated: document.getElementById("meta-updated"),
   metaPoolLink: document.getElementById("meta-pool-link"),
-  lightsGrid: document.getElementById("lights-grid"),
-  // Light 1
+  checklistCount: document.getElementById("checklist-count"),
+  // Step 1
   light1: document.getElementById("light-1"),
   light1Badge: document.getElementById("light-1-badge"),
   light1Status: document.getElementById("light-1-status"),
-  l1Progress: document.getElementById("l1-progress"),
+  l1ProgressWrap: document.getElementById("l1-progress-wrap"),
+  l1ProgressFill: document.getElementById("l1-progress-fill"),
   l1Height: document.getElementById("l1-height"),
   l1Version: document.getElementById("l1-version"),
-  l1Mode: document.getElementById("l1-mode"),
-  l1ProgressFill: document.getElementById("l1-progress-fill"),
   l1StoppedBox: document.getElementById("l1-stopped-box"),
   copyRestartKnots: document.getElementById("copy-restart-knots"),
-  // Light 2
+  // Step 2
   light2: document.getElementById("light-2"),
   light2Badge: document.getElementById("light-2-badge"),
   light2Status: document.getElementById("light-2-status"),
-  l2Pool: document.getElementById("l2-pool"),
-  l2Mode: document.getElementById("l2-mode"),
   l2Version: document.getElementById("l2-version"),
   l2Fee: document.getElementById("l2-fee"),
-  l2SovereigntyPill: document.getElementById("l2-sovereignty-pill"),
   l2StoppedBox: document.getElementById("l2-stopped-box"),
   copyRestartGw: document.getElementById("copy-restart-gw"),
-  // Light 3
+  // Step 3
   light3: document.getElementById("light-3"),
   light3Badge: document.getElementById("light-3-badge"),
   light3Status: document.getElementById("light-3-status"),
@@ -61,13 +61,12 @@ const els = {
   copyL3Worker: document.getElementById("copy-l3-worker"),
   copyL3Password: document.getElementById("copy-l3-password"),
   showOrderQrBtn: document.getElementById("show-order-qr-btn"),
-  // Light 4
+  // Step 4
   light4: document.getElementById("light-4"),
   light4Badge: document.getElementById("light-4-badge"),
   light4Status: document.getElementById("light-4-status"),
   l4Hashrate: document.getElementById("l4-hashrate"),
   l4Shares: document.getElementById("l4-shares"),
-  l4LastShare: document.getElementById("l4-last-share"),
   l4BlocksWrap: document.getElementById("l4-blocks-wrap"),
   l4BlocksTbody: document.getElementById("l4-blocks-tbody"),
   // QR Modal
@@ -87,40 +86,40 @@ function escapeHtml(str) {
 
 function shortAddr(addr) {
   if (!addr || addr.length < 18) return addr || "--";
-  return `${addr.slice(0, 12)}...${addr.slice(-8)}`;
+  return `${addr.slice(0, 8)}...${addr.slice(-6)}`;
 }
 
 function formatAgeSeconds(sec) {
   const s = Math.max(0, Math.floor(Number(sec) || 0));
+  if (s < 15) return "Just now";
   if (s < 60) return `${s}s ago`;
   if (s < 3600) return `${Math.floor(s / 60)}m ago`;
   return `${Math.floor(s / 3600)}h ago`;
 }
 
-function formatEpochAge(epochSec) {
-  if (!epochSec) return "--";
-  return formatAgeSeconds(Date.now() / 1000 - epochSec);
-}
-
-async function copyWithFeedback(button, text, copiedLabel = "[ COPIED ]", defaultLabel = "[ COPY ]") {
+async function copyWithFeedback(button, text) {
   if (!text || text === "--") return;
+  const original = button.textContent;
   try {
     await navigator.clipboard.writeText(text);
-    button.textContent = copiedLabel;
-    button.classList.add("btn-copied");
+    button.textContent = "Copied";
+    button.classList.add("is-copied");
     setTimeout(() => {
-      button.textContent = defaultLabel;
-      button.classList.remove("btn-copied");
-    }, 2000);
+      button.textContent = original;
+      button.classList.remove("is-copied");
+    }, 1800);
   } catch {
-    button.textContent = "Select & Copy";
+    button.textContent = "Failed";
+    setTimeout(() => {
+      button.textContent = original;
+    }, 1800);
   }
 }
 
 function applyTheme(theme) {
   const isDark = theme === "dark";
   document.documentElement.setAttribute("data-theme", isDark ? "dark" : "light");
-  els.themeToggleBtn.textContent = isDark ? "Daylight Mode" : "Studio Carbon";
+  els.themeToggleBtn.textContent = isDark ? "Light" : "Dark";
   try {
     localStorage.setItem("arcxbt-theme", isDark ? "dark" : "light");
   } catch {
@@ -128,129 +127,149 @@ function applyTheme(theme) {
   }
 }
 
-function setLightState(cardEl, badgeEl, state, badgeLabel) {
-  cardEl.dataset.state = state;
-  const cls =
-    state === "green"
-      ? "badge badge-healthy"
-      : state === "red"
-        ? "badge badge-critical"
-        : "badge badge-maturing";
-  badgeEl.className = cls;
-  badgeEl.innerHTML = `<span class="status-dot"></span> ${escapeHtml(badgeLabel)}`;
+function setRowState(rowEl, badgeEl, state, label) {
+  rowEl.dataset.state = state;
+  badgeEl.textContent = label;
 }
 
-function showError(msg) {
-  els.pairErrorText.textContent = msg;
-  els.pairError.classList.remove("hidden");
+function setOverallPill(state, text) {
+  els.overallPill.className = `status-pill status-pill-${state}`;
+  els.overallPillText.textContent = text;
 }
 
-function clearError() {
-  els.pairError.classList.add("hidden");
-  els.pairErrorText.textContent = "";
+function showPairingForm(errorMsg = "") {
+  els.pairedHeader.classList.add("hidden");
+  els.pairedContent.classList.add("hidden");
+  els.pairEmptyState.classList.remove("hidden");
+  if (errorMsg) {
+    els.pairError.textContent = errorMsg;
+    els.pairError.classList.remove("hidden");
+  } else {
+    els.pairError.classList.add("hidden");
+    els.pairError.textContent = "";
+  }
+}
+
+function updateChecklistCount() {
+  const rows = [els.light1, els.light2, els.light3, els.light4];
+  const ready = rows.filter((r) => r.dataset.state === "green").length;
+  els.checklistCount.textContent = `${ready} of 4 ready`;
 }
 
 function renderNodeStatus(data) {
   latestStatus = data;
-  clearError();
   els.pairEmptyState.classList.add("hidden");
-  els.nodeMetaStrip.classList.remove("hidden");
-  els.lightsGrid.classList.remove("hidden");
+  els.pairError.classList.add("hidden");
+  els.pairedHeader.classList.remove("hidden");
+  els.pairedContent.classList.remove("hidden");
 
-  els.pairBadge.className = data.stale ? "badge badge-maturing" : "badge badge-healthy";
-  els.pairBadge.innerHTML = `<span class="status-dot"></span> ${escapeHtml(data.pair_code)}${data.stale ? " (Stale)" : " · Live"}`;
-
-  els.metaPairCode.textContent = data.pair_code;
-  els.metaWorker.textContent = data.worker_name || "default";
+  els.switchCodeBtn.textContent = data.pair_code;
+  els.metaWorker.textContent = data.worker_name || "My Laptop";
   els.metaAddress.textContent = shortAddr(data.miner_address);
   els.metaAddress.title = data.miner_address;
   els.metaUpdated.textContent = formatAgeSeconds(data.age_seconds);
   els.metaPoolLink.href = `/?miner=${encodeURIComponent(data.miner_address)}`;
 
   if (data.stale) {
-    els.staleBannerText.textContent = `Last heartbeat received ${formatAgeSeconds(data.age_seconds)}. Run "arc-node watch" or "arc-node link" on your node to push a fresh status update.`;
-    els.staleBanner.classList.remove("hidden");
+    els.staleNoteText.textContent = `Last update ${formatAgeSeconds(data.age_seconds)}. Run "arc-node link" on your device to refresh.`;
+    els.staleNote.classList.remove("hidden");
   } else {
-    els.staleBanner.classList.add("hidden");
+    els.staleNote.classList.add("hidden");
   }
 
-  // --- Light 1: Sovereign Node (Bitcoin Knots 29.4.3+ Blake2b-256) ---
+  // Step 1: Bitcoin Node
   const node = data.node || {};
   const pct = Math.min(100, Math.max(0, Number(node.progress_pct || 0)));
-  els.l1Progress.textContent = `${pct.toFixed(1)}%`;
   els.l1Height.textContent = node.tip_height ? `#${Number(node.tip_height).toLocaleString()}` : "--";
   els.l1Version.textContent = node.knots_version || "29.4.3+";
-  els.l1Mode.textContent = node.mode === "vps" ? "Single-Tenant Cloud Instance" : "Local Sovereign Node";
   els.l1ProgressFill.style.width = `${pct}%`;
-  els.l1ProgressFill.classList.toggle("matured", Boolean(node.synced));
 
   if (!node.running) {
-    setLightState(els.light1, els.light1Badge, "red", "Stopped");
-    els.light1Status.textContent = "Bitcoin Knots 29.4.3+ (Blake2b-256) is not running.";
+    setRowState(els.light1, els.light1Badge, "red", "Paused");
+    els.light1Status.textContent = "Your Bitcoin node is paused.";
+    els.l1ProgressWrap.classList.add("hidden");
     els.l1StoppedBox.classList.remove("hidden");
   } else if (node.synced) {
-    setLightState(els.light1, els.light1Badge, "green", "Synced");
-    els.light1Status.textContent = `Synced · Block #${Number(node.tip_height || 0).toLocaleString()} (Bitcoin Knots Blake2b-256).`;
+    setRowState(els.light1, els.light1Badge, "green", "Synced");
+    els.light1Status.textContent = `Up to date at block #${Number(node.tip_height || 0).toLocaleString()}.`;
+    els.l1ProgressWrap.classList.add("hidden");
     els.l1StoppedBox.classList.add("hidden");
   } else {
-    setLightState(els.light1, els.light1Badge, "amber", `Syncing ${pct.toFixed(1)}%`);
-    els.light1Status.textContent = `Syncing ${pct.toFixed(1)}% (quiet background mode) · Block #${Number(node.tip_height || 0).toLocaleString()}.`;
+    setRowState(els.light1, els.light1Badge, "amber", `${pct.toFixed(1)}%`);
+    els.light1Status.textContent = "Syncing quietly in the background.";
+    els.l1ProgressWrap.classList.remove("hidden");
     els.l1StoppedBox.classList.add("hidden");
   }
 
-  // --- Light 2: DATUM Gateway (ratum-gateway <-> Arc Mining Pool) ---
+  // Step 2: Mining Gateway
   const gw = data.gateway || {};
   const isSolo = gw.pool_mode === "solo";
-  els.l2Pool.textContent = isSolo ? "Local Solo (127.0.0.1:8332)" : `${gw.pool_host || "datum.arcxbt.com"}:${gw.pool_port || 23335}`;
-  els.l2Mode.textContent = isSolo ? "Solo" : "Arc Mining Pool (DATUM v3)";
   els.l2Version.textContent = `ratum-gateway ${gw.ratum_version || "0.1.74"}`;
-  els.l2Fee.textContent = isSolo ? "0% (Solo)" : "0.5% flat";
+  els.l2Fee.textContent = isSolo ? "Solo · 0% fee" : "Arc Pool · 0.5% fee";
 
   if (!gw.running) {
-    setLightState(els.light2, els.light2Badge, "red", "Disconnected");
-    els.light2Status.textContent = "ratum-gateway is offline. Start it to enable local Blake2b-256 block templates.";
+    setRowState(els.light2, els.light2Badge, "red", "Offline");
+    els.light2Status.textContent = "Your mining gateway is not running.";
     els.l2StoppedBox.classList.remove("hidden");
   } else if (gw.pool_connected) {
-    setLightState(els.light2, els.light2Badge, "green", "Connected");
+    setRowState(els.light2, els.light2Badge, "green", "Connected");
     els.light2Status.textContent = isSolo
-      ? "Connected · Block Template Sovereignty ON (Solo Mode · 0% Transaction Processing Fee)."
-      : "Connected · Block Template Sovereignty ON · 0.5% Transaction Processing Fee.";
+      ? "Connected directly to your node (Solo mode, 0% fee)."
+      : "Connected to Arc Mining Pool (0.5% flat fee).";
     els.l2StoppedBox.classList.add("hidden");
   } else {
-    setLightState(els.light2, els.light2Badge, "amber", "Connecting");
-    els.light2Status.textContent = "Connecting ratum-gateway to Arc Mining Pool (DATUM v3)...";
+    setRowState(els.light2, els.light2Badge, "amber", "Connecting");
+    els.light2Status.textContent = "Connecting to Arc Mining Pool...";
     els.l2StoppedBox.classList.add("hidden");
   }
 
-  // --- Light 3: Ready for Hash (Spot Hash Order Card) ---
+  // Step 3: Ready for Hash
   const stratum = data.stratum || {};
-  const fullWorker = data.worker_name
+  fullWorkerValue = data.worker_name
     ? `${data.miner_address}.${data.worker_name}`
     : data.miner_address;
-  const hostDisplay = stratum.public_host
-    ? stratum.public_host
-    : stratum.reachability === "lan"
-      ? "Use your local LAN IP (see arc-node rental-card)"
-      : "Local-only (run arc-node rental-card)";
+  fullHostValue = stratum.public_host || "127.0.0.1";
+  const hostDisplay = stratum.public_host ? stratum.public_host : "This device (local)";
   const portDisplay = stratum.public_port ? String(stratum.public_port) : "23334";
   const pwDisplay = stratum.password_hint || "x";
 
   els.l3Host.textContent = hostDisplay;
   els.l3Port.textContent = portDisplay;
-  els.l3Worker.textContent = fullWorker;
+  els.l3Worker.textContent = fullWorkerValue;
+  els.l3Worker.title = fullWorkerValue;
   els.l3Password.textContent = pwDisplay;
 
   if (stratum.ready && (stratum.public_host || stratum.reachability === "lan" || stratum.reachability === "local")) {
-    setLightState(els.light3, els.light3Badge, "green", "Ready for Hash");
-    els.light3Status.innerHTML =
-      'Stratum ingress is ready. Paste these fields into <strong>MiningRigRentals (Blake2B)</strong>, <strong>TideHash</strong>, <strong>RouteHash</strong>, or a local Blake2b ASIC.';
+    setRowState(els.light3, els.light3Badge, "green", "Ready");
+    els.light3Status.textContent = "Ready to accept hashrate. Copy your details below.";
   } else if (gw.running) {
-    setLightState(els.light3, els.light3Badge, "amber", "Starting Stratum");
-    els.light3Status.textContent = "Gateway is running; waiting for Stratum port readiness...";
+    setRowState(els.light3, els.light3Badge, "amber", "Starting");
+    els.light3Status.textContent = "Warming up your mining port...";
   } else {
-    setLightState(els.light3, els.light3Badge, "red", "Not Ready");
-    els.light3Status.textContent = "Start Bitcoin Knots and ratum-gateway before renting Blake2b spot hashrate.";
+    setRowState(els.light3, els.light3Badge, "red", "Not ready");
+    els.light3Status.textContent = "Start your node and gateway first.";
   }
+
+  // Overall Hero Summary
+  if (!node.running || !gw.running) {
+    setOverallPill("red", "Action needed");
+    els.nodeHeadline.textContent = "Your node needs attention";
+    els.nodeSubline.textContent = "One of your local services is paused. See the step below to restart it.";
+  } else if (!node.synced) {
+    setOverallPill("amber", `Syncing · ${pct.toFixed(1)}%`);
+    els.nodeHeadline.textContent = "Your node is connected";
+    els.nodeSubline.textContent = "Finishing initial sync quietly in the background. You're all set.";
+  } else if (els.light4.dataset.state === "green") {
+    setOverallPill("green", "Mining active");
+    els.nodeHeadline.textContent = "You're mining Bitcoin";
+    els.nodeSubline.textContent = "Your node is synced, connected, and submitting live shares.";
+  } else {
+    setOverallPill("green", "Ready to mine");
+    els.nodeHeadline.textContent = "Your node is ready";
+    els.nodeSubline.textContent = "Point your hashrate using the details below to start earning.";
+  }
+
+  updateChecklistCount();
 }
 
 function renderPoolStats(stats) {
@@ -259,19 +278,21 @@ function renderPoolStats(stats) {
 
   const totalThs = workers.reduce((sum, w) => sum + Number(w.hashrate_ths || 0), 0);
   const validShares = workers.reduce((sum, w) => sum + Number(w.valid_shares_10m || 0), 0);
-  const invalidShares = workers.reduce((sum, w) => sum + Number(w.invalid_shares_10m || 0), 0);
-  const latestTs = workers.reduce((mx, w) => Math.max(mx, Number(w.last_share_ts || 0)), 0);
 
   els.l4Hashrate.textContent = `${totalThs.toFixed(2)} TH/s`;
-  els.l4Shares.textContent = `${validShares} / ${invalidShares}`;
-  els.l4LastShare.textContent = latestTs ? formatEpochAge(latestTs) : "--";
+  els.l4Shares.textContent = validShares.toLocaleString();
 
   if (validShares > 0 || totalThs > 0) {
-    setLightState(els.light4, els.light4Badge, "green", "Mining Active");
-    els.light4Status.textContent = `Mining Active! ${totalThs.toFixed(2)} TH/s · ${validShares} valid Blake2b-256 share(s) in the last 10 minutes.`;
+    setRowState(els.light4, els.light4Badge, "green", "Active");
+    els.light4Status.textContent = `${totalThs.toFixed(2)} TH/s · ${validShares} valid share(s) in the last 10 minutes.`;
+    if (latestStatus?.node?.running && latestStatus?.gateway?.running && latestStatus?.node?.synced) {
+      setOverallPill("green", "Mining active");
+      els.nodeHeadline.textContent = "You're mining Bitcoin";
+      els.nodeSubline.textContent = "Your node is synced, connected, and submitting live shares.";
+    }
   } else {
-    setLightState(els.light4, els.light4Badge, "amber", "Waiting for Share");
-    els.light4Status.textContent = "Waiting for your first valid Blake2b-256 share on Arc Mining Pool...";
+    setRowState(els.light4, els.light4Badge, "amber", "Waiting");
+    els.light4Status.textContent = "Waiting for your first share.";
   }
 
   if (blocks.length > 0) {
@@ -279,21 +300,14 @@ function renderPoolStats(stats) {
     els.l4BlocksTbody.innerHTML = blocks
       .map((b) => {
         const pct = Math.min(100, Math.max(0, Number(b.maturity_progress_percent || 0)));
-        const rem = Number(b.blocks_until_mature ?? 0);
         const badge = b.matured_status
-          ? '<span class="badge badge-healthy"><span class="status-dot"></span> Matured</span>'
-          : `<span class="badge badge-maturing"><span class="status-dot"></span> ${rem.toLocaleString()} blks (~${escapeHtml(b.estimated_days_until_mature)}d)</span>`;
+          ? '<span class="pill-mini pill-green">Spendable</span>'
+          : `<span class="pill-mini pill-amber">~${escapeHtml(b.estimated_days_until_mature)}d left</span>`;
         return `
           <tr>
             <td class="mono">#${Number(b.height).toLocaleString()}</td>
             <td class="mono">${Number(b.reward_xbt).toFixed(4)} XBT</td>
-            <td class="mono">#${Number(b.maturity_block_height).toLocaleString()}</td>
-            <td>
-              <div class="maturity-bar-wrap">
-                <span class="maturity-track"><span class="maturity-fill ${b.matured_status ? "matured" : ""}" style="width:${pct}%"></span></span>
-                <span class="mono">${pct.toFixed(1)}%</span>
-              </div>
-            </td>
+            <td class="mono">${pct.toFixed(1)}%</td>
             <td>${badge}</td>
           </tr>
         `;
@@ -303,6 +317,8 @@ function renderPoolStats(stats) {
     els.l4BlocksWrap.classList.add("hidden");
     els.l4BlocksTbody.innerHTML = "";
   }
+
+  updateChecklistCount();
 }
 
 async function pollPairedNode() {
@@ -314,35 +330,33 @@ async function pollPairedNode() {
     const data = await res.json();
     if (!res.ok) {
       if (res.status === 404) {
-        els.pairBadge.className = "badge badge-maturing";
-        els.pairBadge.innerHTML = `<span class="status-dot"></span> ${escapeHtml(activeCode)} Not Found`;
-        showError(`Pairing code ${activeCode} was not found or expired (24h TTL). Run "arc-node link" on your node to push a fresh heartbeat.`);
+        showPairingForm(`Code ${activeCode} wasn't found. Run "arc-node link" on your device to get a fresh link.`);
       } else if (res.status === 429) {
-        showError("Rate limit reached for pairing lookups. Automatic polling will resume shortly.");
+        els.staleNoteText.textContent = "Checking paused briefly — will resume automatically.";
+        els.staleNote.classList.remove("hidden");
       } else {
-        showError(data.error || `Unable to load node status (HTTP ${res.status}).`);
+        showPairingForm(data.error || "Unable to load node status right now.");
       }
       return;
     }
 
     renderNodeStatus(data);
 
-    // Fetch Light 4 live pool telemetry for this miner's public address
     if (data.miner_address) {
       try {
         const statsRes = await fetch(`/api/stats?miner=${encodeURIComponent(data.miner_address)}`, {
           headers: { Accept: "application/json" },
         });
         if (statsRes.ok) {
-          const statsData = await statsRes.json();
-          renderPoolStats(statsData);
+          renderPoolStats(await statsRes.json());
         }
       } catch {
-        // Keep Light 4 in waiting state if stats endpoint is transiently unreachable
+        // Keep waiting state if stats endpoint is transiently unreachable
       }
     }
   } catch {
-    showError("Network connection interrupted while polling /api/node-status. Retrying automatically...");
+    els.staleNoteText.textContent = "Connection interrupted — retrying automatically.";
+    els.staleNote.classList.remove("hidden");
   }
 }
 
@@ -352,19 +366,15 @@ function activateCode(rawCode, pushHistory = true) {
   if (!cleaned) {
     activeCode = "";
     if (pollTimer) clearInterval(pollTimer);
-    els.pairEmptyState.classList.remove("hidden");
-    els.nodeMetaStrip.classList.add("hidden");
-    els.lightsGrid.classList.add("hidden");
-    clearError();
+    showPairingForm("");
     return;
   }
   if (!PAIR_CODE_REGEX.test(cleaned)) {
-    showError("Invalid pairing code format. Expected ARC-XXXX (letters/digits, e.g. ARC-7K2M).");
+    showPairingForm("Please enter a valid code like ARC-7K2M.");
     return;
   }
 
   activeCode = cleaned;
-  clearError();
   if (pushHistory) {
     const nextUrl = new URL(window.location.href);
     nextUrl.searchParams.set("code", activeCode);
@@ -376,7 +386,6 @@ function activateCode(rawCode, pushHistory = true) {
   pollTimer = setInterval(pollPairedNode, POLL_INTERVAL_MS);
 }
 
-// Theme initialization
 try {
   applyTheme(localStorage.getItem("arcxbt-theme") === "dark" ? "dark" : "light");
 } catch {
@@ -384,38 +393,35 @@ try {
 }
 
 els.themeToggleBtn.addEventListener("click", () => {
-  const current = document.documentElement.getAttribute("data-theme");
-  applyTheme(current === "dark" ? "light" : "dark");
+  applyTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark");
 });
 
 els.refreshBtn.addEventListener("click", () => pollPairedNode());
+
+els.switchCodeBtn.addEventListener("click", () => {
+  if (pollTimer) clearInterval(pollTimer);
+  els.pairCodeInput.value = activeCode;
+  showPairingForm("");
+  els.pairCodeInput.focus();
+  els.pairCodeInput.select();
+});
 
 els.pairForm.addEventListener("submit", (e) => {
   e.preventDefault();
   activateCode(els.pairCodeInput.value, true);
 });
 
-els.copyInstallerBtn.addEventListener("click", () =>
-  copyWithFeedback(
-    els.copyInstallerBtn,
-    "curl -fsSL https://github.com/johanf11/arc-node-installer/releases/latest/download/install.sh | bash"
-  )
-);
 els.copyRestartKnots.addEventListener("click", () =>
   copyWithFeedback(els.copyRestartKnots, "arc-node restart knots")
 );
 els.copyRestartGw.addEventListener("click", () =>
   copyWithFeedback(els.copyRestartGw, "arc-node restart gateway")
 );
-els.copyL3Host.addEventListener("click", () =>
-  copyWithFeedback(els.copyL3Host, els.l3Host.textContent.trim())
-);
+els.copyL3Host.addEventListener("click", () => copyWithFeedback(els.copyL3Host, fullHostValue));
 els.copyL3Port.addEventListener("click", () =>
   copyWithFeedback(els.copyL3Port, els.l3Port.textContent.trim())
 );
-els.copyL3Worker.addEventListener("click", () =>
-  copyWithFeedback(els.copyL3Worker, els.l3Worker.textContent.trim())
-);
+els.copyL3Worker.addEventListener("click", () => copyWithFeedback(els.copyL3Worker, fullWorkerValue));
 els.copyL3Password.addEventListener("click", () =>
   copyWithFeedback(els.copyL3Password, els.l3Password.textContent.trim())
 );
@@ -428,6 +434,7 @@ els.showOrderQrBtn.addEventListener("click", () => {
   els.qrModalText.textContent = stratumUri;
   els.qrModal.classList.remove("hidden");
 });
+
 els.closeQrBtn.addEventListener("click", () => els.qrModal.classList.add("hidden"));
 els.qrModal.addEventListener("click", (e) => {
   if (e.target === els.qrModal) els.qrModal.classList.add("hidden");
