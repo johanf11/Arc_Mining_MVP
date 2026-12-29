@@ -139,7 +139,8 @@ export const TRANSLATIONS = {
     kv_worker: "Worker",
     kv_password: "Password",
     host_local: "This device (local)",
-    rental_tip: "<strong>Rental tip:</strong> Keep Blake2B bids at or below <strong>3,252 sats/TH/day</strong> for healthy margins.",
+    rental_tip_live: '<strong>Rental tip:</strong> Keep Blake2B bids at or below the live P50 median of <strong>{p50} sats/TH/day</strong> for healthy margins. <a href="https://arc-hash-index.vercel.app/" target="_blank" rel="noopener noreferrer">Arc Hash Index →</a>',
+    rental_tip_fallback: '<strong>Rental tip:</strong> Check live Blake2B P50 rental pricing on the <a href="https://arc-hash-index.vercel.app/" target="_blank" rel="noopener noreferrer">Arc Hash Index →</a> before bidding.',
 
     // Mining activity
     activity_heading: "Mining activity",
@@ -291,7 +292,8 @@ export const TRANSLATIONS = {
     kv_worker: "Worker",
     kv_password: "Contraseña",
     host_local: "Este dispositivo (local)",
-    rental_tip: "<strong>Consejo de alquiler:</strong> Mantén tus ofertas Blake2B en o por debajo de <strong>3,252 sats/TH/day</strong> para márgenes saludables.",
+    rental_tip_live: '<strong>Consejo de alquiler:</strong> Mantén tus ofertas Blake2B en o por debajo de la mediana P50 en vivo de <strong>{p50} sats/TH/day</strong> para márgenes saludables. <a href="https://arc-hash-index.vercel.app/" target="_blank" rel="noopener noreferrer">Arc Hash Index →</a>',
+    rental_tip_fallback: '<strong>Consejo de alquiler:</strong> Consulta la mediana P50 en vivo de Blake2B en <a href="https://arc-hash-index.vercel.app/" target="_blank" rel="noopener noreferrer">Arc Hash Index →</a> antes de ofertar.',
 
     activity_heading: "Actividad de minería",
     activity_view_pool: "Ver pool →",
@@ -440,7 +442,8 @@ export const TRANSLATIONS = {
     kv_worker: "Worker",
     kv_password: "Mot de passe",
     host_local: "Cet appareil (local)",
-    rental_tip: "<strong>Conseil location :</strong> Gardez vos offres Blake2B à <strong>3,252 sats/TH/day</strong> ou moins pour des marges saines.",
+    rental_tip_live: '<strong>Conseil location :</strong> Gardez vos offres Blake2B à la médiane P50 en direct de <strong>{p50} sats/TH/day</strong> ou moins pour des marges saines. <a href="https://arc-hash-index.vercel.app/" target="_blank" rel="noopener noreferrer">Arc Hash Index →</a>',
+    rental_tip_fallback: '<strong>Conseil location :</strong> Vérifiez la médiane P50 Blake2B en direct sur <a href="https://arc-hash-index.vercel.app/" target="_blank" rel="noopener noreferrer">Arc Hash Index →</a> avant de louer.',
 
     activity_heading: "Activité de minage",
     activity_view_pool: "Voir le pool →",

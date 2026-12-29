@@ -7,6 +7,7 @@ const POLL_INTERVAL_MS = 12000;
 let activeCode = "";
 let latestStatus = null;
 let latestPoolStats = null;
+let latestHashIndex = null;
 let fullWorkerValue = "";
 let fullHostValue = "";
 let pollTimer = null;
@@ -63,6 +64,7 @@ const els = {
   copyL3Worker: document.getElementById("copy-l3-worker"),
   copyL3Password: document.getElementById("copy-l3-password"),
   showOrderQrBtn: document.getElementById("show-order-qr-btn"),
+  l3RentalTip: document.getElementById("l3-rental-tip"),
   // Step 4
   light4: document.getElementById("light-4"),
   light4Badge: document.getElementById("light-4-badge"),
@@ -391,11 +393,33 @@ function activateCode(rawCode, pushHistory = true) {
   pollTimer = setInterval(pollPairedNode, POLL_INTERVAL_MS);
 }
 
+function renderHashIndex(idx) {
+  if (!els.l3RentalTip) return;
+  const p50 = Number(idx?.rent_p50_median);
+  if (Number.isFinite(p50) && p50 > 0) {
+    els.l3RentalTip.innerHTML = t("rental_tip_live", { p50: Math.round(p50).toLocaleString() });
+  } else {
+    els.l3RentalTip.innerHTML = t("rental_tip_fallback");
+  }
+}
+
+async function fetchHashIndex() {
+  try {
+    const res = await fetch("/api/hash-index", { headers: { Accept: "application/json" } });
+    if (!res.ok) return;
+    latestHashIndex = await res.json();
+    renderHashIndex(latestHashIndex);
+  } catch {
+    renderHashIndex(null);
+  }
+}
+
 initLanguageMenu(() => {
   const currentTheme = document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
   applyTheme(currentTheme);
   if (latestStatus) renderNodeStatus(latestStatus);
   if (latestPoolStats) renderPoolStats(latestPoolStats);
+  renderHashIndex(latestHashIndex);
 });
 
 try {
@@ -408,7 +432,10 @@ els.themeToggleBtn.addEventListener("click", () => {
   applyTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark");
 });
 
-els.refreshBtn.addEventListener("click", () => pollPairedNode());
+els.refreshBtn.addEventListener("click", () => {
+  pollPairedNode();
+  fetchHashIndex();
+});
 
 els.switchCodeBtn.addEventListener("click", () => {
   if (pollTimer) clearInterval(pollTimer);
@@ -456,3 +483,4 @@ const initialCode = new URLSearchParams(window.location.search).get("code");
 if (initialCode) {
   activateCode(initialCode, false);
 }
+fetchHashIndex();
