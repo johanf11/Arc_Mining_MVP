@@ -208,10 +208,18 @@
         </div>
 
         <div class="kv-list">
-          <div class="kv-row">
+          <div class="kv-row kv-row-host">
             <span class="kv-label" data-i18n="kv_pool_host">Pool Host</span>
-            <code id="l3-host" class="kv-value">--</code>
+            <div class="kv-value-wrap">
+              <code id="l3-host" class="kv-value">--</code>
+              <span id="l3-host-badge" class="pill-mini pill-amber" data-i18n="host_badge_local">Local only</span>
+            </div>
             <button id="copy-l3-host" class="btn-chip" type="button" data-i18n="btn_copy">Copy</button>
+            <div id="l3-local-guardrail" class="local-guardrail-note hidden">
+              <span id="l3-local-tooltip" class="info-dot" tabindex="0" title="Remote hash marketplaces require a publicly reachable host and port." aria-label="Info">i</span>
+              <span data-i18n="host_local_guardrail">Remote marketplaces like MiningRigRentals (MRR) can't reach a local computer directly. Switch to a public/forwarded endpoint, a cloud node, or the Arc hosted pool address before renting hash.</span>
+            </div>
+            <p id="l3-copy-notice" class="copy-guard-notice hidden" role="status"></p>
           </div>
           <div class="kv-row">
             <span class="kv-label" data-i18n="kv_port">Port</span>

@@ -946,3 +946,74 @@ code,
 .lang-option.is-active .lang-check {
   opacity: 1;
 }
+
+/* --- Pool Host Local-Only MRR Guardrail ---------------------------------- */
+.kv-value-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.local-guardrail-note {
+  grid-column: 2 / -1;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
+@media (max-width: 520px) {
+  .local-guardrail-note {
+    grid-column: 1 / -1;
+  }
+}
+
+.info-dot {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 2px;
+  cursor: help;
+}
+
+.btn-chip.is-muted {
+  background: transparent;
+  color: var(--text-secondary);
+  border: 1px dashed var(--border-subtle);
+  opacity: 0.72;
+}
+
+.btn-chip.is-muted:hover {
+  opacity: 1;
+  border-color: var(--status-maturing);
+  color: var(--status-maturing);
+}
+
+.copy-guard-notice {
+  grid-column: 2 / -1;
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--status-maturing);
+}
+
+@media (max-width: 520px) {
+  .copy-guard-notice {
+    grid-column: 1 / -1;
+  }
+}

@@ -10,6 +10,8 @@ let latestPoolStats = null;
 let latestHashIndex = null;
 let fullWorkerValue = "";
 let fullHostValue = "";
+let hostIsLocalOnly = true;
+let copyNoticeTimer = null;
 let pollTimer = null;
 
 const els = {
@@ -56,6 +58,10 @@ const els = {
   light3Badge: document.getElementById("light-3-badge"),
   light3Status: document.getElementById("light-3-status"),
   l3Host: document.getElementById("l3-host"),
+  l3HostBadge: document.getElementById("l3-host-badge"),
+  l3LocalGuardrail: document.getElementById("l3-local-guardrail"),
+  l3LocalTooltip: document.getElementById("l3-local-tooltip"),
+  l3CopyNotice: document.getElementById("l3-copy-notice"),
   l3Port: document.getElementById("l3-port"),
   l3Worker: document.getElementById("l3-worker"),
   l3Password: document.getElementById("l3-password"),
@@ -231,8 +237,34 @@ function renderNodeStatus(data) {
   fullWorkerValue = data.worker_name
     ? `${data.miner_address}.${data.worker_name}`
     : data.miner_address;
-  fullHostValue = stratum.public_host || "127.0.0.1";
-  const hostDisplay = stratum.public_host ? stratum.public_host : t("host_local");
+
+  const rawHost = String(stratum.public_host || "").trim();
+  const lowHost = rawHost.toLowerCase();
+  const isLocalHost =
+    !rawHost ||
+    lowHost === "localhost" ||
+    lowHost === "localhost." ||
+    lowHost === "0.0.0.0" ||
+    lowHost === "::" ||
+    lowHost === "[::]" ||
+    lowHost === "::1" ||
+    lowHost === "[::1]" ||
+    lowHost === "this device (local)" ||
+    lowHost.startsWith("127.") ||
+    lowHost.startsWith("10.") ||
+    lowHost.startsWith("192.168.") ||
+    lowHost.startsWith("169.254.") ||
+    /^172\.(1[6-9]|2[0-9]|3[0-1])\./.test(lowHost) ||
+    /^100\.(6[4-9]|[7-9][0-9]|1[0-1][0-9]|12[0-7])\./.test(lowHost) ||
+    lowHost.startsWith("fe80:") ||
+    lowHost.startsWith("[fe80:") ||
+    lowHost.startsWith("::ffff:") ||
+    lowHost.startsWith("[::ffff:") ||
+    lowHost.endsWith(".local");
+
+  hostIsLocalOnly = isLocalHost;
+  fullHostValue = isLocalHost ? "127.0.0.1" : rawHost;
+  const hostDisplay = isLocalHost ? t("host_local") : rawHost;
   const portDisplay = stratum.public_port ? String(stratum.public_port) : "23334";
   const pwDisplay = stratum.password_hint || "x";
 
@@ -241,6 +273,24 @@ function renderNodeStatus(data) {
   els.l3Worker.textContent = fullWorkerValue;
   els.l3Worker.title = fullWorkerValue;
   els.l3Password.textContent = pwDisplay;
+
+  if (els.l3HostBadge) {
+    els.l3HostBadge.className = `pill-mini ${isLocalHost ? "pill-amber" : "pill-green"}`;
+    els.l3HostBadge.textContent = isLocalHost ? t("host_badge_local") : t("host_badge_mrr");
+  }
+  if (els.l3LocalGuardrail) {
+    els.l3LocalGuardrail.classList.toggle("hidden", !isLocalHost);
+  }
+  if (els.l3LocalTooltip) {
+    els.l3LocalTooltip.title = t("host_local_tooltip");
+  }
+  if (els.copyL3Host) {
+    els.copyL3Host.classList.toggle("is-muted", isLocalHost);
+    els.copyL3Host.title = isLocalHost ? t("host_local_copy_warn") : "";
+  }
+  if (els.l3CopyNotice && !isLocalHost) {
+    els.l3CopyNotice.classList.add("hidden");
+  }
 
   if (stratum.ready && (stratum.public_host || stratum.reachability === "lan" || stratum.reachability === "local")) {
     setRowState(els.light3, els.light3Badge, "green", t("step3_ready_badge"));
@@ -456,7 +506,18 @@ els.copyRestartKnots.addEventListener("click", () =>
 els.copyRestartGw.addEventListener("click", () =>
   copyWithFeedback(els.copyRestartGw, "arc-node restart gateway")
 );
-els.copyL3Host.addEventListener("click", () => copyWithFeedback(els.copyL3Host, fullHostValue));
+els.copyL3Host.addEventListener("click", () => {
+  if (hostIsLocalOnly && els.l3CopyNotice) {
+    els.l3CopyNotice.textContent = t("host_local_copy_warn");
+    els.l3CopyNotice.classList.remove("hidden");
+    if (copyNoticeTimer) clearTimeout(copyNoticeTimer);
+    copyNoticeTimer = setTimeout(() => {
+      els.l3CopyNotice.classList.add("hidden");
+    }, 4500);
+    return;
+  }
+  copyWithFeedback(els.copyL3Host, fullHostValue);
+});
 els.copyL3Port.addEventListener("click", () =>
   copyWithFeedback(els.copyL3Port, els.l3Port.textContent.trim())
 );
