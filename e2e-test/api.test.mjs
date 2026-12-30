@@ -286,3 +286,94 @@ describe("GET /api/stats", () => {
     assert.equal(badRes.statusCode, 400);
   });
 });
+
+describe("Solo mining telemetry & GET /api/probe-stratum", () => {
+  it("persists allowlisted solo mining telemetry and tip_age_sec/serving_templates in /api/node-status", async () => {
+    _resetMemoryStores();
+    const postRes = mockRes();
+    await nodeStatusHandler(
+      {
+        method: "POST",
+        headers: { authorization: `Bearer ${TOKEN_A}` },
+        body: samplePayload({
+          node: {
+            running: true,
+            synced: true,
+            progress_pct: 100,
+            tip_height: 988260,
+            tip_age_sec: 42,
+            mode: "local",
+            knots_version: "29.4.3.knots20260508",
+          },
+          gateway: {
+            running: true,
+            pool_connected: true,
+            serving_templates: true,
+            pool_mode: "solo",
+            pool_host: "",
+            pool_port: 23335,
+            ratum_version: "0.1.74",
+          },
+          mining: {
+            handshake_at: "2026-12-30T12:00:00Z",
+            last_job_at: "2026-12-30T12:05:00Z",
+            accepted_shares_total: 47,
+            rejected_stale_shares: 2,
+            hashrate_ths_realtime: 102.45,
+            last_share_age_sec: 8,
+            secret_should_strip: "nope",
+          },
+        }),
+      },
+      postRes
+    );
+    assert.equal(postRes.statusCode, 200);
+
+    const getRes = mockRes();
+    await nodeStatusHandler(
+      { method: "GET", query: { code: PAIR_CODE }, headers: { "x-forwarded-for": "203.0.113.55" } },
+      getRes
+    );
+    assert.equal(getRes.statusCode, 200);
+    assert.equal(getRes.body.node.tip_age_sec, 42);
+    assert.equal(getRes.body.gateway.serving_templates, true);
+    assert.equal(getRes.body.mining.accepted_shares_total, 47);
+    assert.equal(getRes.body.mining.rejected_stale_shares, 2);
+    assert.equal(getRes.body.mining.hashrate_ths_realtime, 102.45);
+    assert.equal(getRes.body.mining.last_share_age_sec, 8);
+    assert.equal("secret_should_strip" in getRes.body.mining, false);
+  });
+
+  it("rejects loopback/RFC1918 hosts in /api/probe-stratum and validates live Stratum handshake via probeStratumTcp", async () => {
+    const net = await import("node:net");
+    const { default: probeHandler, probeStratumTcp, _resetProbeRateLimit } = await import(
+      "../api/probe-stratum.js"
+    );
+    _resetProbeRateLimit();
+
+    for (const badHost of ["127.0.0.1", "localhost", "192.168.1.50", "10.0.0.1"]) {
+      const r = mockRes();
+      await probeHandler({ method: "GET", query: { host: badHost, port: "23334" }, headers: {} }, r);
+      assert.equal(r.statusCode, 400);
+      assert.equal(r.body.reachable, false);
+    }
+
+    // Spin up ephemeral local mock Stratum responder to verify JSON-RPC mining.subscribe parser
+    const srv = net.createServer((socket) => {
+      socket.once("data", () => {
+        socket.write('{"id":1,"result":[[["mining.notify","1"]],"deadbeef",4],"error":null}\n');
+      });
+    });
+    await new Promise((resolve) => srv.listen(0, "127.0.0.1", resolve));
+    const { port } = srv.address();
+    try {
+      const result = await probeStratumTcp("127.0.0.1", port, 1500);
+      assert.equal(result.reachable, true);
+      assert.equal(result.tcp_connected, true);
+      assert.equal(result.stratum_handshake, true);
+    } finally {
+      srv.close();
+    }
+  });
+});
+

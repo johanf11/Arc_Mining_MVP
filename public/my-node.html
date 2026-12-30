@@ -193,6 +193,13 @@
                 <span id="light-4-badge" class="row-status" data-i18n="step4_waiting_badge">Waiting</span>
               </div>
               <p id="light-4-status" class="check-desc" data-i18n="step4_waiting_desc">Waiting for your first share.</p>
+              <div id="l4-stages" class="l4-stages hidden" aria-label="Solo mining pipeline">
+                <span id="l4-stage-handshake" class="l4-stage">Handshake</span>
+                <span class="l4-arrow" aria-hidden="true">&rarr;</span>
+                <span id="l4-stage-job" class="l4-stage">Job Dispatched</span>
+                <span class="l4-arrow" aria-hidden="true">&rarr;</span>
+                <span id="l4-stage-shares" class="l4-stage">Shares Flowing</span>
+              </div>
             </div>
           </div>
         </div>
@@ -226,6 +233,20 @@
         <p id="node-mode-summary" class="mode-summary" data-i18n-html="mode_desc_pool">
           Pooled non-custodial DATUM mining · 1.00% base fee.<br>Steady share payouts with coinbase maturity tracking.
         </p>
+
+        <!-- Safe-to-Rent Pre-Flight Gate Banner -->
+        <div id="safe-rent-banner" class="safe-rent-banner is-blocked" role="status" aria-live="polite">
+          <div class="safe-rent-head">
+            <span id="safe-rent-title" class="safe-rent-title">Checking Safe-to-Rent gates...</span>
+            <button id="probe-stratum-btn" class="btn-chip" type="button">Test Connection</button>
+          </div>
+          <div class="safe-rent-gates">
+            <span id="gate-sync" class="gate-item">1. Sync complete</span>
+            <span id="gate-templates" class="gate-item">2. Serving templates</span>
+            <span id="gate-stratum" class="gate-item">3. External Stratum handshake</span>
+          </div>
+          <p id="safe-rent-detail" class="safe-rent-detail hidden"></p>
+        </div>
 
         <div class="kv-list">
           <div class="kv-row kv-row-host">
@@ -268,6 +289,19 @@
         <p id="l3-rental-tip" class="calm-tip" data-i18n-html="rental_tip_fallback">
           <strong>Rental tip:</strong> Check live Blake2B P50 rental pricing on the <a href="https://arc-hash-index.vercel.app/" target="_blank" rel="noopener noreferrer">Arc Hash Index &rarr;</a> before bidding.
         </p>
+
+        <!-- Guide Me with AI Strip -->
+        <div class="ai-handoff-strip" aria-label="Guide me with AI">
+          <div class="ai-handoff-copy">
+            <span class="ai-handoff-title">Need a hand? Guide me with AI</span>
+            <span class="ai-handoff-sub">Pre-fills a redacted snapshot (zero keys or tokens) for step-by-step help.</span>
+          </div>
+          <div class="ai-handoff-actions">
+            <a id="ai-chatgpt-link" class="btn-ai" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">ChatGPT &nearr;</a>
+            <a id="ai-claude-link" class="btn-ai" href="https://claude.ai/new" target="_blank" rel="noopener noreferrer">Claude &nearr;</a>
+            <button id="ai-copy-prompt-btn" class="btn-ai" type="button">Copy AI Prompt &amp; Status</button>
+          </div>
+        </div>
       </section>
 
       <!-- Live Activity Summary -->

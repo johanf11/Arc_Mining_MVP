@@ -301,6 +301,10 @@ function sanitizePayload(raw, now) {
   const nodeSynced = asBool(rawNode.synced, false);
   const nodeProgress = asFloat(rawNode.progress_pct, 0, 0, 100);
   const nodeTipHeight = asUint(rawNode.tip_height, 0, 100_000_000);
+  const nodeTipAgeSec =
+    typeof rawNode.tip_age_sec === "number" && Number.isFinite(rawNode.tip_age_sec) && rawNode.tip_age_sec >= 0
+      ? Math.min(365 * 86400, Math.floor(rawNode.tip_age_sec))
+      : null;
   const nodeMode = VALID_NODE_MODES.has(rawNode.mode) ? rawNode.mode : "local";
   const rawKnotsVer = typeof rawNode.knots_version === "string" ? rawNode.knots_version.trim() : "";
   const knotsVersion = VERSION_REGEX.test(rawKnotsVer) ? rawKnotsVer : "29.4.3.knots20260508";
@@ -309,6 +313,7 @@ function sanitizePayload(raw, now) {
     raw.gateway && typeof raw.gateway === "object" && !Array.isArray(raw.gateway) ? raw.gateway : {};
   const gwRunning = asBool(rawGw.running, false);
   const gwPoolConnected = asBool(rawGw.pool_connected, false);
+  const gwServingTemplates = asBool(rawGw.serving_templates, gwRunning && nodeSynced);
   const poolMode = VALID_POOL_MODES.has(rawGw.pool_mode) ? rawGw.pool_mode : "pool";
   const rawPoolHost = typeof rawGw.pool_host === "string" ? rawGw.pool_host.trim() : "";
   const poolHost =
@@ -346,6 +351,27 @@ function sanitizePayload(raw, now) {
   const rawPwHint =
     typeof rawStratum.password_hint === "string" ? rawStratum.password_hint.trim() : "";
   const passwordHint = PASSWORD_HINT_REGEX.test(rawPwHint) ? rawPwHint : "x";
+
+  const rawMining =
+    raw.mining && typeof raw.mining === "object" && !Array.isArray(raw.mining) ? raw.mining : {};
+  const parseIsoOrNull = (val) => {
+    if (typeof val !== "string" || !val.trim()) return null;
+    const ts = Date.parse(val.trim());
+    return Number.isFinite(ts) ? new Date(ts).toISOString() : null;
+  };
+  const mining = {
+    handshake_at: parseIsoOrNull(rawMining.handshake_at),
+    last_job_at: parseIsoOrNull(rawMining.last_job_at),
+    accepted_shares_total: asUint(rawMining.accepted_shares_total, 0, 1_000_000_000),
+    rejected_stale_shares: asUint(rawMining.rejected_stale_shares, 0, 1_000_000_000),
+    hashrate_ths_realtime: asFloat(rawMining.hashrate_ths_realtime, 0, 0, 1_000_000),
+    last_share_age_sec:
+      typeof rawMining.last_share_age_sec === "number" &&
+      Number.isFinite(rawMining.last_share_age_sec) &&
+      rawMining.last_share_age_sec >= 0
+        ? Math.min(365 * 86400, Math.floor(rawMining.last_share_age_sec))
+        : null,
+  };
 
   const rawSvc =
     raw.services && typeof raw.services === "object" && !Array.isArray(raw.services)
@@ -396,12 +422,14 @@ function sanitizePayload(raw, now) {
         synced: nodeSynced,
         progress_pct: nodeProgress,
         tip_height: nodeTipHeight,
+        tip_age_sec: nodeTipAgeSec,
         mode: nodeMode,
         knots_version: knotsVersion,
       },
       gateway: {
         running: gwRunning,
         pool_connected: gwPoolConnected,
+        serving_templates: gwServingTemplates,
         pool_mode: poolMode,
         pool_host: poolHost,
         pool_port: poolPort,
@@ -415,6 +443,7 @@ function sanitizePayload(raw, now) {
         hash_tier: hashTier,
         password_hint: passwordHint,
       },
+      mining,
       services,
       error_code: errorCode,
       updated_at: updatedAt,

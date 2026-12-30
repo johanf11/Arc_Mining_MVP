@@ -1,5 +1,6 @@
 import { validateMainnetAddress } from "./address.js";
 import { initLanguageMenu, t } from "./i18n.js";
+import { buildAiDiagnosticPrompt, buildAssistantUrls, showToast } from "./ai-handoff.js";
 
 const INSTALLER_RELEASE_URL =
   "https://github.com/johanf11/arc-node-installer/releases/latest/download/install.sh";
@@ -38,6 +39,9 @@ const els = {
   copyCmdBtn: document.getElementById("copy-cmd-btn"),
   mrrPoolAddr: document.getElementById("mrr-pool-addr"),
   copyMrrBtn: document.getElementById("copy-mrr-btn"),
+  aiChatgptLink: document.getElementById("pool-ai-chatgpt-link"),
+  aiClaudeLink: document.getElementById("pool-ai-claude-link"),
+  aiCopyBtn: document.getElementById("pool-ai-copy-btn"),
 };
 
 function escapeHtml(str) {
@@ -121,6 +125,31 @@ function updateSetupCommand() {
   const modeArg = selectedConnectMode === "solo" ? " --pool-mode solo" : "";
   const workerArg = worker ? ` --worker ${worker}` : "";
   els.generatedCmd.textContent = `curl -fsSL ${INSTALLER_RELEASE_URL} | bash -s --${modeArg} --address ${addr}${workerArg}`;
+  updatePoolAiHandoff();
+}
+
+function getPoolAiPromptText() {
+  const isSolo = selectedConnectMode === "solo";
+  const endpoint = isSolo
+    ? "127.0.0.1:23334 (local — needs public tunnel/VPS for MRR)"
+    : (latestStatsData?.pool?.datum_endpoint || "datum.arcxbt.com:23335");
+  const poolModeLabel = latestStatsData?.mode === "live" ? "pool live" : "pool preview";
+  return buildAiDiagnosticPrompt({
+    page: "Arc Mining Pool (/)",
+    code: "unpaired",
+    mode: isSolo ? "Solo / Self-Hosted (0% fee)" : "Arc Pool (1.00% base fee)",
+    nodeState: isSolo ? "pending local install" : "not required for Arc Pool",
+    gatewayState: poolModeLabel,
+    tunnelHost: endpoint,
+    payoutAddress: els.inputAddress ? els.inputAddress.value.trim() : "",
+  });
+}
+
+function updatePoolAiHandoff() {
+  if (!els.aiChatgptLink && !els.aiClaudeLink) return;
+  const urls = buildAssistantUrls(getPoolAiPromptText());
+  if (els.aiChatgptLink) els.aiChatgptLink.href = urls.chatgpt;
+  if (els.aiClaudeLink) els.aiClaudeLink.href = urls.claude;
 }
 
 function renderStats(data) {
@@ -307,6 +336,17 @@ if (els.copyMrrBtn && els.mrrPoolAddr) {
       setTimeout(() => {
         els.copyMrrBtn.textContent = t("btn_copy");
       }, 1800);
+    }
+  });
+}
+
+if (els.aiCopyBtn) {
+  els.aiCopyBtn.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(getPoolAiPromptText());
+      showToast("Redacted AI prompt & status copied");
+    } catch {
+      showToast("Could not access clipboard");
     }
   });
 }

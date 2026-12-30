@@ -1,8 +1,11 @@
 import { renderQrSvg } from "./qr.js";
 import { initLanguageMenu, t } from "./i18n.js";
+import { buildAiDiagnosticPrompt, buildAssistantUrls, showToast } from "./ai-handoff.js";
 
 const PAIR_CODE_REGEX = /^ARC-[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{4}$/;
 const POLL_INTERVAL_MS = 12000;
+const SOLO_SHARE_STALE_SEC = 180;
+const MAX_TIP_AGE_SEC = 7200;
 
 let activeCode = "";
 let latestStatus = null;
@@ -15,6 +18,22 @@ let selectedNodeMode = "pool";
 let userPickedNodeMode = false;
 let copyNoticeTimer = null;
 let pollTimer = null;
+let safeToRentState = {
+  allPass: false,
+  gate1: false,
+  gate2: false,
+  gate3: false,
+  summary: "Checking Safe-to-Rent gates...",
+};
+let stratumProbeState = {
+  key: "",
+  checking: false,
+  reachable: false,
+  tcp_connected: false,
+  stratum_handshake: false,
+  latency_ms: null,
+  reason: "",
+};
 
 const els = {
   themeToggleBtn: document.getElementById("theme-toggle-btn"),
@@ -55,13 +74,20 @@ const els = {
   l2Fee: document.getElementById("l2-fee"),
   l2StoppedBox: document.getElementById("l2-stopped-box"),
   copyRestartGw: document.getElementById("copy-restart-gw"),
-  // Step 3
+  // Step 3 + Safe-to-Rent
   light3: document.getElementById("light-3"),
   light3Badge: document.getElementById("light-3-badge"),
   light3Status: document.getElementById("light-3-status"),
   nodeModePool: document.getElementById("node-mode-pool"),
   nodeModeSolo: document.getElementById("node-mode-solo"),
   nodeModeSummary: document.getElementById("node-mode-summary"),
+  safeRentBanner: document.getElementById("safe-rent-banner"),
+  safeRentTitle: document.getElementById("safe-rent-title"),
+  safeRentDetail: document.getElementById("safe-rent-detail"),
+  probeStratumBtn: document.getElementById("probe-stratum-btn"),
+  gateSync: document.getElementById("gate-sync"),
+  gateTemplates: document.getElementById("gate-templates"),
+  gateStratum: document.getElementById("gate-stratum"),
   l3Host: document.getElementById("l3-host"),
   l3HostBadge: document.getElementById("l3-host-badge"),
   l3LocalGuardrail: document.getElementById("l3-local-guardrail"),
@@ -76,10 +102,18 @@ const els = {
   copyL3Password: document.getElementById("copy-l3-password"),
   showOrderQrBtn: document.getElementById("show-order-qr-btn"),
   l3RentalTip: document.getElementById("l3-rental-tip"),
+  // AI Handoff
+  aiChatgptLink: document.getElementById("ai-chatgpt-link"),
+  aiClaudeLink: document.getElementById("ai-claude-link"),
+  aiCopyPromptBtn: document.getElementById("ai-copy-prompt-btn"),
   // Step 4
   light4: document.getElementById("light-4"),
   light4Badge: document.getElementById("light-4-badge"),
   light4Status: document.getElementById("light-4-status"),
+  l4Stages: document.getElementById("l4-stages"),
+  l4StageHandshake: document.getElementById("l4-stage-handshake"),
+  l4StageJob: document.getElementById("l4-stage-job"),
+  l4StageShares: document.getElementById("l4-stage-shares"),
   l4Hashrate: document.getElementById("l4-hashrate"),
   l4Shares: document.getElementById("l4-shares"),
   l4BlocksWrap: document.getElementById("l4-blocks-wrap"),
@@ -277,32 +311,95 @@ function renderNodeStatus(data) {
   updateChecklistCount();
 }
 
-function renderPoolStats(stats) {
-  latestPoolStats = stats;
-  const workers = Array.isArray(stats?.workers) ? stats.workers : [];
-  const blocks = Array.isArray(stats?.blocks) ? stats.blocks : [];
+function renderLight4(nodeData, poolStats) {
+  const mining = nodeData?.mining || {};
+  const isSoloNode = nodeData?.gateway?.pool_mode === "solo";
+  const workers = Array.isArray(poolStats?.workers) ? poolStats.workers : [];
 
-  const totalThs = workers.reduce((sum, w) => sum + Number(w.hashrate_ths || 0), 0);
-  const validShares = workers.reduce((sum, w) => sum + Number(w.valid_shares_10m || 0), 0);
+  const poolThs = workers.reduce((sum, w) => sum + Number(w.hashrate_ths || 0), 0);
+  const poolShares = workers.reduce((sum, w) => sum + Number(w.valid_shares_10m || 0), 0);
 
-  els.l4Hashrate.textContent = `${totalThs.toFixed(2)} TH/s`;
-  els.l4Shares.textContent = validShares.toLocaleString();
+  const soloThs = Number(mining.hashrate_ths_realtime || 0);
+  const soloAccepted = Number(mining.accepted_shares_total || 0);
+  const soloRejected = Number(mining.rejected_stale_shares || 0);
+  const shareAge = mining.last_share_age_sec != null ? Number(mining.last_share_age_sec) : null;
+  const hasHandshake = Boolean(mining.handshake_at || mining.last_job_at || soloAccepted > 0 || soloThs > 0);
+  const hasJob = Boolean(mining.last_job_at || soloAccepted > 0 || soloThs > 0);
+  const hasSoloShares = soloAccepted > 0 || soloThs > 0;
+  const isSoloStale = hasSoloShares && shareAge != null && shareAge > SOLO_SHARE_STALE_SEC;
 
-  if (validShares > 0 || totalThs > 0) {
+  const displayThs = isSoloNode || hasSoloShares ? Math.max(soloThs, poolThs) : poolThs;
+  const displayShares = isSoloNode || hasSoloShares ? Math.max(soloAccepted, poolShares) : poolShares;
+
+  els.l4Hashrate.textContent = `${displayThs.toFixed(2)} TH/s`;
+  els.l4Shares.textContent = displayShares.toLocaleString();
+
+  // Show Handshake -> Job Dispatched -> Shares Flowing pipeline in Solo mode or when gateway telemetry exists
+  if (els.l4Stages) {
+    const showStages = isSoloNode || hasHandshake || hasJob || hasSoloShares;
+    els.l4Stages.classList.toggle("hidden", !showStages);
+    if (els.l4StageHandshake) {
+      els.l4StageHandshake.className = `l4-stage${hasHandshake ? " is-done" : ""}`;
+      els.l4StageHandshake.textContent = hasHandshake ? "✓ Handshake" : "Handshake";
+    }
+    if (els.l4StageJob) {
+      els.l4StageJob.className = `l4-stage${hasJob ? " is-done" : ""}`;
+      els.l4StageJob.textContent = hasJob ? "✓ Job Dispatched" : "Job Dispatched";
+    }
+    if (els.l4StageShares) {
+      const shareCls = isSoloStale ? " is-stale" : hasSoloShares || poolShares > 0 ? " is-done" : "";
+      els.l4StageShares.className = `l4-stage${shareCls}`;
+      els.l4StageShares.textContent = isSoloStale
+        ? "Stale / Reconnecting"
+        : hasSoloShares || poolShares > 0
+          ? "✓ Shares Flowing"
+          : "Shares Flowing";
+    }
+  }
+
+  if (isSoloStale) {
+    setRowState(els.light4, els.light4Badge, "amber", "Stale / Reconnecting");
+    els.light4Status.textContent = `Last share ${formatAgeSeconds(shareAge)} · ${soloAccepted.toLocaleString()} shares accepted · Waiting for miner to reconnect.`;
+  } else if (hasSoloShares) {
     setRowState(els.light4, els.light4Badge, "green", t("step4_active_badge"));
-    els.light4Status.textContent = t("step4_active_desc", {
-      ths: totalThs.toFixed(2),
-      shares: validShares,
-    });
-    if (latestStatus?.node?.running && latestStatus?.gateway?.running && latestStatus?.node?.synced) {
+    const agePart = shareAge != null ? ` · Last share ${formatAgeSeconds(shareAge)}` : "";
+    const rejPart = soloRejected > 0 ? ` (${soloRejected} stale)` : "";
+    els.light4Status.textContent = `Connected · ${displayThs.toFixed(2)} TH/s · ${soloAccepted.toLocaleString()} shares accepted${rejPart}${agePart}`;
+    if (nodeData?.node?.running && nodeData?.gateway?.running && nodeData?.node?.synced) {
       setOverallPill("green", t("hero_pill_active"));
       els.nodeHeadline.textContent = t("hero_title_mining");
       els.nodeSubline.textContent = t("hero_sub_mining");
     }
+  } else if (poolShares > 0 || poolThs > 0) {
+    setRowState(els.light4, els.light4Badge, "green", t("step4_active_badge"));
+    els.light4Status.textContent = t("step4_active_desc", {
+      ths: poolThs.toFixed(2),
+      shares: poolShares,
+    });
+    if (nodeData?.node?.running && nodeData?.gateway?.running && nodeData?.node?.synced) {
+      setOverallPill("green", t("hero_pill_active"));
+      els.nodeHeadline.textContent = t("hero_title_mining");
+      els.nodeSubline.textContent = t("hero_sub_mining");
+    }
+  } else if (hasJob) {
+    setRowState(els.light4, els.light4Badge, "amber", "Job Dispatched");
+    els.light4Status.textContent = "Miner connected and receiving live block templates. Waiting for first share.";
+  } else if (hasHandshake) {
+    setRowState(els.light4, els.light4Badge, "amber", "Handshake");
+    els.light4Status.textContent = "Miner handshake received. Waiting for first job dispatch.";
   } else {
     setRowState(els.light4, els.light4Badge, "amber", t("step4_waiting_badge"));
     els.light4Status.textContent = t("step4_waiting_desc");
   }
+
+  updateChecklistCount();
+}
+
+function renderPoolStats(stats) {
+  latestPoolStats = stats;
+  const blocks = Array.isArray(stats?.blocks) ? stats.blocks : [];
+
+  renderLight4(latestStatus, stats);
 
   if (blocks.length > 0) {
     els.l4BlocksWrap.classList.remove("hidden");
@@ -326,8 +423,238 @@ function renderPoolStats(stats) {
     els.l4BlocksWrap.classList.add("hidden");
     els.l4BlocksTbody.innerHTML = "";
   }
+}
 
-  updateChecklistCount();
+async function runStratumProbe(host, port, force = false) {
+  const cleanHost = String(host || "").trim();
+  const cleanPort = Number.parseInt(String(port || ""), 10);
+  if (!cleanHost || isLocalOrPrivateHost(cleanHost) || !Number.isInteger(cleanPort) || cleanPort < 1) {
+    return;
+  }
+  const key = `${cleanHost}:${cleanPort}`;
+  if (!force && (stratumProbeState.key === key || stratumProbeState.checking)) {
+    return;
+  }
+  stratumProbeState = {
+    key,
+    checking: true,
+    reachable: false,
+    tcp_connected: false,
+    stratum_handshake: false,
+    latency_ms: null,
+    reason: "checking",
+  };
+  evaluateSafeToRent();
+
+  try {
+    const res = await fetch(
+      `/api/probe-stratum?host=${encodeURIComponent(cleanHost)}&port=${encodeURIComponent(String(cleanPort))}`,
+      { headers: { Accept: "application/json" } }
+    );
+    const data = await res.json();
+    stratumProbeState = {
+      key,
+      checking: false,
+      reachable: Boolean(data.reachable),
+      tcp_connected: Boolean(data.tcp_connected),
+      stratum_handshake: Boolean(data.stratum_handshake),
+      latency_ms: Number.isFinite(Number(data.latency_ms)) ? Number(data.latency_ms) : null,
+      reason: data.reason || data.error || "",
+    };
+  } catch {
+    stratumProbeState = {
+      key,
+      checking: false,
+      reachable: false,
+      tcp_connected: false,
+      stratum_handshake: false,
+      latency_ms: null,
+      reason: "probe_network_error",
+    };
+  }
+  evaluateSafeToRent();
+}
+
+function evaluateSafeToRent() {
+  if (!latestStatus || !els.safeRentBanner) return;
+  const isSoloTab = selectedNodeMode === "solo";
+  const node = latestStatus.node || {};
+  const gw = latestStatus.gateway || {};
+  const pct = Number(node.progress_pct || 0);
+  const tipAge = node.tip_age_sec != null ? Number(node.tip_age_sec) : null;
+
+  // Gate 1: Sync complete (initialblockdownload === false, not stuck on 99.x%, fresh tip)
+  let gate1Pass = true;
+  let gate1Fail = "";
+  if (isSoloTab) {
+    if (!node.running) {
+      gate1Pass = false;
+      gate1Fail = "Gate 1: Bitcoin Knots is offline.";
+    } else if (!node.synced || pct < 99.95) {
+      gate1Pass = false;
+      gate1Fail = `Gate 1: Node still syncing (${pct.toFixed(1)}%). Wait for 100% synced.`;
+    } else if (latestStatus.stale) {
+      gate1Pass = false;
+      gate1Fail = "Gate 1: Node telemetry is stale (check background watch service).";
+    } else if (tipAge != null && tipAge > MAX_TIP_AGE_SEC) {
+      gate1Pass = false;
+      gate1Fail = `Gate 1: Chain tip is stale (${formatAgeSeconds(tipAge)}).`;
+    }
+  }
+
+  // Gate 2: Gateway actively serving templates
+  let gate2Pass = true;
+  let gate2Fail = "";
+  if (isSoloTab) {
+    const serving = gw.serving_templates ?? (gw.running && node.synced);
+    if (!gw.running) {
+      gate2Pass = false;
+      gate2Fail = "Gate 2: ratum-gateway is offline.";
+    } else if (!serving) {
+      gate2Pass = false;
+      gate2Fail = "Gate 2: Gateway is not serving live block templates yet.";
+    }
+  }
+
+  // Gate 3: Server-verified external Stratum/TCP handshake
+  const activePort = els.l3Port ? els.l3Port.textContent.trim() : "";
+  const probeKey = `${fullHostValue}:${activePort}`;
+  let gate3Pass = false;
+  let gate3Fail = "";
+  let gate3Checking = false;
+  if (hostIsLocalOnly) {
+    gate3Pass = false;
+    gate3Fail = "Gate 3: Local/private host cannot be reached by MiningRigRentals.";
+  } else if (stratumProbeState.checking && stratumProbeState.key === probeKey) {
+    gate3Checking = true;
+    gate3Fail = "Gate 3: Probing external Stratum/TCP handshake...";
+  } else if (
+    stratumProbeState.key === probeKey &&
+    stratumProbeState.tcp_connected &&
+    stratumProbeState.stratum_handshake
+  ) {
+    gate3Pass = true;
+  } else if (stratumProbeState.key === probeKey && stratumProbeState.tcp_connected) {
+    gate3Pass = false;
+    gate3Fail = `Gate 3: TCP port open, but Stratum handshake did not reply (${stratumProbeState.reason || "timeout"}).`;
+  } else if (stratumProbeState.key === probeKey) {
+    gate3Pass = false;
+    gate3Fail = `Gate 3: External Stratum handshake failed (${stratumProbeState.reason || "unreachable"}). Check tunnel or port forward.`;
+  } else {
+    gate3Pass = false;
+    gate3Fail = "Gate 3: Click Test Connection to verify external Stratum reachability.";
+  }
+
+  const allPass = gate1Pass && gate2Pass && gate3Pass;
+  const failures = [gate1Fail, gate2Fail, gate3Fail].filter(Boolean);
+
+  els.safeRentBanner.className = `safe-rent-banner ${allPass ? "is-ready" : "is-blocked"}`;
+  if (allPass) {
+    const lat = stratumProbeState.latency_ms ? ` (${stratumProbeState.latency_ms}ms)` : "";
+    els.safeRentTitle.textContent = `✓ Verified Live — Safe to rent hash${lat}`;
+  } else if (gate3Checking) {
+    els.safeRentTitle.textContent = "Checking external Stratum handshake...";
+  } else {
+    els.safeRentTitle.textContent = "Not ready for MRR spend yet";
+  }
+
+  if (els.gateSync) {
+    els.gateSync.className = `gate-item ${gate1Pass ? "is-pass" : "is-fail"}`;
+    els.gateSync.textContent = `${gate1Pass ? "✓" : "✕"} 1. ${isSoloTab ? "Sync complete" : "Hosted pool synced"}`;
+  }
+  if (els.gateTemplates) {
+    els.gateTemplates.className = `gate-item ${gate2Pass ? "is-pass" : "is-fail"}`;
+    els.gateTemplates.textContent = `${gate2Pass ? "✓" : "✕"} 2. ${isSoloTab ? "Serving templates" : "DATUM templates"}`;
+  }
+  if (els.gateStratum) {
+    els.gateStratum.className = `gate-item ${gate3Pass ? "is-pass" : "is-fail"}`;
+    els.gateStratum.textContent = `${gate3Pass ? "✓" : gate3Checking ? "…" : "✕"} 3. External Stratum handshake`;
+  }
+  if (els.safeRentDetail) {
+    if (failures.length > 0) {
+      els.safeRentDetail.textContent = failures.join(" ");
+      els.safeRentDetail.classList.remove("hidden");
+    } else {
+      els.safeRentDetail.textContent = "";
+      els.safeRentDetail.classList.add("hidden");
+    }
+  }
+  if (els.probeStratumBtn) {
+    els.probeStratumBtn.disabled = hostIsLocalOnly || gate3Checking;
+    els.probeStratumBtn.textContent = gate3Checking ? "Testing..." : "Test Connection";
+  }
+
+  // Block 1-click MRR copy when host is local OR external probe hasn't passed
+  const shouldGuardCopy = hostIsLocalOnly || !gate3Pass;
+  if (els.copyL3Host) {
+    els.copyL3Host.classList.toggle("is-muted", shouldGuardCopy);
+    els.copyL3Host.title = hostIsLocalOnly
+      ? t("host_local_copy_warn")
+      : !gate3Pass
+        ? "External Stratum probe not yet verified."
+        : "";
+  }
+  if (els.l3HostBadge) {
+    if (hostIsLocalOnly) {
+      els.l3HostBadge.className = "pill-mini pill-amber";
+      els.l3HostBadge.textContent = t("host_badge_local");
+    } else if (allPass) {
+      els.l3HostBadge.className = "pill-mini pill-green";
+      els.l3HostBadge.textContent = t("host_badge_mrr");
+    } else {
+      els.l3HostBadge.className = "pill-mini pill-amber";
+      els.l3HostBadge.textContent = gate3Checking ? "Verifying..." : "Unverified";
+    }
+  }
+
+  safeToRentState = {
+    allPass,
+    gate1: gate1Pass,
+    gate2: gate2Pass,
+    gate3: gate3Pass,
+    summary: allPass ? "PASS (all 3 gates verified)" : failures.join(" | "),
+  };
+  updateMyNodeAiHandoff();
+}
+
+function getMyNodeAiPromptText() {
+  const node = latestStatus?.node || {};
+  const gw = latestStatus?.gateway || {};
+  const isSoloTab = selectedNodeMode === "solo";
+  const nodeDesc = !latestStatus
+    ? "not paired"
+    : !node.running
+      ? "stopped"
+      : node.synced
+        ? `synced at #${Number(node.tip_height || 0).toLocaleString()}`
+        : `syncing (${Number(node.progress_pct || 0).toFixed(1)}%, #${Number(node.tip_height || 0).toLocaleString()})`;
+  const gwDesc = !latestStatus
+    ? "not paired"
+    : !gw.running
+      ? "stopped"
+      : `${gw.pool_mode || "solo"} mode, serving_templates=${Boolean(gw.serving_templates ?? node.synced)}`;
+  const activePort = els.l3Port ? els.l3Port.textContent.trim() : "";
+  const endpointDesc = hostIsLocalOnly
+    ? "Local only (not public for MRR)"
+    : `${fullHostValue}:${activePort}`;
+
+  return buildAiDiagnosticPrompt({
+    page: "My Node (/my-node)",
+    code: activeCode || "unpaired",
+    mode: isSoloTab ? "Solo / Self-Hosted (0% fee)" : "Arc Pool (1.00% base fee)",
+    nodeState: nodeDesc,
+    gatewayState: gwDesc,
+    tunnelHost: endpointDesc,
+    payoutAddress: latestStatus?.miner_address || "",
+    safeToRentSummary: safeToRentState.summary,
+  });
+}
+
+function updateMyNodeAiHandoff() {
+  if (!els.aiChatgptLink && !els.aiClaudeLink) return;
+  const urls = buildAssistantUrls(getMyNodeAiPromptText());
+  if (els.aiChatgptLink) els.aiChatgptLink.href = urls.chatgpt;
+  if (els.aiClaudeLink) els.aiClaudeLink.href = urls.claude;
 }
 
 async function pollPairedNode() {
@@ -350,6 +677,7 @@ async function pollPairedNode() {
     }
 
     renderNodeStatus(data);
+    renderLight4(data, latestPoolStats);
 
     if (data.miner_address) {
       try {
@@ -360,7 +688,7 @@ async function pollPairedNode() {
           renderPoolStats(await statsRes.json());
         }
       } catch {
-        // Keep waiting state if stats endpoint is transiently unreachable
+        // Keep solo / waiting state if stats endpoint is transiently unreachable
       }
     }
   } catch {
@@ -492,22 +820,19 @@ function applyNodeModeUi() {
   els.l3Worker.title = fullWorkerValue;
   els.l3Password.textContent = pwDisplay;
 
-  if (els.l3HostBadge) {
-    els.l3HostBadge.className = `pill-mini ${isLocalHost ? "pill-amber" : "pill-green"}`;
-    els.l3HostBadge.textContent = isLocalHost ? t("host_badge_local") : t("host_badge_mrr");
-  }
   if (els.l3LocalGuardrail) {
     els.l3LocalGuardrail.classList.toggle("hidden", !isLocalHost);
   }
   if (els.l3LocalTooltip) {
     els.l3LocalTooltip.title = t("host_local_tooltip");
   }
-  if (els.copyL3Host) {
-    els.copyL3Host.classList.toggle("is-muted", isLocalHost);
-    els.copyL3Host.title = isLocalHost ? t("host_local_copy_warn") : "";
-  }
-  if (els.l3CopyNotice && !isLocalHost) {
+  if (els.l3CopyNotice && !isLocalHost && safeToRentState.gate3) {
     els.l3CopyNotice.classList.add("hidden");
+  }
+
+  evaluateSafeToRent();
+  if (!isLocalHost) {
+    runStratumProbe(fullHostValue, portDisplay, false);
   }
 }
 
@@ -516,7 +841,7 @@ initLanguageMenu(() => {
   applyTheme(currentTheme);
   applyNodeModeUi();
   if (latestStatus) renderNodeStatus(latestStatus);
-  if (latestPoolStats) renderPoolStats(latestPoolStats);
+  if (latestStatus || latestPoolStats) renderLight4(latestStatus, latestPoolStats);
   renderHashIndex(latestHashIndex);
 });
 
@@ -534,6 +859,22 @@ if (els.nodeModeSolo) {
     applyNodeModeUi();
   });
 }
+if (els.probeStratumBtn) {
+  els.probeStratumBtn.addEventListener("click", () => {
+    const port = els.l3Port ? els.l3Port.textContent.trim() : "";
+    runStratumProbe(fullHostValue, port, true);
+  });
+}
+if (els.aiCopyPromptBtn) {
+  els.aiCopyPromptBtn.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(getMyNodeAiPromptText());
+      showToast("Redacted AI prompt & status copied");
+    } catch {
+      showToast("Could not access clipboard");
+    }
+  });
+}
 
 try {
   applyTheme(localStorage.getItem("arcxbt-theme") === "dark" ? "dark" : "light");
@@ -548,6 +889,9 @@ els.themeToggleBtn.addEventListener("click", () => {
 els.refreshBtn.addEventListener("click", () => {
   pollPairedNode();
   fetchHashIndex();
+  if (!hostIsLocalOnly && els.l3Port) {
+    runStratumProbe(fullHostValue, els.l3Port.textContent.trim(), true);
+  }
 });
 
 els.switchCodeBtn.addEventListener("click", () => {
@@ -570,13 +914,25 @@ els.copyRestartGw.addEventListener("click", () =>
   copyWithFeedback(els.copyRestartGw, "arc-node restart gateway")
 );
 els.copyL3Host.addEventListener("click", () => {
-  if (hostIsLocalOnly && els.l3CopyNotice) {
-    els.l3CopyNotice.textContent = t("host_local_copy_warn");
+  const needsGuard = hostIsLocalOnly || !safeToRentState.gate3;
+  if (needsGuard && els.l3CopyNotice) {
+    const reason = hostIsLocalOnly
+      ? t("host_local_copy_warn")
+      : "External Stratum handshake is not verified yet — renting hash on MRR now could waste BTC.";
+    els.l3CopyNotice.innerHTML = `${escapeHtml(reason)} <button type="button" class="override-copy-link" id="override-copy-host-btn">Copy anyway</button>`;
     els.l3CopyNotice.classList.remove("hidden");
+    const overrideBtn = document.getElementById("override-copy-host-btn");
+    if (overrideBtn) {
+      overrideBtn.addEventListener("click", () => {
+        copyWithFeedback(els.copyL3Host, fullHostValue);
+        els.l3CopyNotice.classList.add("hidden");
+        showToast("Copied unverified host");
+      });
+    }
     if (copyNoticeTimer) clearTimeout(copyNoticeTimer);
     copyNoticeTimer = setTimeout(() => {
       els.l3CopyNotice.classList.add("hidden");
-    }, 4500);
+    }, 6500);
     return;
   }
   copyWithFeedback(els.copyL3Host, fullHostValue);
