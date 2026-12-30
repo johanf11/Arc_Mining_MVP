@@ -115,6 +115,26 @@
         <button id="clear-filter-btn" class="btn-quiet hidden" type="button" data-i18n="btn_show_all">Show all</button>
       </div>
 
+      <div id="external-pool-card" class="external-pool-banner is-card-inset hidden" role="status">
+        <div class="external-pool-main">
+          <div class="external-pool-head">
+            <span class="external-pool-title">
+              <span class="external-pool-dot" aria-hidden="true"></span>
+              <span id="pool-ext-label">External Pool Connected</span>
+            </span>
+            <span id="pool-ext-host" class="external-pool-host">--</span>
+            <span id="pool-ext-rate" class="external-pool-rate hidden">--</span>
+          </div>
+          <p id="pool-ext-desc" class="external-pool-desc">
+            Your paired node is hashing on an external DATUM pool. Visit the pool's site for full share and payout stats.
+          </p>
+        </div>
+        <div class="external-pool-actions">
+          <a id="pool-ext-node-link" class="btn-ai" href="/my-node">My Node</a>
+          <a id="pool-ext-site-link" class="btn-ai hidden" href="#" target="_blank" rel="noopener noreferrer">Visit Pool Site &#8599;</a>
+        </div>
+      </div>
+
       <div class="table-wrap">
         <table class="clean-table">
           <thead>

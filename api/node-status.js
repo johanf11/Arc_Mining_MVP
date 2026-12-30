@@ -267,6 +267,21 @@ function asFloat(val, fallback = 0, min = 0, max = 100) {
   return Math.min(max, Math.max(min, Number(val.toFixed(2))));
 }
 
+function sanitizePublicHttpsUrl(val) {
+  if (typeof val !== "string") return null;
+  const trimmed = val.trim();
+  if (!trimmed || trimmed.length > 256) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== "https:") return null;
+    if (parsed.username || parsed.password) return null;
+    if (!parsed.hostname || isPrivateOrLocalHost(parsed.hostname)) return null;
+    return parsed.toString().replace(/\/+$/, "");
+  } catch {
+    return null;
+  }
+}
+
 function sanitizePayload(raw, now) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
     return { error: "Request body must be a JSON object" };
@@ -323,6 +338,7 @@ function sanitizePayload(raw, now) {
         ? rawPoolHost
         : "datum.arcxbt.com";
   const poolPort = asUint(rawGw.pool_port, 23335, 65535);
+  const poolUrl = poolMode === "solo" ? null : sanitizePublicHttpsUrl(rawGw.pool_url);
   const rawRatumVer = typeof rawGw.ratum_version === "string" ? rawGw.ratum_version.trim() : "";
   const ratumVersion = VERSION_REGEX.test(rawRatumVer) ? rawRatumVer : "0.1.74";
 
@@ -433,6 +449,7 @@ function sanitizePayload(raw, now) {
         pool_mode: poolMode,
         pool_host: poolHost,
         pool_port: poolPort,
+        pool_url: poolUrl,
         ratum_version: ratumVersion,
       },
       stratum: {

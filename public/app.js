@@ -8,7 +8,12 @@ const PAIR_CODE_REGEX = /^ARC-[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{4}$/;
 
 let activeMinerFilter = "";
 let latestStatsData = null;
+let latestPairedNode = null;
 let selectedConnectMode = "pool";
+
+const KNOWN_EXTERNAL_POOLS = {
+  "datum.lazarus-xbt.xyz": { name: "Lazarus Pool", url: "https://pool.lazarus-xbt.xyz" },
+};
 
 const els = {
   modeBadge: document.getElementById("mode-badge"),
@@ -20,6 +25,13 @@ const els = {
   lookupHint: document.getElementById("lookup-hint"),
   clearFilterBtn: document.getElementById("clear-filter-btn"),
   workersSub: document.getElementById("workers-sub"),
+  externalPoolCard: document.getElementById("external-pool-card"),
+  poolExtLabel: document.getElementById("pool-ext-label"),
+  poolExtHost: document.getElementById("pool-ext-host"),
+  poolExtRate: document.getElementById("pool-ext-rate"),
+  poolExtDesc: document.getElementById("pool-ext-desc"),
+  poolExtNodeLink: document.getElementById("pool-ext-node-link"),
+  poolExtSiteLink: document.getElementById("pool-ext-site-link"),
   metricHashrate: document.getElementById("metric-hashrate"),
   metricWorkers: document.getElementById("metric-workers"),
   metricBlocks: document.getElementById("metric-blocks"),
@@ -294,18 +306,145 @@ function renderStats(data) {
   }
 }
 
+function isExternalPool(gw) {
+  if (!gw || gw.pool_mode !== "pool") return false;
+  const host = String(gw.pool_host || "").trim().toLowerCase();
+  if (!host) return false;
+  return host !== "datum.arcxbt.com" && !host.endsWith(".arcxbt.com");
+}
+
+function getExternalPoolMeta(gw) {
+  const host = String(gw?.pool_host || "").trim();
+  const port = gw?.pool_port ? `:${gw.pool_port}` : "";
+  const known = KNOWN_EXTERNAL_POOLS[host.toLowerCase()] || null;
+  let url = null;
+  if (typeof gw?.pool_url === "string" && /^https:\/\/[A-Za-z0-9.-]+/.test(gw.pool_url.trim())) {
+    url = gw.pool_url.trim();
+  } else if (known?.url) {
+    url = known.url;
+  }
+  return {
+    host,
+    endpoint: host ? `${host}${port}` : "",
+    name: known?.name || host,
+    url,
+  };
+}
+
+function renderExternalPoolCard() {
+  if (!els.externalPoolCard) return;
+  const nodeData = latestPairedNode;
+  if (!nodeData || nodeData.stale || !isExternalPool(nodeData.gateway)) {
+    els.externalPoolCard.classList.add("hidden");
+    return;
+  }
+  if (
+    activeMinerFilter &&
+    nodeData.miner_address &&
+    activeMinerFilter.toLowerCase() !== String(nodeData.miner_address).toLowerCase()
+  ) {
+    els.externalPoolCard.classList.add("hidden");
+    return;
+  }
+
+  const meta = getExternalPoolMeta(nodeData.gateway);
+  const mining = nodeData.mining || {};
+  const rate = Number(mining.hashrate_ths_realtime || 0);
+  const workerLabel = nodeData.worker_name
+    ? `${nodeData.worker_name} · ${nodeData.pair_code}`
+    : nodeData.pair_code;
+
+  els.externalPoolCard.classList.remove("hidden");
+  if (els.poolExtLabel) {
+    els.poolExtLabel.textContent = nodeData.gateway.running
+      ? `Connected to ${meta.name}`
+      : `Configured for ${meta.name}`;
+  }
+  if (els.poolExtHost) {
+    els.poolExtHost.textContent = meta.endpoint;
+  }
+  if (els.poolExtRate) {
+    if (rate > 0) {
+      els.poolExtRate.textContent = `${rate.toFixed(2)} TH/s`;
+      els.poolExtRate.classList.remove("hidden");
+    } else {
+      els.poolExtRate.classList.add("hidden");
+    }
+  }
+  if (els.poolExtDesc) {
+    els.poolExtDesc.textContent = `Your paired node (${workerLabel}) is hashing on an external DATUM pool. Visit the pool's site for full share and payout stats.`;
+  }
+  if (els.poolExtNodeLink) {
+    els.poolExtNodeLink.href = `/my-node?code=${encodeURIComponent(nodeData.pair_code)}`;
+  }
+  if (els.poolExtSiteLink) {
+    if (meta.url) {
+      els.poolExtSiteLink.href = meta.url;
+      els.poolExtSiteLink.classList.remove("hidden");
+    } else {
+      els.poolExtSiteLink.classList.add("hidden");
+    }
+  }
+}
+
+function getStoredPairCode() {
+  const fromUrl = new URLSearchParams(window.location.search).get("code");
+  if (fromUrl && PAIR_CODE_REGEX.test(fromUrl.trim().toUpperCase())) {
+    const clean = fromUrl.trim().toUpperCase();
+    try {
+      localStorage.setItem("arcxbt-pair-code", clean);
+    } catch {
+      // Ignore storage restriction
+    }
+    return clean;
+  }
+  try {
+    const saved = localStorage.getItem("arcxbt-pair-code");
+    if (saved && PAIR_CODE_REGEX.test(saved.trim().toUpperCase())) {
+      return saved.trim().toUpperCase();
+    }
+  } catch {
+    // Ignore storage restriction
+  }
+  return "";
+}
+
+async function fetchPairedNodeForDashboard() {
+  const code = getStoredPairCode();
+  if (!code) {
+    latestPairedNode = null;
+    renderExternalPoolCard();
+    return;
+  }
+  try {
+    const res = await fetch(`/api/node-status?code=${encodeURIComponent(code)}`, {
+      headers: { Accept: "application/json" },
+      cache: "no-store",
+    });
+    if (!res.ok) {
+      latestPairedNode = null;
+    } else {
+      latestPairedNode = await res.json();
+    }
+  } catch {
+    latestPairedNode = null;
+  }
+  renderExternalPoolCard();
+}
+
 async function fetchStats() {
   const url = activeMinerFilter
     ? `/api/stats?miner=${encodeURIComponent(activeMinerFilter)}`
     : "/api/stats";
   try {
-    const res = await fetch(url, { headers: { Accept: "application/json" } });
+    const res = await fetch(url, { headers: { Accept: "application/json" }, cache: "no-store" });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     renderStats(await res.json());
   } catch {
     els.modeBadge.className = "status-pill status-pill-red";
     els.modeBadgeText.textContent = t("pool_status_offline");
   }
+  fetchPairedNodeForDashboard();
 }
 
 initLanguageMenu(() => {

@@ -52,6 +52,11 @@ const els = {
   nodeSubline: document.getElementById("node-subline"),
   staleNote: document.getElementById("stale-note"),
   staleNoteText: document.getElementById("stale-note-text"),
+  externalPoolBanner: document.getElementById("external-pool-banner"),
+  externalPoolLabel: document.getElementById("external-pool-label"),
+  externalPoolHost: document.getElementById("external-pool-host"),
+  externalPoolDesc: document.getElementById("external-pool-desc"),
+  externalPoolLink: document.getElementById("external-pool-link"),
   metaWorker: document.getElementById("meta-worker"),
   metaAddress: document.getElementById("meta-address"),
   metaUpdated: document.getElementById("meta-updated"),
@@ -205,8 +210,44 @@ function updateChecklistCount() {
   els.checklistCount.textContent = t("checklist_count", { ready });
 }
 
+const KNOWN_EXTERNAL_POOLS = {
+  "datum.lazarus-xbt.xyz": { name: "Lazarus Pool", url: "https://pool.lazarus-xbt.xyz" },
+};
+
+function isExternalPool(gw) {
+  if (!gw || gw.pool_mode !== "pool") return false;
+  const host = String(gw.pool_host || "").trim().toLowerCase();
+  if (!host) return false;
+  return host !== "datum.arcxbt.com" && !host.endsWith(".arcxbt.com");
+}
+
+function getExternalPoolMeta(gw) {
+  const host = String(gw?.pool_host || "").trim();
+  const port = gw?.pool_port ? `:${gw.pool_port}` : "";
+  const known = KNOWN_EXTERNAL_POOLS[host.toLowerCase()] || null;
+  let url = null;
+  if (typeof gw?.pool_url === "string" && /^https:\/\/[A-Za-z0-9.-]+/.test(gw.pool_url.trim())) {
+    url = gw.pool_url.trim();
+  } else if (known?.url) {
+    url = known.url;
+  }
+  return {
+    host,
+    endpoint: host ? `${host}${port}` : "",
+    name: known?.name || host,
+    url,
+  };
+}
+
 function renderNodeStatus(data) {
   latestStatus = data;
+  try {
+    if (data.pair_code && PAIR_CODE_REGEX.test(data.pair_code)) {
+      localStorage.setItem("arcxbt-pair-code", data.pair_code);
+    }
+  } catch {
+    // Ignore storage restriction
+  }
   els.pairEmptyState.classList.add("hidden");
   els.pairError.classList.add("hidden");
   els.pairedHeader.classList.remove("hidden");
@@ -217,13 +258,46 @@ function renderNodeStatus(data) {
   els.metaAddress.textContent = shortAddr(data.miner_address);
   els.metaAddress.title = data.miner_address;
   els.metaUpdated.textContent = formatAgeSeconds(data.age_seconds);
-  els.metaPoolLink.href = `/?miner=${encodeURIComponent(data.miner_address)}`;
+  els.metaPoolLink.href = `/?miner=${encodeURIComponent(data.miner_address)}&code=${encodeURIComponent(data.pair_code)}`;
 
   if (data.stale) {
     els.staleNoteText.textContent = t("my_stale_note", { age: formatAgeSeconds(data.age_seconds) });
     els.staleNote.classList.remove("hidden");
   } else {
     els.staleNote.classList.add("hidden");
+  }
+
+  // External / third-party pool confirmation banner (non-gatekeeping)
+  const gw = data.gateway || {};
+  const isSolo = gw.pool_mode === "solo";
+  const extPool = isExternalPool(gw);
+  if (els.externalPoolBanner) {
+    if (extPool) {
+      const meta = getExternalPoolMeta(gw);
+      els.externalPoolBanner.classList.remove("hidden");
+      if (els.externalPoolLabel) {
+        els.externalPoolLabel.textContent = gw.running
+          ? `Connected to ${meta.name}`
+          : `Configured for ${meta.name}`;
+      }
+      if (els.externalPoolHost) {
+        els.externalPoolHost.textContent = meta.endpoint;
+      }
+      if (els.externalPoolDesc) {
+        els.externalPoolDesc.textContent =
+          "Your node is building templates and hashing on an external pool. Visit their site for pool payouts and share history.";
+      }
+      if (els.externalPoolLink) {
+        if (meta.url) {
+          els.externalPoolLink.href = meta.url;
+          els.externalPoolLink.classList.remove("hidden");
+        } else {
+          els.externalPoolLink.classList.add("hidden");
+        }
+      }
+    } else {
+      els.externalPoolBanner.classList.add("hidden");
+    }
   }
 
   // Step 1: Bitcoin Node
@@ -253,10 +327,12 @@ function renderNodeStatus(data) {
   }
 
   // Step 2: Mining Gateway
-  const gw = data.gateway || {};
-  const isSolo = gw.pool_mode === "solo";
   els.l2Version.textContent = `ratum-gateway ${gw.ratum_version || "0.1.74"}`;
-  els.l2Fee.textContent = isSolo ? t("mode_solo_fee") : t("mode_pool_fee");
+  els.l2Fee.textContent = isSolo
+    ? t("mode_solo_fee")
+    : extPool
+      ? "External pool"
+      : t("mode_pool_fee");
 
   if (!gw.running) {
     setRowState(els.light2, els.light2Badge, "red", t("step2_offline_badge"));
@@ -264,7 +340,14 @@ function renderNodeStatus(data) {
     els.l2StoppedBox.classList.remove("hidden");
   } else if (gw.pool_connected) {
     setRowState(els.light2, els.light2Badge, "green", t("step2_connected_badge"));
-    els.light2Status.textContent = isSolo ? t("step2_connected_solo") : t("step2_connected_pool");
+    if (isSolo) {
+      els.light2Status.textContent = t("step2_connected_solo");
+    } else if (extPool) {
+      const meta = getExternalPoolMeta(gw);
+      els.light2Status.textContent = `Connected to ${meta.endpoint} — building block templates on your node.`;
+    } else {
+      els.light2Status.textContent = t("step2_connected_pool");
+    }
     els.l2StoppedBox.classList.add("hidden");
   } else {
     setRowState(els.light2, els.light2Badge, "amber", t("step2_connecting_badge"));
