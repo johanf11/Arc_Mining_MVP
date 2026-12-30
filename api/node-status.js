@@ -21,6 +21,7 @@
  */
 
 import crypto from "node:crypto";
+import { createClient } from "redis";
 import { validateMainnetAddress } from "./_lib/address.js";
 
 export const PAIR_CODE_REGEX = /^ARC-[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{4}$/;
@@ -60,6 +61,35 @@ const rateLimitStore = new Map();
 export function _resetMemoryStores() {
   memoryStore.clear();
   rateLimitStore.clear();
+}
+
+let redisClientPromise = null;
+
+async function getRedisClient() {
+  const url = (process.env.REDIS_URL || "").trim();
+  if (!url) return null;
+  if (!redisClientPromise) {
+    const client = createClient({
+      url,
+      socket: { connectTimeout: 4000 },
+    });
+    client.on("error", () => {
+      // Prevent unhandled error crashes in serverless runtime
+    });
+    redisClientPromise = client
+      .connect()
+      .then(() => client)
+      .catch((err) => {
+        redisClientPromise = null;
+        throw err;
+      });
+  }
+  const client = await redisClientPromise;
+  if (!client.isOpen) {
+    redisClientPromise = null;
+    return getRedisClient();
+  }
+  return client;
 }
 
 function getKvConfig() {
@@ -129,6 +159,18 @@ async function getRecord(pairCode, now = Date.now()) {
       return null;
     }
   }
+  const redis = await getRedisClient();
+  if (redis) {
+    const raw = await redis.get(key);
+    if (!raw || typeof raw !== "string") return null;
+    try {
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== "object" || parsed.expiresAt <= now) return null;
+      return parsed;
+    } catch {
+      return null;
+    }
+  }
   const rec = memoryStore.get(key);
   if (!rec) return null;
   if (rec.expiresAt <= now) {
@@ -143,6 +185,11 @@ async function setRecord(pairCode, record, now = Date.now()) {
   const key = `arc:node-status:${pairCode}`;
   if (kv) {
     await kvCommand(kv, ["SET", key, JSON.stringify(record), "EX", String(TTL_SECONDS)]);
+    return;
+  }
+  const redis = await getRedisClient();
+  if (redis) {
+    await redis.set(key, JSON.stringify(record), { EX: TTL_SECONDS });
     return;
   }
   pruneMemoryStore(now);
