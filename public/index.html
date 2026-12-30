@@ -72,7 +72,7 @@
 
       <h1 id="pool-heading" class="display-title" data-i18n="pool_title">Arc Mining Pool</h1>
       <p class="lead-copy" data-i18n="pool_subtitle">
-        Simple, non-custodial Bitcoin (Blake2b-256) mining with a 1.00% base fee.
+        Simple, non-custodial Bitcoin (Blake2b) mining with a 1.00% base fee.
       </p>
 
       <form id="lookup-form" class="pair-input-row" autocomplete="off">
@@ -179,11 +179,12 @@
           <div class="segmented-control" role="tablist" aria-label="Mining mode">
             <button id="mode-btn-pool" class="segmented-btn is-active" type="button" role="tab" aria-selected="true" data-mode="pool" data-i18n="mode_arc_pool">Arc Pool</button>
             <button id="mode-btn-solo" class="segmented-btn" type="button" role="tab" aria-selected="false" data-mode="solo" data-i18n="mode_solo">Solo / Self-Hosted</button>
+            <button id="mode-btn-custom" class="segmented-btn" type="button" role="tab" aria-selected="false" data-mode="custom" data-i18n="mode_custom_pool">Other Pool</button>
           </div>
           <span class="tip-wrap">
             <button class="tip-btn" type="button" aria-expanded="false" aria-label="Mode info">i</button>
             <div class="tip-popover tip-popover-right hidden" role="tooltip">
-              <p data-i18n-html="tip_mode_switch">Arc Pool smooths variance (1.00% base fee). Solo mode is 0% fee with high variance. Switching tabs does not edit a remote node's config file.</p>
+              <p data-i18n-html="tip_mode_switch">Arc Pool smooths variance (1.00% base fee). Solo mode is 0% fee with high variance. Other Pool lets you connect to any third-party DATUM pool with zero lock-in.</p>
               <a class="tip-link" href="https://www.arcxbt.com/docs#solo-guide" target="_blank" rel="noopener noreferrer" data-i18n="read_tech_guide">Read Technical Guide &rarr;</a>
             </div>
           </span>
@@ -193,6 +194,43 @@
       <p id="connect-mode-summary" class="mode-summary" data-i18n-html="mode_desc_pool">
         Pooled non-custodial DATUM mining · 1.00% base fee.<br>Steady share payouts with coinbase maturity tracking.
       </p>
+
+      <div id="custom-pool-fields" class="hidden" style="display:flex;flex-direction:column;gap:10px;margin-bottom:12px;">
+        <div class="connect-row">
+          <input
+            id="input-custom-host"
+            class="input-clean mono"
+            type="text"
+            placeholder="Custom DATUM pool host (e.g. datum.pool.example)"
+            autocomplete="off"
+            spellcheck="false"
+            aria-label="Custom DATUM pool host"
+          />
+          <input
+            id="input-custom-port"
+            class="input-clean mono"
+            type="text"
+            value="23335"
+            placeholder="Port (23335)"
+            maxlength="5"
+            autocomplete="off"
+            spellcheck="false"
+            aria-label="Custom DATUM pool port"
+            style="flex:0 1 120px;"
+          />
+        </div>
+        <input
+          id="input-custom-pubkey"
+          class="input-clean mono"
+          type="text"
+          placeholder="128-character hex DATUM pool pubkey"
+          maxlength="128"
+          autocomplete="off"
+          spellcheck="false"
+          aria-label="Custom DATUM pool public key"
+        />
+        <p id="custom-pool-validation" class="inline-note"></p>
+      </div>
 
       <div class="connect-row">
         <input

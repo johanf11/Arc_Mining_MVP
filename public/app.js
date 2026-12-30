@@ -29,7 +29,13 @@ const els = {
   blocksTbody: document.getElementById("blocks-tbody"),
   modeBtnPool: document.getElementById("mode-btn-pool"),
   modeBtnSolo: document.getElementById("mode-btn-solo"),
+  modeBtnCustom: document.getElementById("mode-btn-custom"),
   connectModeSummary: document.getElementById("connect-mode-summary"),
+  customPoolFields: document.getElementById("custom-pool-fields"),
+  inputCustomHost: document.getElementById("input-custom-host"),
+  inputCustomPort: document.getElementById("input-custom-port"),
+  inputCustomPubkey: document.getElementById("input-custom-pubkey"),
+  customPoolValidation: document.getElementById("custom-pool-validation"),
   mrrPoolStrip: document.getElementById("mrr-pool-strip"),
   soloLocalStrip: document.getElementById("solo-local-strip"),
   inputAddress: document.getElementById("input-address"),
@@ -78,22 +84,35 @@ function applyTheme(theme) {
 }
 
 function setConnectMode(mode) {
-  selectedConnectMode = mode === "solo" ? "solo" : "pool";
+  selectedConnectMode = mode === "solo" ? "solo" : mode === "custom" ? "custom" : "pool";
+  const isPool = selectedConnectMode === "pool";
   const isSolo = selectedConnectMode === "solo";
+  const isCustom = selectedConnectMode === "custom";
 
   if (els.modeBtnPool) {
-    els.modeBtnPool.classList.toggle("is-active", !isSolo);
-    els.modeBtnPool.setAttribute("aria-selected", String(!isSolo));
+    els.modeBtnPool.classList.toggle("is-active", isPool);
+    els.modeBtnPool.setAttribute("aria-selected", String(isPool));
   }
   if (els.modeBtnSolo) {
     els.modeBtnSolo.classList.toggle("is-active", isSolo);
     els.modeBtnSolo.setAttribute("aria-selected", String(isSolo));
   }
+  if (els.modeBtnCustom) {
+    els.modeBtnCustom.classList.toggle("is-active", isCustom);
+    els.modeBtnCustom.setAttribute("aria-selected", String(isCustom));
+  }
   if (els.connectModeSummary) {
-    els.connectModeSummary.innerHTML = isSolo ? t("mode_desc_solo") : t("mode_desc_pool");
+    els.connectModeSummary.innerHTML = isSolo
+      ? t("mode_desc_solo")
+      : isCustom
+        ? t("mode_desc_custom")
+        : t("mode_desc_pool");
+  }
+  if (els.customPoolFields) {
+    els.customPoolFields.classList.toggle("hidden", !isCustom);
   }
   if (els.mrrPoolStrip) {
-    els.mrrPoolStrip.classList.toggle("hidden", isSolo);
+    els.mrrPoolStrip.classList.toggle("hidden", !isPool);
   }
   if (els.soloLocalStrip) {
     els.soloLocalStrip.classList.toggle("hidden", !isSolo);
@@ -122,7 +141,46 @@ function updateSetupCommand() {
     }
   }
 
-  const modeArg = selectedConnectMode === "solo" ? " --pool-mode solo" : "";
+  let modeArg = "";
+  if (selectedConnectMode === "solo") {
+    modeArg = " --pool-mode solo";
+  } else if (selectedConnectMode === "custom") {
+    const hostRaw = els.inputCustomHost ? els.inputCustomHost.value.trim() : "";
+    const portRaw = els.inputCustomPort ? els.inputCustomPort.value.trim() : "23335";
+    const pubkeyRaw = els.inputCustomPubkey ? els.inputCustomPubkey.value.trim() : "";
+    const safeHost = hostRaw.replace(/[^A-Za-z0-9.-]/g, "") || "<pool-host>";
+    const safePort = /^\d{1,5}$/.test(portRaw) && Number(portRaw) >= 1 && Number(portRaw) <= 65535 ? portRaw : "23335";
+    const validPubkey = /^[0-9a-fA-F]{128}$/.test(pubkeyRaw);
+    const safePubkey = validPubkey ? pubkeyRaw.toLowerCase() : "<128-hex-pubkey>";
+
+    if (els.customPoolValidation) {
+      if (!hostRaw && !pubkeyRaw) {
+        els.customPoolValidation.textContent = "";
+        els.customPoolValidation.className = "inline-note";
+      } else if (!hostRaw) {
+        els.customPoolValidation.textContent = "Enter the custom DATUM pool hostname.";
+        els.customPoolValidation.className = "inline-note note-err";
+      } else if (pubkeyRaw && !validPubkey) {
+        els.customPoolValidation.textContent = `DATUM pubkey must be 128 hex characters (${pubkeyRaw.length}/128).`;
+        els.customPoolValidation.className = "inline-note note-err";
+      } else if (validPubkey) {
+        els.customPoolValidation.textContent = `Ready: ${safeHost}:${safePort} (valid 128-hex DATUM pubkey)`;
+        els.customPoolValidation.className = "inline-note note-ok";
+      } else {
+        els.customPoolValidation.textContent = "Paste the pool's 128-hex DATUM public key to complete the command.";
+        els.customPoolValidation.className = "inline-note";
+      }
+    }
+
+    modeArg = ` --pool-mode pool --pool-host ${safeHost} --pool-port ${safePort} --pool-pubkey ${safePubkey}`;
+    if (els.metricEndpoint) els.metricEndpoint.textContent = `${safeHost}:${safePort}`;
+    if (els.feeComparisonText) els.feeComparisonText.textContent = "Set by custom pool";
+  } else if (latestStatsData) {
+    const pool = latestStatsData.pool || {};
+    if (els.metricEndpoint) els.metricEndpoint.textContent = pool.datum_endpoint || "datum.arcxbt.com:23335";
+    if (els.feeComparisonText) els.feeComparisonText.textContent = t("fee_base", { pct: Number(pool.pool_fee_percent ?? 1).toFixed(2) });
+  }
+
   const workerArg = worker ? ` --worker ${worker}` : "";
   els.generatedCmd.textContent = `curl -fsSL ${INSTALLER_RELEASE_URL} | bash -s --${modeArg} --address ${addr}${workerArg}`;
   updatePoolAiHandoff();
@@ -130,15 +188,24 @@ function updateSetupCommand() {
 
 function getPoolAiPromptText() {
   const isSolo = selectedConnectMode === "solo";
+  const isCustom = selectedConnectMode === "custom";
+  const customHost = els.inputCustomHost ? els.inputCustomHost.value.trim() : "";
+  const customPort = els.inputCustomPort ? els.inputCustomPort.value.trim() || "23335" : "23335";
   const endpoint = isSolo
     ? "127.0.0.1:23334 (local — needs public tunnel/VPS for MRR)"
-    : (latestStatsData?.pool?.datum_endpoint || "datum.arcxbt.com:23335");
+    : isCustom
+      ? `${customHost || "<custom-pool-host>"}:${customPort}`
+      : (latestStatsData?.pool?.datum_endpoint || "datum.arcxbt.com:23335");
   const poolModeLabel = latestStatsData?.mode === "live" ? "pool live" : "pool preview";
   return buildAiDiagnosticPrompt({
     page: "Arc Mining Pool (/)",
     code: "unpaired",
-    mode: isSolo ? "Solo / Self-Hosted (0% fee)" : "Arc Pool (1.00% base fee)",
-    nodeState: isSolo ? "pending local install" : "not required for Arc Pool",
+    mode: isSolo
+      ? "Solo / Self-Hosted (0% fee)"
+      : isCustom
+        ? "Other / Custom DATUM Pool"
+        : "Arc Pool (1.00% base fee)",
+    nodeState: isSolo || isCustom ? "pending local install" : "not required for Arc Pool",
     gatewayState: poolModeLabel,
     tunnelHost: endpoint,
     payoutAddress: els.inputAddress ? els.inputAddress.value.trim() : "",
@@ -254,6 +321,9 @@ if (els.modeBtnPool) {
 if (els.modeBtnSolo) {
   els.modeBtnSolo.addEventListener("click", () => setConnectMode("solo"));
 }
+if (els.modeBtnCustom) {
+  els.modeBtnCustom.addEventListener("click", () => setConnectMode("custom"));
+}
 
 try {
   applyTheme(localStorage.getItem("arcxbt-theme") === "dark" ? "dark" : "light");
@@ -304,6 +374,15 @@ els.clearFilterBtn.addEventListener("click", () => {
 els.inputAddress.addEventListener("input", updateSetupCommand);
 if (els.inputWorker) {
   els.inputWorker.addEventListener("input", updateSetupCommand);
+}
+if (els.inputCustomHost) {
+  els.inputCustomHost.addEventListener("input", updateSetupCommand);
+}
+if (els.inputCustomPort) {
+  els.inputCustomPort.addEventListener("input", updateSetupCommand);
+}
+if (els.inputCustomPubkey) {
+  els.inputCustomPubkey.addEventListener("input", updateSetupCommand);
 }
 
 els.copyCmdBtn.addEventListener("click", async () => {
