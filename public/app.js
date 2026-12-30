@@ -156,6 +156,8 @@ function updateSetupCommand() {
   let modeArg = "";
   if (selectedConnectMode === "solo") {
     modeArg = " --pool-mode solo";
+    if (els.metricEndpoint) els.metricEndpoint.textContent = "127.0.0.1:23334 (Local)";
+    if (els.feeComparisonText) els.feeComparisonText.textContent = "0.00% (Solo)";
   } else if (selectedConnectMode === "custom") {
     const hostRaw = els.inputCustomHost ? els.inputCustomHost.value.trim() : "";
     const portRaw = els.inputCustomPort ? els.inputCustomPort.value.trim() : "23335";
@@ -187,8 +189,8 @@ function updateSetupCommand() {
     modeArg = ` --pool-mode pool --pool-host ${safeHost} --pool-port ${safePort} --pool-pubkey ${safePubkey}`;
     if (els.metricEndpoint) els.metricEndpoint.textContent = `${safeHost}:${safePort}`;
     if (els.feeComparisonText) els.feeComparisonText.textContent = "Set by custom pool";
-  } else if (latestStatsData) {
-    const pool = latestStatsData.pool || {};
+  } else {
+    const pool = latestStatsData?.pool || {};
     if (els.metricEndpoint) els.metricEndpoint.textContent = pool.datum_endpoint || "datum.arcxbt.com:23335";
     if (els.feeComparisonText) els.feeComparisonText.textContent = t("fee_base", { pct: Number(pool.pool_fee_percent ?? 1).toFixed(2) });
   }
@@ -245,9 +247,11 @@ function renderStats(data) {
   els.metricHashrate.textContent = `${ths.toFixed(2)} TH/s`;
   els.metricWorkers.textContent = String(pool.active_workers ?? 0);
   els.metricBlocks.textContent = String(pool.blocks_mined ?? 0);
-  els.metricEndpoint.textContent = endpoint;
+  if (selectedConnectMode === "pool") {
+    els.metricEndpoint.textContent = endpoint;
+    els.feeComparisonText.textContent = t("fee_base", { pct: Number(feePct).toFixed(2) });
+  }
   if (els.mrrPoolAddr) els.mrrPoolAddr.textContent = endpoint;
-  els.feeComparisonText.textContent = t("fee_base", { pct: Number(feePct).toFixed(2) });
 
   if (activeMinerFilter) {
     els.workersSub.textContent = t("workers_filtered", { addr: shortAddr(activeMinerFilter) });
