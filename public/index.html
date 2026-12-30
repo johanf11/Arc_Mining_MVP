@@ -121,23 +121,25 @@
             <span class="external-pool-title">
               <span class="external-pool-dot" aria-hidden="true"></span>
               <span id="pool-ext-label">External Pool Connected</span>
-              <span class="tip-wrap">
-                <button class="tip-trigger" type="button" aria-label="External pool info">i</button>
-                <span class="tip-popover" role="tooltip">
-                  Your paired node is hashing outside Arc Pool (on a third-party DATUM pool or Solo). Click Visit Pool Site to view pool payouts and share history.
-                </span>
-              </span>
             </span>
+            <span class="tip-wrap">
+              <button class="tip-btn" type="button" aria-expanded="false" aria-label="External pool info">i</button>
+              <div class="tip-popover hidden" role="tooltip">
+                <p>Your paired node is hashing outside Arc Pool. ArcXBT never gatekeeps your pool choice — visit the pool's site for pool payouts and share history.</p>
+                <a class="tip-link" href="https://www.arcxbt.com/docs#solo-guide" target="_blank" rel="noopener noreferrer">Read Technical Guide &rarr;</a>
+              </div>
+            </span>
+            <span class="external-pool-sep" aria-hidden="true">&middot;</span>
             <span id="pool-ext-host" class="external-pool-host">--</span>
             <span id="pool-ext-rate" class="external-pool-rate hidden">--</span>
           </div>
           <p id="pool-ext-desc" class="external-pool-desc">
-            Your paired node is hashing on an external DATUM pool. Visit the pool's site for full share and payout stats.
+            Payouts and share history are tracked on the external pool's site.
           </p>
         </div>
         <div class="external-pool-actions">
-          <a id="pool-ext-node-link" class="btn-ai" href="/my-node">My Node</a>
-          <a id="pool-ext-site-link" class="btn-ai hidden" href="#" target="_blank" rel="noopener noreferrer">Visit Pool Site &#8599;</a>
+          <a id="pool-ext-node-link" class="btn-quiet" href="/my-node">My Node</a>
+          <a id="pool-ext-site-link" class="btn-quiet hidden" href="#" target="_blank" rel="noopener noreferrer">Visit Pool &#8599;</a>
         </div>
       </div>
 

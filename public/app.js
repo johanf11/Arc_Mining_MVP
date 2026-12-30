@@ -374,7 +374,7 @@ function renderExternalPoolCard() {
       }
     }
     if (els.poolExtDesc) {
-      els.poolExtDesc.textContent = `Your paired node (${workerLabel}) is mining in Solo mode (not pooled on Arc Pool). Open My Node for live telemetry.`;
+      els.poolExtDesc.textContent = `${workerLabel} · Mining solo on your node (not pooled on Arc Pool).`;
     }
     if (els.poolExtNodeLink) {
       els.poolExtNodeLink.href = `/my-node?code=${encodeURIComponent(nodeData.pair_code)}`;
@@ -403,7 +403,7 @@ function renderExternalPoolCard() {
     }
   }
   if (els.poolExtDesc) {
-    els.poolExtDesc.textContent = `Your paired node (${workerLabel}) is hashing on an external DATUM pool. Visit the pool's site for full share and payout stats.`;
+    els.poolExtDesc.textContent = `${workerLabel} · Payouts and share history are tracked on the pool's site.`;
   }
   if (els.poolExtNodeLink) {
     els.poolExtNodeLink.href = `/my-node?code=${encodeURIComponent(nodeData.pair_code)}`;

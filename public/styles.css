@@ -1387,27 +1387,27 @@ code,
 
 /* --- External / Third-Party Pool Confirmation Strip ---------------------- */
 .external-pool-banner {
-  margin-top: 14px;
-  padding: 13px 15px;
-  border-radius: 12px;
-  border: 1px solid color-mix(in srgb, var(--status-active) 28%, var(--border-subtle));
-  background: color-mix(in srgb, var(--status-active) 6%, var(--bg-surface));
+  margin-top: 16px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
+  gap: 12px;
   flex-wrap: wrap;
 }
 
 .external-pool-banner.is-card-inset {
   margin-top: 0;
-  margin-bottom: 16px;
+  margin-bottom: 18px;
 }
 
 .external-pool-main {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 3px;
   min-width: 0;
   flex: 1 1 260px;
 }
@@ -1426,31 +1426,34 @@ code,
   font-size: 13px;
   font-weight: 600;
   color: var(--text-primary);
+  letter-spacing: -0.01em;
 }
 
 .external-pool-dot {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--status-active);
+  background: var(--status-healthy);
   flex-shrink: 0;
+}
+
+.external-pool-sep {
+  color: var(--border-subtle);
+  font-size: 12px;
+  user-select: none;
 }
 
 .external-pool-host {
   font-family: var(--font-mono);
   font-size: 12px;
-  color: var(--text-primary);
-  background: var(--bg-elevated);
-  border: 1px solid var(--border-subtle);
-  border-radius: 6px;
-  padding: 2px 7px;
+  color: var(--text-secondary);
 }
 
 .external-pool-rate {
   font-family: var(--font-mono);
   font-size: 12px;
   font-weight: 600;
-  color: var(--status-active);
+  color: var(--status-healthy);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1468,3 +1471,4 @@ code,
   flex-wrap: wrap;
   flex-shrink: 0;
 }
+

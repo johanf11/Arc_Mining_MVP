@@ -285,7 +285,7 @@ function renderNodeStatus(data) {
       }
       if (els.externalPoolDesc) {
         els.externalPoolDesc.textContent =
-          "Your node is building templates and hashing on an external pool. Visit their site for pool payouts and share history.";
+          "Building templates on your node. Payouts and share history live on the pool's site.";
       }
       if (els.externalPoolLink) {
         if (meta.url) {

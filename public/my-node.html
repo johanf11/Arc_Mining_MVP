@@ -110,21 +110,23 @@
               <span class="external-pool-title">
                 <span class="external-pool-dot" aria-hidden="true"></span>
                 <span id="external-pool-label">Connected to External Pool</span>
-                <span class="tip-wrap">
-                  <button class="tip-trigger" type="button" aria-label="External pool info">i</button>
-                  <span class="tip-popover" role="tooltip">
-                    Your node builds its own block templates via DATUM and submits shares to this third-party pool. ArcXBT never gatekeeps your pool choice — open the pool's site to view pool payouts and share history.
-                  </span>
-                </span>
               </span>
+              <span class="tip-wrap">
+                <button class="tip-btn" type="button" aria-expanded="false" aria-label="External pool info">i</button>
+                <div class="tip-popover hidden" role="tooltip">
+                  <p>Your node builds its own block templates via DATUM and submits shares to this third-party pool. Open the pool's site to view pool payouts and share history.</p>
+                  <a class="tip-link" href="https://www.arcxbt.com/docs#solo-guide" target="_blank" rel="noopener noreferrer">Read Technical Guide &rarr;</a>
+                </div>
+              </span>
+              <span class="external-pool-sep" aria-hidden="true">&middot;</span>
               <span id="external-pool-host" class="external-pool-host">--</span>
             </div>
             <p id="external-pool-desc" class="external-pool-desc">
-              Your node is building templates and hashing on an external pool. Visit their site for pool payouts and share history.
+              Building templates on your node. Payouts and share history live on the pool's site.
             </p>
           </div>
           <div class="external-pool-actions">
-            <a id="external-pool-link" class="btn-ai hidden" href="#" target="_blank" rel="noopener noreferrer">Visit Pool Site &#8599;</a>
+            <a id="external-pool-link" class="btn-quiet hidden" href="#" target="_blank" rel="noopener noreferrer">Visit Pool &#8599;</a>
           </div>
         </div>
 
