@@ -13,6 +13,7 @@ let latestPoolStats = null;
 let latestHashIndex = null;
 let fullWorkerValue = "";
 let fullHostValue = "";
+let fullPortValue = "23334";
 let hostIsLocalOnly = true;
 let selectedNodeMode = "pool";
 let userPickedNodeMode = false;
@@ -519,7 +520,7 @@ function evaluateSafeToRent() {
   }
 
   // Gate 3: Server-verified external Stratum/TCP handshake
-  const activePort = els.l3Port ? els.l3Port.textContent.trim() : "";
+  const activePort = fullPortValue;
   const probeKey = `${fullHostValue}:${activePort}`;
   let gate3Pass = false;
   let gate3Fail = "";
@@ -635,7 +636,7 @@ function getMyNodeAiPromptText() {
     : !gw.running
       ? "stopped"
       : `${gw.pool_mode || "solo"} mode, serving_templates=${Boolean(gw.serving_templates ?? node.synced)}`;
-  const activePort = els.l3Port ? els.l3Port.textContent.trim() : "";
+  const activePort = fullPortValue;
   const endpointDesc = hostIsLocalOnly
     ? "Local only (not public for MRR)"
     : `${fullHostValue}:${activePort}`;
@@ -815,9 +816,10 @@ function applyNodeModeUi() {
   const isLocalHost = isLocalOrPrivateHost(rawHost);
   hostIsLocalOnly = isLocalHost;
   fullHostValue = isLocalHost ? "127.0.0.1" : rawHost;
+  fullPortValue = portDisplay;
 
-  els.l3Host.textContent = isLocalHost ? t("host_local") : rawHost;
-  els.l3Port.textContent = portDisplay;
+  els.l3Host.textContent = isLocalHost ? `${t("host_local")}:${portDisplay}` : `${rawHost}:${portDisplay}`;
+  if (els.l3Port) els.l3Port.textContent = portDisplay;
   els.l3Worker.textContent = fullWorkerValue;
   els.l3Worker.title = fullWorkerValue;
   els.l3Password.textContent = pwDisplay;
@@ -863,8 +865,7 @@ if (els.nodeModeSolo) {
 }
 if (els.probeStratumBtn) {
   els.probeStratumBtn.addEventListener("click", () => {
-    const port = els.l3Port ? els.l3Port.textContent.trim() : "";
-    runStratumProbe(fullHostValue, port, true);
+    runStratumProbe(fullHostValue, fullPortValue, true);
   });
 }
 if (els.aiCopyPromptBtn) {
@@ -891,8 +892,8 @@ els.themeToggleBtn.addEventListener("click", () => {
 els.refreshBtn.addEventListener("click", () => {
   pollPairedNode();
   fetchHashIndex();
-  if (!hostIsLocalOnly && els.l3Port) {
-    runStratumProbe(fullHostValue, els.l3Port.textContent.trim(), true);
+  if (!hostIsLocalOnly) {
+    runStratumProbe(fullHostValue, fullPortValue, true);
   }
 });
 
@@ -916,6 +917,7 @@ els.copyRestartGw.addEventListener("click", () =>
   copyWithFeedback(els.copyRestartGw, "arc-node restart gateway")
 );
 els.copyL3Host.addEventListener("click", () => {
+  const hostPortValue = `${fullHostValue}:${fullPortValue}`;
   const needsGuard = hostIsLocalOnly || !safeToRentState.gate3;
   if (needsGuard && els.l3CopyNotice) {
     const reason = hostIsLocalOnly
@@ -926,9 +928,9 @@ els.copyL3Host.addEventListener("click", () => {
     const overrideBtn = document.getElementById("override-copy-host-btn");
     if (overrideBtn) {
       overrideBtn.addEventListener("click", () => {
-        copyWithFeedback(els.copyL3Host, fullHostValue);
+        copyWithFeedback(els.copyL3Host, hostPortValue);
         els.l3CopyNotice.classList.add("hidden");
-        showToast("Copied unverified host");
+        showToast("Copied unverified host:port");
       });
     }
     if (copyNoticeTimer) clearTimeout(copyNoticeTimer);
@@ -937,11 +939,11 @@ els.copyL3Host.addEventListener("click", () => {
     }, 6500);
     return;
   }
-  copyWithFeedback(els.copyL3Host, fullHostValue);
+  copyWithFeedback(els.copyL3Host, hostPortValue);
 });
-els.copyL3Port.addEventListener("click", () =>
-  copyWithFeedback(els.copyL3Port, els.l3Port.textContent.trim())
-);
+if (els.copyL3Port) {
+  els.copyL3Port.addEventListener("click", () => copyWithFeedback(els.copyL3Port, fullPortValue));
+}
 els.copyL3Worker.addEventListener("click", () => copyWithFeedback(els.copyL3Worker, fullWorkerValue));
 els.copyL3Password.addEventListener("click", () =>
   copyWithFeedback(els.copyL3Password, els.l3Password.textContent.trim())
@@ -949,7 +951,7 @@ els.copyL3Password.addEventListener("click", () =>
 
 els.showOrderQrBtn.addEventListener("click", () => {
   const host = fullHostValue || "127.0.0.1";
-  const port = els.l3Port.textContent.trim() || "23334";
+  const port = fullPortValue || "23334";
   const stratumUri = `stratum+tcp://${host}:${port}`;
   els.qrContainer.innerHTML = renderQrSvg(stratumUri, 220);
   els.qrModalText.textContent = stratumUri;

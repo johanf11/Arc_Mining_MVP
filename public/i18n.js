@@ -145,7 +145,7 @@ export const TRANSLATIONS = {
     // Point your hashrate
     point_heading: "Point your hashrate",
     point_sub: "Paste these into MiningRigRentals (Blake2B), TideHash, RouteHash, or your miner.",
-    kv_pool_host: "Pool Host",
+    kv_pool_host: "Pool Host:Port",
     kv_port: "Port",
     kv_worker: "Worker",
     kv_password: "Password",
@@ -314,7 +314,7 @@ export const TRANSLATIONS = {
 
     point_heading: "Apunta tu hashrate",
     point_sub: "Pega estos datos en MiningRigRentals (Blake2B), TideHash, RouteHash o tu minero.",
-    kv_pool_host: "Host del Pool",
+    kv_pool_host: "Host:Puerto",
     kv_port: "Puerto",
     kv_worker: "Worker",
     kv_password: "Contraseña",
@@ -480,7 +480,7 @@ export const TRANSLATIONS = {
 
     point_heading: "Pointer votre hashrate",
     point_sub: "Collez ces paramètres dans MiningRigRentals (Blake2B), TideHash, RouteHash ou votre mineur.",
-    kv_pool_host: "Hôte du Pool",
+    kv_pool_host: "Hôte:Port",
     kv_port: "Port",
     kv_worker: "Worker",
     kv_password: "Mot de passe",
