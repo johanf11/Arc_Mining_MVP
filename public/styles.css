@@ -1337,8 +1337,11 @@ code,
 .btn-ai {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 5px;
-  padding: 6px 10px;
+  height: 30px;
+  padding: 0 11px;
+  box-sizing: border-box;
   border-radius: 8px;
   border: 1px solid var(--border-subtle);
   background: var(--bg-elevated);
@@ -1346,6 +1349,7 @@ code,
   font-family: var(--font-sans);
   font-size: 12px;
   font-weight: 600;
+  line-height: 1;
   text-decoration: none;
   cursor: pointer;
   transition: border-color 140ms ease, color 140ms ease, background 140ms ease;
