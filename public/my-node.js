@@ -387,8 +387,13 @@ function renderLight4(nodeData, poolStats) {
       els.nodeSubline.textContent = t("hero_sub_mining");
     }
   } else if (hasJob) {
-    setRowState(els.light4, els.light4Badge, "amber", "Job Dispatched");
-    els.light4Status.textContent = "Miner connected and receiving live block templates. Waiting for first share.";
+    setRowState(els.light4, els.light4Badge, "green", t("step4_active_badge"));
+    els.light4Status.textContent = "Connected · Receiving live block templates (waiting on next share window).";
+    if (nodeData?.node?.running && nodeData?.gateway?.running && nodeData?.node?.synced) {
+      setOverallPill("green", t("hero_pill_active"));
+      els.nodeHeadline.textContent = t("hero_title_mining");
+      els.nodeSubline.textContent = t("hero_sub_mining");
+    }
   } else if (hasHandshake) {
     setRowState(els.light4, els.light4Badge, "amber", "Handshake");
     els.light4Status.textContent = "Miner handshake received. Waiting for first job dispatch.";
