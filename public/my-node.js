@@ -365,7 +365,11 @@ function renderLight4(nodeData, poolStats) {
     setRowState(els.light4, els.light4Badge, "green", t("step4_active_badge"));
     const agePart = shareAge != null ? ` · Last share ${formatAgeSeconds(shareAge)}` : "";
     const rejPart = soloRejected > 0 ? ` (${soloRejected} stale)` : "";
-    els.light4Status.textContent = `Connected · ${displayThs.toFixed(2)} TH/s · ${soloAccepted.toLocaleString()} shares accepted${rejPart}${agePart}`;
+    const sharesPart =
+      soloAccepted > 0
+        ? ` · ${soloAccepted.toLocaleString()} shares accepted${rejPart}`
+        : " · Hashing live";
+    els.light4Status.textContent = `Connected · ${displayThs.toFixed(2)} TH/s${sharesPart}${agePart}`;
     if (nodeData?.node?.running && nodeData?.gateway?.running && nodeData?.node?.synced) {
       setOverallPill("green", t("hero_pill_active"));
       els.nodeHeadline.textContent = t("hero_title_mining");
