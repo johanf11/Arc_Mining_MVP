@@ -977,3 +977,17 @@ if (initialCode) {
   activateCode(initialCode, false);
 }
 fetchHashIndex();
+
+// Auto-refresh immediately when returning to a backgrounded/throttled tab
+let lastAutoWakeAt = 0;
+function wakeAndPoll() {
+  if (!activeCode) return;
+  const now = Date.now();
+  if (now - lastAutoWakeAt < 2500) return;
+  lastAutoWakeAt = now;
+  pollPairedNode();
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") wakeAndPoll();
+});
+window.addEventListener("focus", wakeAndPoll);

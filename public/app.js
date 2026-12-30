@@ -361,3 +361,16 @@ if (initialMiner) {
 updateSetupCommand();
 fetchStats();
 setInterval(fetchStats, 15000);
+
+// Auto-refresh immediately when returning to a backgrounded/throttled tab
+let lastPoolWakeAt = 0;
+function wakeAndFetchPool() {
+  const now = Date.now();
+  if (now - lastPoolWakeAt < 2500) return;
+  lastPoolWakeAt = now;
+  fetchStats();
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") wakeAndFetchPool();
+});
+window.addEventListener("focus", wakeAndFetchPool);
