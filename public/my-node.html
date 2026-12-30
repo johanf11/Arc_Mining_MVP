@@ -114,19 +114,19 @@
               <span class="tip-wrap">
                 <button class="tip-btn" type="button" aria-expanded="false" aria-label="External pool info">i</button>
                 <div class="tip-popover hidden" role="tooltip">
-                  <p>Your node builds its own block templates via DATUM and submits shares to this third-party pool. Open the pool's site to view pool payouts and share history.</p>
-                  <a class="tip-link" href="https://www.arcxbt.com/docs#solo-guide" target="_blank" rel="noopener noreferrer">Read Technical Guide &rarr;</a>
+                  <p data-i18n="tip_ext_pool_node">Your node builds its own block templates via DATUM and submits shares to this third-party pool. Open the pool's site to view pool payouts and share history.</p>
+                  <a class="tip-link" href="https://www.arcxbt.com/docs#solo-guide" target="_blank" rel="noopener noreferrer" data-i18n="read_tech_guide">Read Technical Guide &rarr;</a>
                 </div>
               </span>
               <span class="external-pool-sep" aria-hidden="true">&middot;</span>
               <span id="external-pool-host" class="external-pool-host">--</span>
             </div>
-            <p id="external-pool-desc" class="external-pool-desc">
+            <p id="external-pool-desc" class="external-pool-desc" data-i18n="ext_pool_desc_node">
               Building templates on your node. Payouts and share history live on the pool's site.
             </p>
           </div>
           <div class="external-pool-actions">
-            <a id="external-pool-link" class="btn-quiet hidden" href="#" target="_blank" rel="noopener noreferrer">Visit Pool &#8599;</a>
+            <a id="external-pool-link" class="btn-quiet hidden" href="#" target="_blank" rel="noopener noreferrer" data-i18n="ext_pool_visit">Visit Pool &#8599;</a>
           </div>
         </div>
 
@@ -278,6 +278,7 @@
               class="input-clean mono"
               type="text"
               placeholder="Pool host (e.g. datum.lazarus-xbt.xyz)"
+              data-i18n-placeholder="custom_host_placeholder"
               spellcheck="false"
               autocomplete="off"
               aria-label="Custom pool host"
@@ -289,6 +290,7 @@
               inputmode="numeric"
               value="28915"
               placeholder="Port"
+              data-i18n-placeholder="custom_port_placeholder"
               spellcheck="false"
               autocomplete="off"
               aria-label="Custom pool port"
@@ -299,6 +301,7 @@
             class="input-clean mono"
             type="text"
             placeholder="Pool DATUM public key (128 hex characters)"
+            data-i18n-placeholder="custom_pubkey_placeholder"
             spellcheck="false"
             autocomplete="off"
             aria-label="Custom pool DATUM public key"
@@ -309,11 +312,12 @@
               class="input-clean mono"
               type="text"
               placeholder="Pool website URL (optional, e.g. https://pool.lazarus-xbt.xyz)"
+              data-i18n-placeholder="custom_url_placeholder"
               spellcheck="false"
               autocomplete="off"
               aria-label="Custom pool website URL"
             />
-            <button id="copy-switch-pool-btn" class="btn-quiet" type="button">Copy Switch Command</button>
+            <button id="copy-switch-pool-btn" class="btn-quiet" type="button" data-i18n="btn_copy_switch">Copy Switch Command</button>
           </div>
           <p id="node-custom-validation" class="inline-note" aria-live="polite"></p>
         </div>
@@ -321,8 +325,8 @@
         <!-- Safe-to-Rent Pre-Flight Gate Banner -->
         <div id="safe-rent-banner" class="safe-rent-banner is-blocked" role="status" aria-live="polite">
           <div class="safe-rent-head">
-            <span id="safe-rent-title" class="safe-rent-title">Checking Safe-to-Rent gates...</span>
-            <button id="probe-stratum-btn" class="btn-chip" type="button">Test Connection</button>
+            <span id="safe-rent-title" class="safe-rent-title" data-i18n="safe_checking">Checking external Stratum handshake...</span>
+            <button id="probe-stratum-btn" class="btn-chip" type="button" data-i18n="btn_test_conn">Test Connection</button>
           </div>
           <div class="safe-rent-gates">
             <span id="gate-sync" class="gate-item">1. Sync complete</span>
@@ -372,13 +376,13 @@
         <!-- Guide Me with AI Strip -->
         <div class="ai-handoff-strip" aria-label="Guide me with AI">
           <div class="ai-handoff-copy">
-            <span class="ai-handoff-title">Need a hand? Guide me with AI</span>
-            <span class="ai-handoff-sub">Pre-fills a redacted snapshot (zero keys or tokens) for step-by-step help.</span>
+            <span class="ai-handoff-title" data-i18n="ai_strip_title">Need a hand? Guide me with AI</span>
+            <span class="ai-handoff-sub" data-i18n="ai_strip_sub_node">Pre-fills a redacted snapshot (zero keys or tokens) for step-by-step help.</span>
           </div>
           <div class="ai-handoff-actions">
             <a id="ai-chatgpt-link" class="btn-ai" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">ChatGPT &nearr;</a>
             <a id="ai-claude-link" class="btn-ai" href="https://claude.ai/new" target="_blank" rel="noopener noreferrer">Claude &nearr;</a>
-            <button id="ai-copy-prompt-btn" class="btn-ai" type="button">Ask Your AI</button>
+            <button id="ai-copy-prompt-btn" class="btn-ai" type="button" data-i18n="btn_ask_ai">Ask Your AI</button>
           </div>
         </div>
       </section>

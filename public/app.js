@@ -364,10 +364,12 @@ function renderExternalPoolCard() {
 
   if (isSolo) {
     if (els.poolExtLabel) {
-      els.poolExtLabel.textContent = gw.running ? "Solo / Self-Hosted · Connected" : "Solo / Self-Hosted";
+      els.poolExtLabel.textContent = gw.running
+        ? t("ext_pool_solo_connected")
+        : t("ext_pool_solo_label");
     }
     if (els.poolExtHost) {
-      els.poolExtHost.textContent = "Local Node (0% fee)";
+      els.poolExtHost.textContent = t("ext_pool_solo_host");
     }
     if (els.poolExtRate) {
       if (rate > 0) {
@@ -378,7 +380,7 @@ function renderExternalPoolCard() {
       }
     }
     if (els.poolExtDesc) {
-      els.poolExtDesc.textContent = `${workerLabel} · Mining solo on your node (not pooled on Arc Pool).`;
+      els.poolExtDesc.textContent = t("ext_pool_solo_desc", { worker: workerLabel });
     }
     if (els.poolExtNodeLink) {
       els.poolExtNodeLink.href = `/my-node?code=${encodeURIComponent(nodeData.pair_code)}`;
@@ -392,8 +394,8 @@ function renderExternalPoolCard() {
   const meta = getExternalPoolMeta(gw);
   if (els.poolExtLabel) {
     els.poolExtLabel.textContent = gw.running
-      ? `Connected to ${meta.name}`
-      : `Configured for ${meta.name}`;
+      ? t("ext_pool_connected", { name: meta.name })
+      : t("ext_pool_configured", { name: meta.name });
   }
   if (els.poolExtHost) {
     els.poolExtHost.textContent = meta.endpoint;
@@ -407,7 +409,7 @@ function renderExternalPoolCard() {
     }
   }
   if (els.poolExtDesc) {
-    els.poolExtDesc.textContent = `${workerLabel} · Payouts and share history are tracked on the pool's site.`;
+    els.poolExtDesc.textContent = t("ext_pool_desc_dash", { worker: workerLabel });
   }
   if (els.poolExtNodeLink) {
     els.poolExtNodeLink.href = `/my-node?code=${encodeURIComponent(nodeData.pair_code)}`;
@@ -487,6 +489,7 @@ initLanguageMenu(() => {
   applyTheme(currentTheme);
   setConnectMode(selectedConnectMode);
   if (latestStatsData) renderStats(latestStatsData);
+  renderExternalPoolCard();
 });
 
 if (els.modeBtnPool) {

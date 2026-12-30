@@ -289,15 +289,14 @@ function renderNodeStatus(data) {
       els.externalPoolBanner.classList.remove("hidden");
       if (els.externalPoolLabel) {
         els.externalPoolLabel.textContent = gw.running
-          ? `Connected to ${meta.name}`
-          : `Configured for ${meta.name}`;
+          ? t("ext_pool_connected", { name: meta.name })
+          : t("ext_pool_configured", { name: meta.name });
       }
       if (els.externalPoolHost) {
         els.externalPoolHost.textContent = meta.endpoint;
       }
       if (els.externalPoolDesc) {
-        els.externalPoolDesc.textContent =
-          "Building templates on your node. Payouts and share history live on the pool's site.";
+        els.externalPoolDesc.textContent = t("ext_pool_desc_node");
       }
       if (els.externalPoolLink) {
         if (meta.url) {
@@ -343,7 +342,7 @@ function renderNodeStatus(data) {
   els.l2Fee.textContent = isSolo
     ? t("mode_solo_fee")
     : extPool
-      ? "External pool"
+      ? t("ext_pool_fee_label")
       : t("mode_pool_fee");
 
   if (!gw.running) {
@@ -356,7 +355,7 @@ function renderNodeStatus(data) {
       els.light2Status.textContent = t("step2_connected_solo");
     } else if (extPool) {
       const meta = getExternalPoolMeta(gw);
-      els.light2Status.textContent = `Connected to ${meta.endpoint} — building block templates on your node.`;
+      els.light2Status.textContent = t("step2_connected_ext", { endpoint: meta.endpoint });
     } else {
       els.light2Status.textContent = t("step2_connected_pool");
     }
@@ -388,15 +387,19 @@ function renderNodeStatus(data) {
   // When heartbeat is stale (>90s without update), never show green Ready/Synced/Connected
   if (data.stale) {
     const staleAge = formatAgeSeconds(data.age_seconds);
-    setRowState(els.light1, els.light1Badge, "amber", "Offline");
-    els.light1Status.textContent = `Last seen ${staleAge} at block #${Number(node.tip_height || 0).toLocaleString()}.`;
-    setRowState(els.light2, els.light2Badge, "amber", "Offline");
-    els.light2Status.textContent = `Gateway heartbeat paused (${staleAge}).`;
-    setRowState(els.light3, els.light3Badge, "amber", "Offline");
-    els.light3Status.textContent = "Start your node or tunnel before pointing hashrate.";
-    setOverallPill("amber", "Offline");
-    els.nodeHeadline.textContent = "Your node is offline";
-    els.nodeSubline.textContent = `No heartbeat received for ${staleAge}. Start your node or run "arc-node watch" on your device to reconnect.`;
+    const offlineLabel = t("status_offline");
+    setRowState(els.light1, els.light1Badge, "amber", offlineLabel);
+    els.light1Status.textContent = t("step1_offline_desc", {
+      age: staleAge,
+      height: Number(node.tip_height || 0).toLocaleString(),
+    });
+    setRowState(els.light2, els.light2Badge, "amber", offlineLabel);
+    els.light2Status.textContent = t("step2_offline_heartbeat", { age: staleAge });
+    setRowState(els.light3, els.light3Badge, "amber", offlineLabel);
+    els.light3Status.textContent = t("step3_offline_desc");
+    setOverallPill("amber", offlineLabel);
+    els.nodeHeadline.textContent = t("hero_title_offline");
+    els.nodeSubline.textContent = t("hero_sub_offline", { age: staleAge });
     updateChecklistCount();
     return;
   }
@@ -429,8 +432,8 @@ function renderLight4(nodeData, poolStats) {
     els.l4Hashrate.textContent = "0.00 TH/s";
     els.l4Shares.textContent = soloAccepted.toLocaleString();
     if (els.l4Stages) els.l4Stages.classList.add("hidden");
-    setRowState(els.light4, els.light4Badge, "amber", "Offline");
-    els.light4Status.textContent = `Node offline · Last update ${formatAgeSeconds(nodeData.age_seconds)}.`;
+    setRowState(els.light4, els.light4Badge, "amber", t("status_offline"));
+    els.light4Status.textContent = t("step4_offline_desc", { age: formatAgeSeconds(nodeData.age_seconds) });
     updateChecklistCount();
     return;
   }
@@ -477,22 +480,24 @@ function renderLight4(nodeData, poolStats) {
   // Show Connected -> Job Ready -> Hashing Live (Solo) or Shares Flowing (Pool)
   if (els.l4Stages) {
     const showStages = hasHandshake || hasJob || hasSoloActive || isSoloStale;
-    const finalLabel = isSoloNode ? "Hashing Live" : "Shares Flowing";
+    const finalLabel = isSoloNode ? t("stage_hashing_live") : t("stage_shares_flowing");
     els.l4Stages.classList.toggle("hidden", !showStages);
     if (els.l4StageHandshake) {
       els.l4StageHandshake.className = `l4-stage${hasHandshake ? " is-done" : ""}`;
-      els.l4StageHandshake.textContent = hasHandshake ? "✓ Connected" : "Connected";
+      els.l4StageHandshake.textContent = hasHandshake
+        ? `✓ ${t("stage_connected")}`
+        : t("stage_connected");
     }
     if (els.l4StageJob) {
       els.l4StageJob.className = `l4-stage${hasJob ? " is-done" : ""}`;
-      els.l4StageJob.textContent = hasJob ? "✓ Job Ready" : "Job Ready";
+      els.l4StageJob.textContent = hasJob ? `✓ ${t("stage_job_ready")}` : t("stage_job_ready");
     }
     if (els.l4StageShares) {
       const isFlowing = hasSoloActive || poolShares > 0 || (isSoloNode && hasJob);
       const shareCls = isSoloStale ? " is-stale" : isFlowing ? " is-done" : "";
       els.l4StageShares.className = `l4-stage${shareCls}`;
       els.l4StageShares.textContent = isSoloStale
-        ? "Stale / Reconnecting"
+        ? t("stage_stale")
         : isFlowing
           ? `✓ ${finalLabel}`
           : finalLabel;
@@ -502,7 +507,7 @@ function renderLight4(nodeData, poolStats) {
   const activeSubKey = isSoloNode ? "hero_sub_mining_solo" : "hero_sub_mining";
 
   if (isSoloStale) {
-    setRowState(els.light4, els.light4Badge, "amber", "Stale / Reconnecting");
+    setRowState(els.light4, els.light4Badge, "amber", t("stage_stale"));
     els.light4Status.textContent = `No new shares for ${formatAgeSeconds(shareAge)} · Waiting for rig to reconnect.`;
   } else if (hasSoloActive) {
     setRowState(els.light4, els.light4Badge, "green", t("step4_active_badge"));
@@ -510,9 +515,9 @@ function renderLight4(nodeData, poolStats) {
     const sharesPart =
       soloAccepted > 0
         ? ` · ${soloAccepted.toLocaleString()} shares accepted${rejPart}`
-        : " · Hashing live";
+        : ` · ${t("stage_hashing_live")}`;
     const thsPrefix = soloThs === 0 && effectiveSoloThs > 0 ? "~" : "";
-    els.light4Status.textContent = `Connected · ${thsPrefix}${displayThs.toFixed(2)} TH/s${sharesPart}`;
+    els.light4Status.textContent = `${t("stage_connected")} · ${thsPrefix}${displayThs.toFixed(2)} TH/s${sharesPart}`;
     if (nodeData?.node?.running && nodeData?.gateway?.running && nodeData?.node?.synced) {
       setOverallPill("green", t("hero_pill_active"));
       els.nodeHeadline.textContent = t("hero_title_mining");
@@ -531,20 +536,20 @@ function renderLight4(nodeData, poolStats) {
     }
   } else if (hasJob) {
     setRowState(els.light4, els.light4Badge, "green", t("step4_active_badge"));
-    els.light4Status.textContent = "Connected · Receiving live block templates.";
+    els.light4Status.textContent = t("step4_templates_desc");
     if (nodeData?.node?.running && nodeData?.gateway?.running && nodeData?.node?.synced) {
       setOverallPill("green", t("hero_pill_active"));
       els.nodeHeadline.textContent = t("hero_title_mining");
       els.nodeSubline.textContent = t(activeSubKey);
     }
   } else if (hasHandshake) {
-    setRowState(els.light4, els.light4Badge, "amber", "Handshake");
-    els.light4Status.textContent = "Miner handshake received. Waiting for first job dispatch.";
+    setRowState(els.light4, els.light4Badge, "amber", t("step4_handshake_badge"));
+    els.light4Status.textContent = t("step4_handshake_desc");
   } else {
     setRowState(els.light4, els.light4Badge, "amber", t("step4_waiting_badge"));
     els.light4Status.textContent =
       soloAccepted > 0
-        ? `Waiting for hash · ${soloAccepted.toLocaleString()} session shares accepted.`
+        ? t("step4_waiting_session", { shares: soloAccepted.toLocaleString() })
         : t("step4_waiting_desc");
     if (nodeData?.node?.running && nodeData?.gateway?.running && nodeData?.node?.synced) {
       setOverallPill("green", t("hero_pill_ready"));
@@ -714,24 +719,24 @@ function evaluateSafeToRent() {
   els.safeRentBanner.className = `safe-rent-banner ${allPass ? "is-ready" : "is-blocked"}`;
   if (allPass) {
     const lat = stratumProbeState.latency_ms ? ` (${stratumProbeState.latency_ms}ms)` : "";
-    els.safeRentTitle.textContent = `✓ Verified Live — Safe to rent hash${lat}`;
+    els.safeRentTitle.textContent = t("safe_verified", { lat });
   } else if (gate3Checking) {
-    els.safeRentTitle.textContent = "Checking external Stratum handshake...";
+    els.safeRentTitle.textContent = t("safe_checking");
   } else {
-    els.safeRentTitle.textContent = "Not ready for MRR spend yet";
+    els.safeRentTitle.textContent = t("safe_blocked");
   }
 
   if (els.gateSync) {
     els.gateSync.className = `gate-item ${gate1Pass ? "is-pass" : "is-fail"}`;
-    els.gateSync.textContent = `${gate1Pass ? "✓" : "✕"} 1. ${isSoloTab ? "Sync complete" : "Hosted pool synced"}`;
+    els.gateSync.textContent = `${gate1Pass ? "✓" : "✕"} 1. ${isSoloTab ? t("gate_sync_solo") : t("gate_sync_pool")}`;
   }
   if (els.gateTemplates) {
     els.gateTemplates.className = `gate-item ${gate2Pass ? "is-pass" : "is-fail"}`;
-    els.gateTemplates.textContent = `${gate2Pass ? "✓" : "✕"} 2. ${isSoloTab ? "Serving templates" : "DATUM templates"}`;
+    els.gateTemplates.textContent = `${gate2Pass ? "✓" : "✕"} 2. ${isSoloTab ? t("gate_tpl_solo") : t("gate_tpl_pool")}`;
   }
   if (els.gateStratum) {
     els.gateStratum.className = `gate-item ${gate3Pass ? "is-pass" : "is-fail"}`;
-    els.gateStratum.textContent = `${gate3Pass ? "✓" : gate3Checking ? "…" : "✕"} 3. External Stratum handshake`;
+    els.gateStratum.textContent = `${gate3Pass ? "✓" : gate3Checking ? "…" : "✕"} 3. ${t("gate_stratum")}`;
   }
   if (els.safeRentDetail) {
     if (failures.length > 0) {
@@ -744,7 +749,7 @@ function evaluateSafeToRent() {
   }
   if (els.probeStratumBtn) {
     els.probeStratumBtn.disabled = hostIsLocalOnly || gate3Checking;
-    els.probeStratumBtn.textContent = gate3Checking ? "Testing..." : "Test Connection";
+    els.probeStratumBtn.textContent = gate3Checking ? t("btn_testing") : t("btn_test_conn");
   }
 
   // Block 1-click MRR copy when host is local OR external probe hasn't passed
@@ -754,7 +759,7 @@ function evaluateSafeToRent() {
     els.copyL3Host.title = hostIsLocalOnly
       ? t("host_local_copy_warn")
       : !gate3Pass
-        ? "External Stratum probe not yet verified."
+        ? t("badge_unverified")
         : "";
   }
   if (els.l3HostBadge) {
@@ -766,7 +771,7 @@ function evaluateSafeToRent() {
       els.l3HostBadge.textContent = t("host_badge_mrr");
     } else {
       els.l3HostBadge.className = "pill-mini pill-amber";
-      els.l3HostBadge.textContent = gate3Checking ? "Verifying..." : "Unverified";
+      els.l3HostBadge.textContent = gate3Checking ? t("badge_verifying") : t("badge_unverified");
     }
   }
 
@@ -954,21 +959,21 @@ function buildSwitchPoolCommand() {
 
   if (els.nodeCustomValidation) {
     if (!hostRaw && !pubkeyRaw) {
-      els.nodeCustomValidation.textContent =
-        "Enter any DATUM pool's host, port, and 128-hex pubkey to copy a 1-line switch command.";
+      els.nodeCustomValidation.textContent = t("custom_hint_default");
       els.nodeCustomValidation.className = "inline-note";
     } else if (!safeHost) {
-      els.nodeCustomValidation.textContent = "Enter the external DATUM pool hostname.";
+      els.nodeCustomValidation.textContent = t("custom_err_host");
       els.nodeCustomValidation.className = "inline-note note-err";
     } else if (pubkeyRaw && !validPubkey) {
-      els.nodeCustomValidation.textContent = `DATUM pubkey must be 128 hex characters (${pubkeyRaw.length}/128).`;
+      els.nodeCustomValidation.textContent = t("custom_err_pubkey", { len: pubkeyRaw.length });
       els.nodeCustomValidation.className = "inline-note note-err";
     } else if (validPubkey) {
-      els.nodeCustomValidation.textContent = `Ready: ${safeHost}:${safePort} · Run the copied command on your node to switch pools.`;
+      els.nodeCustomValidation.textContent = t("custom_ok_ready", {
+        endpoint: `${safeHost}:${safePort}`,
+      });
       els.nodeCustomValidation.className = "inline-note note-ok";
     } else {
-      els.nodeCustomValidation.textContent =
-        "Paste the pool's 128-hex DATUM public key to complete the switch command.";
+      els.nodeCustomValidation.textContent = t("custom_hint_pubkey");
       els.nodeCustomValidation.className = "inline-note";
     }
   }
@@ -997,7 +1002,7 @@ function applyNodeModeUi() {
     els.nodeModeSummary.innerHTML = isSoloTab
       ? t("mode_desc_solo")
       : isCustomTab
-        ? "Zero lock-in DATUM mode · Point hash at your node below, which forwards shares to your chosen pool.<br>Switch pools anytime with one command."
+        ? t("mode_desc_custom_node")
         : t("mode_desc_pool");
   }
   if (els.nodeCustomPoolPanel) {
@@ -1014,15 +1019,18 @@ function applyNodeModeUi() {
     if ((isSoloTab || isPoolTab) && selectedNodeMode !== actualMode) {
       const currentLabel =
         actualMode === "solo"
-          ? "Solo mode"
+          ? t("mode_label_solo")
           : actualMode === "custom"
             ? getExternalPoolMeta(gw).name
-            : "Arc Pool";
-      const targetLabel = isSoloTab ? "Solo" : "Arc Pool";
+            : t("mode_label_arc");
+      const targetLabel = isSoloTab ? t("mode_label_solo") : t("mode_label_arc");
       const switchCmd = isSoloTab
         ? "~/.arcxbt/bin/arc-node switch-pool solo"
         : "~/.arcxbt/bin/arc-node switch-pool arc";
-      els.nodeModeSwitchLabel.textContent = `Your node is currently on ${currentLabel}. Run to switch to ${targetLabel}:`;
+      els.nodeModeSwitchLabel.textContent = t("switch_strip_label", {
+        current: currentLabel,
+        target: targetLabel,
+      });
       els.nodeModeSwitchCmd.textContent = switchCmd;
       els.nodeModeSwitchStrip.classList.remove("hidden");
     } else {

@@ -125,21 +125,21 @@
             <span class="tip-wrap">
               <button class="tip-btn" type="button" aria-expanded="false" aria-label="External pool info">i</button>
               <div class="tip-popover hidden" role="tooltip">
-                <p>Your paired node is hashing outside Arc Pool. ArcXBT never gatekeeps your pool choice — visit the pool's site for pool payouts and share history.</p>
-                <a class="tip-link" href="https://www.arcxbt.com/docs#solo-guide" target="_blank" rel="noopener noreferrer">Read Technical Guide &rarr;</a>
+                <p data-i18n="tip_ext_pool_dash">Your paired node is hashing outside Arc Pool. ArcXBT never gatekeeps your pool choice — visit the pool's site for pool payouts and share history.</p>
+                <a class="tip-link" href="https://www.arcxbt.com/docs#solo-guide" target="_blank" rel="noopener noreferrer" data-i18n="read_tech_guide">Read Technical Guide &rarr;</a>
               </div>
             </span>
             <span class="external-pool-sep" aria-hidden="true">&middot;</span>
             <span id="pool-ext-host" class="external-pool-host">--</span>
             <span id="pool-ext-rate" class="external-pool-rate hidden">--</span>
           </div>
-          <p id="pool-ext-desc" class="external-pool-desc">
+          <p id="pool-ext-desc" class="external-pool-desc" data-i18n="ext_pool_desc_node">
             Payouts and share history are tracked on the external pool's site.
           </p>
         </div>
         <div class="external-pool-actions">
-          <a id="pool-ext-node-link" class="btn-quiet" href="/my-node">My Node</a>
-          <a id="pool-ext-site-link" class="btn-quiet hidden" href="#" target="_blank" rel="noopener noreferrer">Visit Pool &#8599;</a>
+          <a id="pool-ext-node-link" class="btn-quiet" href="/my-node" data-i18n="nav_my_node">My Node</a>
+          <a id="pool-ext-site-link" class="btn-quiet hidden" href="#" target="_blank" rel="noopener noreferrer" data-i18n="ext_pool_visit">Visit Pool &#8599;</a>
         </div>
       </div>
 
@@ -318,13 +318,13 @@
 
       <div class="ai-handoff-strip" aria-label="Guide me with AI">
         <div class="ai-handoff-copy">
-          <span class="ai-handoff-title">Need a hand? Guide me with AI</span>
-          <span class="ai-handoff-sub">Pre-fills a redacted setup prompt (zero keys or tokens) for step-by-step help.</span>
+          <span class="ai-handoff-title" data-i18n="ai_strip_title">Need a hand? Guide me with AI</span>
+          <span class="ai-handoff-sub" data-i18n="ai_strip_sub_pool">Pre-fills a redacted setup prompt (zero keys or tokens) for step-by-step help.</span>
         </div>
         <div class="ai-handoff-actions">
           <a id="pool-ai-chatgpt-link" class="btn-ai" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">ChatGPT &nearr;</a>
           <a id="pool-ai-claude-link" class="btn-ai" href="https://claude.ai/new" target="_blank" rel="noopener noreferrer">Claude &nearr;</a>
-          <button id="pool-ai-copy-btn" class="btn-ai" type="button">Ask Your AI</button>
+          <button id="pool-ai-copy-btn" class="btn-ai" type="button" data-i18n="btn_ask_ai">Ask Your AI</button>
         </div>
       </div>
     </section>
