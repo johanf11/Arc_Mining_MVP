@@ -334,7 +334,10 @@ function getExternalPoolMeta(gw) {
 function renderExternalPoolCard() {
   if (!els.externalPoolCard) return;
   const nodeData = latestPairedNode;
-  if (!nodeData || nodeData.stale || !isExternalPool(nodeData.gateway)) {
+  const gw = nodeData?.gateway || {};
+  const isExt = isExternalPool(gw);
+  const isSolo = gw.pool_mode === "solo";
+  if (!nodeData || nodeData.stale || (!isExt && !isSolo)) {
     els.externalPoolCard.classList.add("hidden");
     return;
   }
@@ -347,7 +350,6 @@ function renderExternalPoolCard() {
     return;
   }
 
-  const meta = getExternalPoolMeta(nodeData.gateway);
   const mining = nodeData.mining || {};
   const rate = Number(mining.hashrate_ths_realtime || 0);
   const workerLabel = nodeData.worker_name
@@ -355,8 +357,37 @@ function renderExternalPoolCard() {
     : nodeData.pair_code;
 
   els.externalPoolCard.classList.remove("hidden");
+
+  if (isSolo) {
+    if (els.poolExtLabel) {
+      els.poolExtLabel.textContent = gw.running ? "Solo / Self-Hosted · Connected" : "Solo / Self-Hosted";
+    }
+    if (els.poolExtHost) {
+      els.poolExtHost.textContent = "Local Node (0% fee)";
+    }
+    if (els.poolExtRate) {
+      if (rate > 0) {
+        els.poolExtRate.textContent = `${rate.toFixed(2)} TH/s`;
+        els.poolExtRate.classList.remove("hidden");
+      } else {
+        els.poolExtRate.classList.add("hidden");
+      }
+    }
+    if (els.poolExtDesc) {
+      els.poolExtDesc.textContent = `Your paired node (${workerLabel}) is mining in Solo mode (not pooled on Arc Pool). Open My Node for live telemetry.`;
+    }
+    if (els.poolExtNodeLink) {
+      els.poolExtNodeLink.href = `/my-node?code=${encodeURIComponent(nodeData.pair_code)}`;
+    }
+    if (els.poolExtSiteLink) {
+      els.poolExtSiteLink.classList.add("hidden");
+    }
+    return;
+  }
+
+  const meta = getExternalPoolMeta(gw);
   if (els.poolExtLabel) {
-    els.poolExtLabel.textContent = nodeData.gateway.running
+    els.poolExtLabel.textContent = gw.running
       ? `Connected to ${meta.name}`
       : `Configured for ${meta.name}`;
   }
