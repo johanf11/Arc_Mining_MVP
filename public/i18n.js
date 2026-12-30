@@ -147,7 +147,7 @@ export const TRANSLATIONS = {
 
     // Point your hashrate
     point_heading: "Point your hashrate",
-    point_sub: "Paste these into MiningRigRentals (Blake2b), TideHash, RouteHash, or your miner.",
+    point_sub: "Paste these into MiningRigRentals (Blake2b), TideHash, or your miner.",
     kv_pool_host: "Pool Host:Port",
     kv_port: "Port",
     kv_worker: "Worker",
@@ -319,7 +319,7 @@ export const TRANSLATIONS = {
     run_to_restart: "Ejecuta para reiniciar:",
 
     point_heading: "Apunta tu hashrate",
-    point_sub: "Pega estos datos en MiningRigRentals (Blake2b), TideHash, RouteHash o tu minero.",
+    point_sub: "Pega estos datos en MiningRigRentals (Blake2b), TideHash o tu minero.",
     kv_pool_host: "Host:Puerto",
     kv_port: "Puerto",
     kv_worker: "Worker",
@@ -488,7 +488,7 @@ export const TRANSLATIONS = {
     run_to_restart: "Exécuter pour redémarrer :",
 
     point_heading: "Pointer votre hashrate",
-    point_sub: "Collez ces paramètres dans MiningRigRentals (Blake2b), TideHash, RouteHash ou votre mineur.",
+    point_sub: "Collez ces paramètres dans MiningRigRentals (Blake2b), TideHash ou votre mineur.",
     kv_pool_host: "Hôte:Port",
     kv_port: "Port",
     kv_worker: "Worker",
