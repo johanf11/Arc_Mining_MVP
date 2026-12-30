@@ -376,14 +376,24 @@ describe("Solo mining telemetry & GET /api/probe-stratum", () => {
     assert.ok(dipGet.body.mining.last_active_at);
   });
 
-  it("rejects loopback/RFC1918 hosts in /api/probe-stratum and validates live Stratum handshake via probeStratumTcp", async () => {
+  it("rejects loopback/RFC1918/numeric/IPv6-local hosts in /api/probe-stratum and validates live Stratum handshake via probeStratumTcp", async () => {
     const net = await import("node:net");
     const { default: probeHandler, probeStratumTcp, _resetProbeRateLimit } = await import(
       "../api/probe-stratum.js"
     );
     _resetProbeRateLimit();
 
-    for (const badHost of ["127.0.0.1", "localhost", "192.168.1.50", "10.0.0.1"]) {
+    for (const badHost of [
+      "127.0.0.1",
+      "localhost",
+      "192.168.1.50",
+      "10.0.0.1",
+      "2130706433",
+      "0x7f000001",
+      "[fe80::1]",
+      "[fe90::1]",
+      "[fd00::1]",
+    ]) {
       const r = mockRes();
       await probeHandler({ method: "GET", query: { host: badHost, port: "23334" }, headers: {} }, r);
       assert.equal(r.statusCode, 400);
@@ -406,6 +416,92 @@ describe("Solo mining telemetry & GET /api/probe-stratum", () => {
     } finally {
       srv.close();
     }
+  });
+
+  it("validates gateway.pool_url, parses pool_host:port with clamping, and handles cold-start idle shares", async () => {
+    _resetMemoryStores();
+
+    // 1. Reject javascript:/http:/private IPs/userinfo in gateway.pool_url; accept public https://
+    for (const badUrl of [
+      "javascript:alert(1)",
+      "http://pool.lazarus-xbt.xyz",
+      "https://192.168.1.10",
+      "https://localhost:3000",
+      "https://user:pass@pool.lazarus-xbt.xyz",
+    ]) {
+      _resetMemoryStores();
+      const post = mockRes();
+      await nodeStatusHandler(
+        {
+          method: "POST",
+          headers: { authorization: `Bearer ${TOKEN_A}` },
+          body: samplePayload({
+            gateway: {
+              running: true,
+              pool_connected: true,
+              pool_mode: "pool",
+              pool_host: "datum.lazarus-xbt.xyz:28915",
+              pool_url: badUrl,
+              ratum_version: "0.1.74",
+            },
+          }),
+        },
+        post
+      );
+      assert.equal(post.statusCode, 200);
+      const get = mockRes();
+      await nodeStatusHandler(
+        { method: "GET", query: { code: PAIR_CODE }, headers: { "x-forwarded-for": "203.0.113.71" } },
+        get
+      );
+      assert.equal(get.statusCode, 200);
+      assert.equal(get.body.gateway.pool_url, null);
+      assert.equal(get.body.gateway.pool_host, "datum.lazarus-xbt.xyz");
+      assert.equal(get.body.gateway.pool_port, 28915);
+    }
+
+    // 2. Accept valid public https:// pool_url, clamp out-of-range embedded port, and handle cold-start idle shares
+    _resetMemoryStores();
+    const postValid = mockRes();
+    await nodeStatusHandler(
+      {
+        method: "POST",
+        headers: { authorization: `Bearer ${TOKEN_A}` },
+        body: samplePayload({
+          gateway: {
+            running: true,
+            pool_connected: true,
+            pool_mode: "pool",
+            pool_host: "datum.lazarus-xbt.xyz:99999",
+            pool_url: "https://pool.lazarus-xbt.xyz/",
+            ratum_version: "0.1.74",
+          },
+          mining: {
+            handshake_at: null,
+            last_job_at: null,
+            accepted_shares_total: 12,
+            rejected_stale_shares: 0,
+            hashrate_ths_realtime: 0,
+            last_share_age_sec: null,
+          },
+        }),
+      },
+      postValid
+    );
+    assert.equal(postValid.statusCode, 200);
+
+    const getValid = mockRes();
+    await nodeStatusHandler(
+      { method: "GET", query: { code: PAIR_CODE }, headers: { "x-forwarded-for": "203.0.113.72" } },
+      getValid
+    );
+    assert.equal(getValid.statusCode, 200);
+    assert.equal(getValid.body.gateway.pool_url, "https://pool.lazarus-xbt.xyz");
+    assert.equal(getValid.body.gateway.pool_host, "datum.lazarus-xbt.xyz");
+    assert.equal(getValid.body.gateway.pool_port, 23335);
+    assert.equal(getValid.body.mining.accepted_shares_total, 12);
+    assert.equal(getValid.body.mining.last_active_at, null);
+    assert.equal(getValid.body.mining.last_nonzero_hashrate_ths, 0);
   });
 });
 

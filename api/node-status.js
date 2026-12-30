@@ -65,7 +65,7 @@ export function _resetMemoryStores() {
 
 let redisClientPromise = null;
 
-async function getRedisClient() {
+async function getRedisClient(attempt = 0) {
   const url = (process.env.REDIS_URL || "").trim();
   if (!url) return null;
   if (!redisClientPromise) {
@@ -87,7 +87,8 @@ async function getRedisClient() {
   const client = await redisClientPromise;
   if (!client.isOpen) {
     redisClientPromise = null;
-    return getRedisClient();
+    if (attempt >= 1) throw new Error("Redis client disconnected");
+    return getRedisClient(attempt + 1);
   }
   return client;
 }
@@ -227,6 +228,20 @@ async function checkRateLimit(ip, now = Date.now()) {
     return { allowed: count <= limit, retryAfter, remaining: Math.max(0, limit - count) };
   }
 
+  try {
+    const redis = await getRedisClient();
+    if (redis) {
+      const count = Number(await redis.incr(key));
+      if (count === 1) {
+        await redis.expire(key, windowSec + 5);
+      }
+      const retryAfter = Math.max(1, windowSec - Math.floor((now % RATE_LIMIT_WINDOW_MS) / 1000));
+      return { allowed: count <= limit, retryAfter, remaining: Math.max(0, limit - count) };
+    }
+  } catch {
+    // Fall back to in-memory rate limit bucket if Redis is transiently unreachable
+  }
+
   // Prune stale buckets
   for (const [k, entry] of rateLimitStore.entries()) {
     if (entry.expiresAt <= now) rateLimitStore.delete(k);
@@ -262,7 +277,7 @@ function constantTimeHexEqual(a, b) {
 
 /**
  * Reject loopback, RFC1918, CGNAT (100.64.0.0/10), link-local, `.local`,
- * IPv6 ULA/link-local, and filesystem paths.
+ * IPv6 ULA/link-local/multicast, numeric/hex IPv4, and filesystem paths.
  */
 export function isPrivateOrLocalHost(host) {
   if (typeof host !== "string") return true;
@@ -280,9 +295,11 @@ export function isPrivateOrLocalHost(host) {
     low === "[::1]" ||
     low.startsWith("::ffff:") ||
     low.startsWith("[::ffff:") ||
-    low.startsWith("fe80:") ||
-    low.startsWith("[fe80:") ||
-    /^\[?f[cd][0-9a-f]{2}:/.test(low)
+    /^\[?fe[89ab][0-9a-f]:/.test(low) ||
+    /^\[?f[cd][0-9a-f]{2}:/.test(low) ||
+    /^\[?ff[0-9a-f]{2}:/.test(low) ||
+    /^\d+$/.test(low) ||
+    /^0x[0-9a-f]+$/.test(low)
   ) {
     return true;
   }
@@ -290,7 +307,7 @@ export function isPrivateOrLocalHost(host) {
   if (ipv4Match) {
     const [a, b, c, d] = ipv4Match.slice(1).map(Number);
     if ([a, b, c, d].some((n) => n > 255)) return true;
-    if (a === 0 || a === 10 || a === 127) return true;
+    if (a === 0 || a === 10 || a === 127 || a >= 224) return true;
     if (a === 169 && b === 254) return true;
     if (a === 172 && b >= 16 && b <= 31) return true;
     if (a === 192 && b === 168) return true;
@@ -383,7 +400,10 @@ function sanitizePayload(raw, now) {
   const hostPortMatch = /^([A-Za-z0-9][A-Za-z0-9.-]{0,252}):(\d{1,5})$/.exec(rawPoolHostFull);
   if (hostPortMatch) {
     rawPoolHost = hostPortMatch[1];
-    hostEmbeddedPort = Number(hostPortMatch[2]);
+    const parsedEmbedded = Number(hostPortMatch[2]);
+    if (parsedEmbedded >= 1 && parsedEmbedded <= 65535) {
+      hostEmbeddedPort = parsedEmbedded;
+    }
   }
   const poolHost =
     poolMode === "solo"
@@ -391,7 +411,8 @@ function sanitizePayload(raw, now) {
       : rawPoolHost && !isPrivateOrLocalHost(rawPoolHost)
         ? rawPoolHost
         : "datum.arcxbt.com";
-  const poolPort = asUint(rawGw.pool_port, hostEmbeddedPort || 23335, 65535);
+  const rawPoolPort = asUint(rawGw.pool_port, hostEmbeddedPort || 23335, 65535);
+  const poolPort = rawPoolPort >= 1 ? rawPoolPort : hostEmbeddedPort || 23335;
   const poolUrl = poolMode === "solo" ? null : sanitizePublicHttpsUrl(rawGw.pool_url);
   const rawRatumVer = typeof rawGw.ratum_version === "string" ? rawGw.ratum_version.trim() : "";
   const ratumVersion = VERSION_REGEX.test(rawRatumVer) ? rawRatumVer : "0.1.74";

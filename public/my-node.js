@@ -921,7 +921,9 @@ function buildSwitchPoolCommand() {
       : "28915";
   const validPubkey = /^[0-9a-fA-F]{128}$/.test(pubkeyRaw);
   const safePubkey = validPubkey ? pubkeyRaw.toLowerCase() : "<128-hex-pubkey>";
-  const safeUrl = /^https:\/\/[A-Za-z0-9.-]+/.test(urlRaw) ? urlRaw : "";
+  const safeUrl = /^https:\/\/[A-Za-z0-9.-]+(?::\d{1,5})?(?:\/[A-Za-z0-9._~:/?#[\]@!()*+,;=%-]*)?$/.test(urlRaw)
+    ? urlRaw
+    : "";
 
   if (els.nodeCustomValidation) {
     if (!hostRaw && !pubkeyRaw) {
