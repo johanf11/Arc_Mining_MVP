@@ -302,7 +302,7 @@ function renderNodeStatus(data) {
   } else if (els.light4.dataset.state === "green") {
     setOverallPill("green", t("hero_pill_active"));
     els.nodeHeadline.textContent = t("hero_title_mining");
-    els.nodeSubline.textContent = t("hero_sub_mining");
+    els.nodeSubline.textContent = t(isSolo ? "hero_sub_mining_solo" : "hero_sub_mining");
   } else {
     setOverallPill("green", t("hero_pill_ready"));
     els.nodeHeadline.textContent = t("hero_title_ready");
@@ -377,6 +377,8 @@ function renderLight4(nodeData, poolStats) {
     }
   }
 
+  const activeSubKey = isSoloNode ? "hero_sub_mining_solo" : "hero_sub_mining";
+
   if (isSoloStale) {
     setRowState(els.light4, els.light4Badge, "amber", "Stale / Reconnecting");
     els.light4Status.textContent = `No new shares for ${formatAgeSeconds(shareAge)} · Waiting for rig to reconnect.`;
@@ -392,7 +394,7 @@ function renderLight4(nodeData, poolStats) {
     if (nodeData?.node?.running && nodeData?.gateway?.running && nodeData?.node?.synced) {
       setOverallPill("green", t("hero_pill_active"));
       els.nodeHeadline.textContent = t("hero_title_mining");
-      els.nodeSubline.textContent = t("hero_sub_mining");
+      els.nodeSubline.textContent = t(activeSubKey);
     }
   } else if (poolShares > 0 || poolThs > 0) {
     setRowState(els.light4, els.light4Badge, "green", t("step4_active_badge"));
@@ -403,7 +405,7 @@ function renderLight4(nodeData, poolStats) {
     if (nodeData?.node?.running && nodeData?.gateway?.running && nodeData?.node?.synced) {
       setOverallPill("green", t("hero_pill_active"));
       els.nodeHeadline.textContent = t("hero_title_mining");
-      els.nodeSubline.textContent = t("hero_sub_mining");
+      els.nodeSubline.textContent = t(activeSubKey);
     }
   } else if (hasJob) {
     setRowState(els.light4, els.light4Badge, "green", t("step4_active_badge"));
@@ -411,7 +413,7 @@ function renderLight4(nodeData, poolStats) {
     if (nodeData?.node?.running && nodeData?.gateway?.running && nodeData?.node?.synced) {
       setOverallPill("green", t("hero_pill_active"));
       els.nodeHeadline.textContent = t("hero_title_mining");
-      els.nodeSubline.textContent = t("hero_sub_mining");
+      els.nodeSubline.textContent = t(activeSubKey);
     }
   } else if (hasHandshake) {
     setRowState(els.light4, els.light4Badge, "amber", "Handshake");
