@@ -330,14 +330,21 @@ function sanitizePayload(raw, now) {
   const gwPoolConnected = asBool(rawGw.pool_connected, false);
   const gwServingTemplates = asBool(rawGw.serving_templates, gwRunning && nodeSynced);
   const poolMode = VALID_POOL_MODES.has(rawGw.pool_mode) ? rawGw.pool_mode : "pool";
-  const rawPoolHost = typeof rawGw.pool_host === "string" ? rawGw.pool_host.trim() : "";
+  const rawPoolHostFull = typeof rawGw.pool_host === "string" ? rawGw.pool_host.trim() : "";
+  let rawPoolHost = rawPoolHostFull;
+  let hostEmbeddedPort = 0;
+  const hostPortMatch = /^([A-Za-z0-9][A-Za-z0-9.-]{0,252}):(\d{1,5})$/.exec(rawPoolHostFull);
+  if (hostPortMatch) {
+    rawPoolHost = hostPortMatch[1];
+    hostEmbeddedPort = Number(hostPortMatch[2]);
+  }
   const poolHost =
     poolMode === "solo"
       ? ""
       : rawPoolHost && !isPrivateOrLocalHost(rawPoolHost)
         ? rawPoolHost
         : "datum.arcxbt.com";
-  const poolPort = asUint(rawGw.pool_port, 23335, 65535);
+  const poolPort = asUint(rawGw.pool_port, hostEmbeddedPort || 23335, 65535);
   const poolUrl = poolMode === "solo" ? null : sanitizePublicHttpsUrl(rawGw.pool_url);
   const rawRatumVer = typeof rawGw.ratum_version === "string" ? rawGw.ratum_version.trim() : "";
   const ratumVersion = VERSION_REGEX.test(rawRatumVer) ? rawRatumVer : "0.1.74";
@@ -562,9 +569,9 @@ export default async function handler(req, res) {
       const prevActiveMs = prevMining.last_active_at ? Date.parse(prevMining.last_active_at) : NaN;
       const hasPrevActive = Number.isFinite(prevActiveMs) && now - prevActiveMs <= 5 * 60 * 1000;
       const prevAccepted = Number(prevMining.accepted_shares_total || 0);
+      const sharesIncreased = Boolean(existing) && nextMining.accepted_shares_total > prevAccepted;
       const isActivelyHashing =
-        nextMining.hashrate_ths_realtime > 0 ||
-        nextMining.accepted_shares_total > prevAccepted;
+        nextMining.hashrate_ths_realtime > 0 || sharesIncreased;
       const hasActiveSignal =
         isActivelyHashing || Boolean(nextMining.handshake_at || nextMining.last_job_at);
 

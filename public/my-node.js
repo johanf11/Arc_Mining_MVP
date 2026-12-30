@@ -420,24 +420,24 @@ function renderLight4(nodeData, poolStats) {
   const isRecentlyActive =
     Boolean(mining.last_active_at) && (shareAge == null || shareAge <= SOLO_SHARE_STALE_SEC);
   const isSoloStale =
-    Boolean(mining.last_active_at || soloAccepted > 0 || soloThs > 0) &&
+    Boolean(mining.last_active_at) &&
     shareAge != null &&
     shareAge > SOLO_SHARE_STALE_SEC;
 
   const effectiveSoloThs = soloThs > 0 ? soloThs : isRecentlyActive ? recentNonZeroThs : 0;
-  const hasSoloActive = soloAccepted > 0 || soloThs > 0 || isRecentlyActive;
+  const hasSoloActive = soloThs > 0 || isRecentlyActive;
   const hasHandshake = Boolean(mining.handshake_at || mining.last_job_at || hasSoloActive);
   const hasJob = Boolean(mining.last_job_at || hasSoloActive);
 
   const displayThs = isSoloNode || hasSoloActive ? Math.max(effectiveSoloThs, poolThs) : poolThs;
-  const displayShares = isSoloNode || hasSoloActive ? Math.max(soloAccepted, poolShares) : poolShares;
+  const displayShares = Math.max(soloAccepted, poolShares);
 
   els.l4Hashrate.textContent = `${displayThs.toFixed(2)} TH/s`;
   els.l4Shares.textContent = displayShares.toLocaleString();
 
   // Show Connected -> Job Ready -> Hashing Live (Solo) or Shares Flowing (Pool)
   if (els.l4Stages) {
-    const showStages = isSoloNode || hasHandshake || hasJob || hasSoloActive;
+    const showStages = hasHandshake || hasJob || hasSoloActive || isSoloStale;
     const finalLabel = isSoloNode ? "Hashing Live" : "Shares Flowing";
     els.l4Stages.classList.toggle("hidden", !showStages);
     if (els.l4StageHandshake) {
@@ -503,7 +503,15 @@ function renderLight4(nodeData, poolStats) {
     els.light4Status.textContent = "Miner handshake received. Waiting for first job dispatch.";
   } else {
     setRowState(els.light4, els.light4Badge, "amber", t("step4_waiting_badge"));
-    els.light4Status.textContent = t("step4_waiting_desc");
+    els.light4Status.textContent =
+      soloAccepted > 0
+        ? `Waiting for hash · ${soloAccepted.toLocaleString()} session shares accepted.`
+        : t("step4_waiting_desc");
+    if (nodeData?.node?.running && nodeData?.gateway?.running && nodeData?.node?.synced) {
+      setOverallPill("green", t("hero_pill_ready"));
+      els.nodeHeadline.textContent = t("hero_title_ready");
+      els.nodeSubline.textContent = t("hero_sub_ready");
+    }
   }
 
   updateChecklistCount();
@@ -915,9 +923,9 @@ function applyNodeModeUi() {
   let pwDisplay = stratum.password_hint || "x";
 
   if (!isSoloTab) {
-    // Arc Pool tab: show Arc Mining Pool hosted endpoint & port
-    rawHost = String(gw.pool_host || "").trim() || "datum.arcxbt.com";
-    portDisplay = String(gw.pool_port || 23335);
+    // Arc Pool tab: always show Arc Mining Pool's canonical hosted endpoint & port
+    rawHost = "datum.arcxbt.com";
+    portDisplay = "23335";
     if (!stratum.password_hint || stratum.password_hint === "x") {
       pwDisplay = "x";
     }
