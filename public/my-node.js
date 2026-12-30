@@ -432,7 +432,7 @@ async function runStratumProbe(host, port, force = false) {
     return;
   }
   const key = `${cleanHost}:${cleanPort}`;
-  if (!force && (stratumProbeState.key === key || stratumProbeState.checking)) {
+  if (!force && stratumProbeState.key === key) {
     return;
   }
   stratumProbeState = {
@@ -452,6 +452,7 @@ async function runStratumProbe(host, port, force = false) {
       { headers: { Accept: "application/json" } }
     );
     const data = await res.json();
+    if (stratumProbeState.key !== key) return;
     stratumProbeState = {
       key,
       checking: false,
@@ -462,6 +463,7 @@ async function runStratumProbe(host, port, force = false) {
       reason: data.reason || data.error || "",
     };
   } catch {
+    if (stratumProbeState.key !== key) return;
     stratumProbeState = {
       key,
       checking: false,
@@ -483,14 +485,14 @@ function evaluateSafeToRent() {
   const pct = Number(node.progress_pct || 0);
   const tipAge = node.tip_age_sec != null ? Number(node.tip_age_sec) : null;
 
-  // Gate 1: Sync complete (initialblockdownload === false, not stuck on 99.x%, fresh tip)
+  // Gate 1: Sync complete (initialblockdownload === false, fresh tip)
   let gate1Pass = true;
   let gate1Fail = "";
   if (isSoloTab) {
     if (!node.running) {
       gate1Pass = false;
       gate1Fail = "Gate 1: Bitcoin Knots is offline.";
-    } else if (!node.synced || pct < 99.95) {
+    } else if (!node.synced) {
       gate1Pass = false;
       gate1Fail = `Gate 1: Node still syncing (${pct.toFixed(1)}%). Wait for 100% synced.`;
     } else if (latestStatus.stale) {
