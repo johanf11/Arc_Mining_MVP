@@ -284,7 +284,7 @@ function renderNodeStatus(data) {
   const isSolo = gw.pool_mode === "solo";
   const extPool = isExternalPool(gw);
   if (els.externalPoolBanner) {
-    if (extPool) {
+    if (extPool && !data.stale) {
       const meta = getExternalPoolMeta(gw);
       els.externalPoolBanner.classList.remove("hidden");
       if (els.externalPoolLabel) {
@@ -385,6 +385,22 @@ function renderNodeStatus(data) {
     els.light3Status.textContent = t("step3_not_ready_desc");
   }
 
+  // When heartbeat is stale (>90s without update), never show green Ready/Synced/Connected
+  if (data.stale) {
+    const staleAge = formatAgeSeconds(data.age_seconds);
+    setRowState(els.light1, els.light1Badge, "amber", "Offline");
+    els.light1Status.textContent = `Last seen ${staleAge} at block #${Number(node.tip_height || 0).toLocaleString()}.`;
+    setRowState(els.light2, els.light2Badge, "amber", "Offline");
+    els.light2Status.textContent = `Gateway heartbeat paused (${staleAge}).`;
+    setRowState(els.light3, els.light3Badge, "amber", "Offline");
+    els.light3Status.textContent = "Start your node or tunnel before pointing hashrate.";
+    setOverallPill("amber", "Offline");
+    els.nodeHeadline.textContent = "Your node is offline";
+    els.nodeSubline.textContent = `No heartbeat received for ${staleAge}. Start your node or run "arc-node watch" on your device to reconnect.`;
+    updateChecklistCount();
+    return;
+  }
+
   // Overall Hero Summary
   if (!node.running || !gw.running) {
     setOverallPill("red", t("hero_pill_attention"));
@@ -408,6 +424,17 @@ function renderNodeStatus(data) {
 }
 
 function renderLight4(nodeData, poolStats) {
+  if (nodeData?.stale) {
+    const soloAccepted = Number(nodeData?.mining?.accepted_shares_total || 0);
+    els.l4Hashrate.textContent = "0.00 TH/s";
+    els.l4Shares.textContent = soloAccepted.toLocaleString();
+    if (els.l4Stages) els.l4Stages.classList.add("hidden");
+    setRowState(els.light4, els.light4Badge, "amber", "Offline");
+    els.light4Status.textContent = `Node offline · Last update ${formatAgeSeconds(nodeData.age_seconds)}.`;
+    updateChecklistCount();
+    return;
+  }
+
   const mining = nodeData?.mining || {};
   const isSoloNode = nodeData?.gateway?.pool_mode === "solo";
   const workers = Array.isArray(poolStats?.workers) ? poolStats.workers : [];
