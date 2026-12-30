@@ -540,9 +540,55 @@ export default async function handler(req, res) {
         return res.status(403).json({ error: "Bearer token mismatch for pairing code" });
       }
 
+      const prevMining = existing?.payload?.mining || {};
+      const nextMining = { ...payload.mining };
+      const prevActiveMs = prevMining.last_active_at ? Date.parse(prevMining.last_active_at) : NaN;
+      const hasPrevActive = Number.isFinite(prevActiveMs) && now - prevActiveMs <= 5 * 60 * 1000;
+      const prevAccepted = Number(prevMining.accepted_shares_total || 0);
+      const isActivelyHashing =
+        nextMining.hashrate_ths_realtime > 0 ||
+        nextMining.accepted_shares_total > prevAccepted;
+      const hasActiveSignal =
+        isActivelyHashing || Boolean(nextMining.handshake_at || nextMining.last_job_at);
+
+      if (isActivelyHashing) {
+        nextMining.last_active_at = new Date(now).toISOString();
+        nextMining.last_nonzero_hashrate_ths =
+          nextMining.hashrate_ths_realtime > 0
+            ? nextMining.hashrate_ths_realtime
+            : Number(prevMining.last_nonzero_hashrate_ths || 0);
+        if (nextMining.last_share_age_sec == null) {
+          nextMining.last_share_age_sec = 0;
+        }
+      } else if (hasPrevActive) {
+        nextMining.last_active_at = prevMining.last_active_at;
+        nextMining.last_nonzero_hashrate_ths = Number(prevMining.last_nonzero_hashrate_ths || 0);
+        const derivedAge = Math.max(0, Math.floor((now - prevActiveMs) / 1000));
+        if (nextMining.last_share_age_sec == null) {
+          nextMining.last_share_age_sec = derivedAge;
+        }
+        if (!nextMining.handshake_at && prevMining.handshake_at) {
+          nextMining.handshake_at = prevMining.handshake_at;
+        }
+        if (!nextMining.last_job_at && prevMining.last_job_at) {
+          nextMining.last_job_at = prevMining.last_job_at;
+        }
+      } else if (hasActiveSignal) {
+        nextMining.last_active_at = new Date(now).toISOString();
+        nextMining.last_nonzero_hashrate_ths = Number(prevMining.last_nonzero_hashrate_ths || 0);
+      } else {
+        nextMining.last_active_at = null;
+        nextMining.last_nonzero_hashrate_ths = 0;
+      }
+
+      const mergedPayload = {
+        ...payload,
+        mining: nextMining,
+      };
+
       const record = {
         tokenHash: existing ? existing.tokenHash : incomingHash,
-        payload,
+        payload: mergedPayload,
         receivedAt: now,
         expiresAt: now + TTL_MS,
       };

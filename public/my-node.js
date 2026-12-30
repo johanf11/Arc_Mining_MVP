@@ -321,23 +321,40 @@ function renderLight4(nodeData, poolStats) {
   const poolShares = workers.reduce((sum, w) => sum + Number(w.valid_shares_10m || 0), 0);
 
   const soloThs = Number(mining.hashrate_ths_realtime || 0);
+  const recentNonZeroThs = Number(mining.last_nonzero_hashrate_ths || 0);
   const soloAccepted = Number(mining.accepted_shares_total || 0);
   const soloRejected = Number(mining.rejected_stale_shares || 0);
-  const shareAge = mining.last_share_age_sec != null ? Number(mining.last_share_age_sec) : null;
-  const hasHandshake = Boolean(mining.handshake_at || mining.last_job_at || soloAccepted > 0 || soloThs > 0);
-  const hasJob = Boolean(mining.last_job_at || soloAccepted > 0 || soloThs > 0);
-  const hasSoloShares = soloAccepted > 0 || soloThs > 0;
-  const isSoloStale = hasSoloShares && shareAge != null && shareAge > SOLO_SHARE_STALE_SEC;
 
-  const displayThs = isSoloNode || hasSoloShares ? Math.max(soloThs, poolThs) : poolThs;
-  const displayShares = isSoloNode || hasSoloShares ? Math.max(soloAccepted, poolShares) : poolShares;
+  // Derive age since last active share/hash using server-persisted last_active_at
+  let shareAge = mining.last_share_age_sec != null ? Number(mining.last_share_age_sec) : null;
+  if (shareAge == null && mining.last_active_at) {
+    const activeTs = Date.parse(mining.last_active_at);
+    if (Number.isFinite(activeTs)) {
+      shareAge = Math.max(0, Math.floor((Date.now() - activeTs) / 1000));
+    }
+  }
+
+  const isRecentlyActive =
+    Boolean(mining.last_active_at) && (shareAge == null || shareAge <= SOLO_SHARE_STALE_SEC);
+  const isSoloStale =
+    Boolean(mining.last_active_at || soloAccepted > 0 || soloThs > 0) &&
+    shareAge != null &&
+    shareAge > SOLO_SHARE_STALE_SEC;
+
+  const effectiveSoloThs = soloThs > 0 ? soloThs : isRecentlyActive ? recentNonZeroThs : 0;
+  const hasSoloActive = soloAccepted > 0 || soloThs > 0 || isRecentlyActive;
+  const hasHandshake = Boolean(mining.handshake_at || mining.last_job_at || hasSoloActive);
+  const hasJob = Boolean(mining.last_job_at || hasSoloActive);
+
+  const displayThs = isSoloNode || hasSoloActive ? Math.max(effectiveSoloThs, poolThs) : poolThs;
+  const displayShares = isSoloNode || hasSoloActive ? Math.max(soloAccepted, poolShares) : poolShares;
 
   els.l4Hashrate.textContent = `${displayThs.toFixed(2)} TH/s`;
   els.l4Shares.textContent = displayShares.toLocaleString();
 
   // Show Connected -> Job Ready -> Hashing Live (Solo) or Shares Flowing (Pool)
   if (els.l4Stages) {
-    const showStages = isSoloNode || hasHandshake || hasJob || hasSoloShares;
+    const showStages = isSoloNode || hasHandshake || hasJob || hasSoloActive;
     const finalLabel = isSoloNode ? "Hashing Live" : "Shares Flowing";
     els.l4Stages.classList.toggle("hidden", !showStages);
     if (els.l4StageHandshake) {
@@ -349,7 +366,7 @@ function renderLight4(nodeData, poolStats) {
       els.l4StageJob.textContent = hasJob ? "✓ Job Ready" : "Job Ready";
     }
     if (els.l4StageShares) {
-      const isFlowing = hasSoloShares || poolShares > 0 || (isSoloNode && hasJob);
+      const isFlowing = hasSoloActive || poolShares > 0 || (isSoloNode && hasJob);
       const shareCls = isSoloStale ? " is-stale" : isFlowing ? " is-done" : "";
       els.l4StageShares.className = `l4-stage${shareCls}`;
       els.l4StageShares.textContent = isSoloStale
@@ -362,16 +379,16 @@ function renderLight4(nodeData, poolStats) {
 
   if (isSoloStale) {
     setRowState(els.light4, els.light4Badge, "amber", "Stale / Reconnecting");
-    els.light4Status.textContent = `Last share ${formatAgeSeconds(shareAge)} · ${soloAccepted.toLocaleString()} shares accepted · Waiting for miner to reconnect.`;
-  } else if (hasSoloShares) {
+    els.light4Status.textContent = `No new shares for ${formatAgeSeconds(shareAge)} · Waiting for rig to reconnect.`;
+  } else if (hasSoloActive) {
     setRowState(els.light4, els.light4Badge, "green", t("step4_active_badge"));
-    const agePart = shareAge != null ? ` · Last share ${formatAgeSeconds(shareAge)}` : "";
     const rejPart = soloRejected > 0 ? ` (${soloRejected} stale)` : "";
     const sharesPart =
       soloAccepted > 0
         ? ` · ${soloAccepted.toLocaleString()} shares accepted${rejPart}`
         : " · Hashing live";
-    els.light4Status.textContent = `Connected · ${displayThs.toFixed(2)} TH/s${sharesPart}${agePart}`;
+    const thsPrefix = soloThs === 0 && effectiveSoloThs > 0 ? "~" : "";
+    els.light4Status.textContent = `Connected · ${thsPrefix}${displayThs.toFixed(2)} TH/s${sharesPart}`;
     if (nodeData?.node?.running && nodeData?.gateway?.running && nodeData?.node?.synced) {
       setOverallPill("green", t("hero_pill_active"));
       els.nodeHeadline.textContent = t("hero_title_mining");
@@ -390,7 +407,7 @@ function renderLight4(nodeData, poolStats) {
     }
   } else if (hasJob) {
     setRowState(els.light4, els.light4Badge, "green", t("step4_active_badge"));
-    els.light4Status.textContent = "Connected · Receiving live block templates (waiting on next share window).";
+    els.light4Status.textContent = "Connected · Receiving live block templates.";
     if (nodeData?.node?.running && nodeData?.gateway?.running && nodeData?.node?.synced) {
       setOverallPill("green", t("hero_pill_active"));
       els.nodeHeadline.textContent = t("hero_title_mining");
@@ -675,6 +692,7 @@ async function pollPairedNode() {
   if (!activeCode) return;
   try {
     const res = await fetch(`/api/node-status?code=${encodeURIComponent(activeCode)}`, {
+      cache: "no-store",
       headers: { Accept: "application/json" },
     });
     const data = await res.json();

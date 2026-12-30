@@ -340,8 +340,40 @@ describe("Solo mining telemetry & GET /api/probe-stratum", () => {
     assert.equal(getRes.body.mining.accepted_shares_total, 47);
     assert.equal(getRes.body.mining.rejected_stale_shares, 2);
     assert.equal(getRes.body.mining.hashrate_ths_realtime, 102.45);
+    assert.equal(getRes.body.mining.last_nonzero_hashrate_ths, 102.45);
+    assert.ok(getRes.body.mining.last_active_at);
     assert.equal(getRes.body.mining.last_share_age_sec, 8);
     assert.equal("secret_should_strip" in getRes.body.mining, false);
+
+    // Subsequent 0-TH/s 60s variance dip must preserve last_active_at & last_nonzero_hashrate_ths
+    const dipPost = mockRes();
+    await nodeStatusHandler(
+      {
+        method: "POST",
+        headers: { authorization: `Bearer ${TOKEN_A}` },
+        body: samplePayload({
+          mining: {
+            handshake_at: null,
+            last_job_at: null,
+            accepted_shares_total: 47,
+            rejected_stale_shares: 2,
+            hashrate_ths_realtime: 0,
+            last_share_age_sec: null,
+          },
+        }),
+      },
+      dipPost
+    );
+    assert.equal(dipPost.statusCode, 200);
+    const dipGet = mockRes();
+    await nodeStatusHandler(
+      { method: "GET", query: { code: PAIR_CODE }, headers: { "x-forwarded-for": "203.0.113.56" } },
+      dipGet
+    );
+    assert.equal(dipGet.statusCode, 200);
+    assert.equal(dipGet.body.mining.hashrate_ths_realtime, 0);
+    assert.equal(dipGet.body.mining.last_nonzero_hashrate_ths, 102.45);
+    assert.ok(dipGet.body.mining.last_active_at);
   });
 
   it("rejects loopback/RFC1918 hosts in /api/probe-stratum and validates live Stratum handshake via probeStratumTcp", async () => {
