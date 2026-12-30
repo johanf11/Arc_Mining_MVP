@@ -88,6 +88,10 @@ const els = {
   nodeModeSolo: document.getElementById("node-mode-solo"),
   nodeModeCustom: document.getElementById("node-mode-custom"),
   nodeModeSummary: document.getElementById("node-mode-summary"),
+  nodeModeSwitchStrip: document.getElementById("node-mode-switch-strip"),
+  nodeModeSwitchLabel: document.getElementById("node-mode-switch-label"),
+  nodeModeSwitchCmd: document.getElementById("node-mode-switch-cmd"),
+  copyModeSwitchBtn: document.getElementById("copy-mode-switch-btn"),
   nodeCustomPoolPanel: document.getElementById("node-custom-pool-panel"),
   nodeCustomHost: document.getElementById("node-custom-host"),
   nodeCustomPort: document.getElementById("node-custom-port"),
@@ -974,6 +978,28 @@ function applyNodeModeUi() {
   if (!latestStatus) return;
   const gw = latestStatus.gateway || {};
   const stratum = latestStatus.stratum || {};
+  const actualMode = gw.pool_mode === "solo" ? "solo" : isExternalPool(gw) ? "custom" : "pool";
+
+  // Show subtle 1-click switch command when viewing Solo or Arc Pool tab while node is on another mode
+  if (els.nodeModeSwitchStrip && els.nodeModeSwitchLabel && els.nodeModeSwitchCmd) {
+    if ((isSoloTab || isPoolTab) && selectedNodeMode !== actualMode) {
+      const currentLabel =
+        actualMode === "solo"
+          ? "Solo mode"
+          : actualMode === "custom"
+            ? getExternalPoolMeta(gw).name
+            : "Arc Pool";
+      const targetLabel = isSoloTab ? "Solo" : "Arc Pool";
+      const switchCmd = isSoloTab
+        ? "~/.arcxbt/bin/arc-node switch-pool solo"
+        : "~/.arcxbt/bin/arc-node switch-pool arc";
+      els.nodeModeSwitchLabel.textContent = `Your node is currently on ${currentLabel}. Run to switch to ${targetLabel}:`;
+      els.nodeModeSwitchCmd.textContent = switchCmd;
+      els.nodeModeSwitchStrip.classList.remove("hidden");
+    } else {
+      els.nodeModeSwitchStrip.classList.add("hidden");
+    }
+  }
 
   // Pre-fill Other Pool fields from live external pool if untouched
   if (isCustomTab && isExternalPool(gw)) {
@@ -1086,6 +1112,14 @@ if (els.copySwitchPoolBtn) {
     } catch {
       showToast("Could not access clipboard");
     }
+  });
+}
+if (els.copyModeSwitchBtn && els.nodeModeSwitchCmd) {
+  els.copyModeSwitchBtn.addEventListener("click", () => {
+    const cmd = els.nodeModeSwitchCmd.textContent.trim();
+    if (!cmd) return;
+    copyWithFeedback(els.copyModeSwitchBtn, cmd);
+    showToast("Switch command copied");
   });
 }
 if (els.probeStratumBtn) {

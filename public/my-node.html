@@ -261,6 +261,15 @@
           Pooled non-custodial DATUM mining · 1.00% base fee.<br>Steady share payouts with coinbase maturity tracking.
         </p>
 
+        <!-- Mode Mismatch 1-Click Switch Command Strip (only shown when tab != active node mode) -->
+        <div id="node-mode-switch-strip" class="mode-switch-strip hidden" role="status">
+          <div class="mode-switch-copy">
+            <span id="node-mode-switch-label" class="mode-switch-label"></span>
+            <code id="node-mode-switch-cmd" class="mode-switch-cmd"></code>
+          </div>
+          <button id="copy-mode-switch-btn" class="btn-chip" type="button" data-i18n="btn_copy">Copy</button>
+        </div>
+
         <!-- Other Pool Switch Panel (zero lock-in) -->
         <div id="node-custom-pool-panel" class="custom-pool-fields hidden" style="margin-bottom:16px;">
           <div class="custom-pool-row">
