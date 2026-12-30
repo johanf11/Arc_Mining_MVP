@@ -3,7 +3,7 @@ import { initLanguageMenu, t } from "./i18n.js";
 import { buildAiDiagnosticPrompt, buildAssistantUrls, showToast } from "./ai-handoff.js";
 
 const INSTALLER_RELEASE_URL =
-  "https://github.com/johanf11/arc-node-installer/releases/latest/download/install.sh";
+  "https://github.com/buildquietly11/arc-node-installer/releases/latest/download/install.sh";
 const PAIR_CODE_REGEX = /^ARC-[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{4}$/;
 
 let activeMinerFilter = "";
