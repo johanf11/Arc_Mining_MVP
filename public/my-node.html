@@ -243,11 +243,12 @@
               <div class="segmented-control" role="tablist" aria-label="Mining mode">
                 <button id="node-mode-pool" class="segmented-btn is-active" type="button" role="tab" aria-selected="true" data-mode="pool" data-i18n="mode_arc_pool">Arc Pool</button>
                 <button id="node-mode-solo" class="segmented-btn" type="button" role="tab" aria-selected="false" data-mode="solo" data-i18n="mode_solo">Solo / Self-Hosted</button>
+                <button id="node-mode-custom" class="segmented-btn" type="button" role="tab" aria-selected="false" data-mode="custom" data-i18n="mode_custom_pool">Other Pool</button>
               </div>
               <span class="tip-wrap">
                 <button class="tip-btn" type="button" aria-expanded="false" aria-label="Mode info">i</button>
                 <div class="tip-popover tip-popover-right hidden" role="tooltip">
-                  <p data-i18n-html="tip_mode_switch">Arc Pool smooths variance (1.00% base fee). Solo mode is 0% fee with high variance. Switching tabs does not edit a remote node's config file.</p>
+                  <p data-i18n-html="tip_mode_switch">Arc Pool smooths variance (1.00% base fee). Solo mode is 0% fee with high variance. Other Pool connects your node to any third-party DATUM pool with zero lock-in.</p>
                   <a class="tip-link" href="https://www.arcxbt.com/docs#solo-guide" target="_blank" rel="noopener noreferrer" data-i18n="read_tech_guide">Read Technical Guide &rarr;</a>
                 </div>
               </span>
@@ -259,6 +260,54 @@
         <p id="node-mode-summary" class="mode-summary" data-i18n-html="mode_desc_pool">
           Pooled non-custodial DATUM mining · 1.00% base fee.<br>Steady share payouts with coinbase maturity tracking.
         </p>
+
+        <!-- Other Pool Switch Panel (zero lock-in) -->
+        <div id="node-custom-pool-panel" class="custom-pool-fields hidden" style="margin-bottom:16px;">
+          <div class="custom-pool-row">
+            <input
+              id="node-custom-host"
+              class="input-clean mono"
+              type="text"
+              placeholder="Pool host (e.g. datum.lazarus-xbt.xyz)"
+              spellcheck="false"
+              autocomplete="off"
+              aria-label="Custom pool host"
+            />
+            <input
+              id="node-custom-port"
+              class="input-clean mono custom-port-input"
+              type="text"
+              inputmode="numeric"
+              value="28915"
+              placeholder="Port"
+              spellcheck="false"
+              autocomplete="off"
+              aria-label="Custom pool port"
+            />
+          </div>
+          <input
+            id="node-custom-pubkey"
+            class="input-clean mono"
+            type="text"
+            placeholder="Pool DATUM public key (128 hex characters)"
+            spellcheck="false"
+            autocomplete="off"
+            aria-label="Custom pool DATUM public key"
+          />
+          <div class="custom-pool-row">
+            <input
+              id="node-custom-url"
+              class="input-clean mono"
+              type="text"
+              placeholder="Pool website URL (optional, e.g. https://pool.lazarus-xbt.xyz)"
+              spellcheck="false"
+              autocomplete="off"
+              aria-label="Custom pool website URL"
+            />
+            <button id="copy-switch-pool-btn" class="btn-quiet" type="button">Copy Switch Command</button>
+          </div>
+          <p id="node-custom-validation" class="inline-note" aria-live="polite"></p>
+        </div>
 
         <!-- Safe-to-Rent Pre-Flight Gate Banner -->
         <div id="safe-rent-banner" class="safe-rent-banner is-blocked" role="status" aria-live="polite">

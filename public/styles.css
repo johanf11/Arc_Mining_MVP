@@ -1472,3 +1472,38 @@ code,
   flex-shrink: 0;
 }
 
+/* --- Other Pool Switch Panel (/my-node) ---------------------------------- */
+.custom-pool-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+}
+
+.custom-pool-fields > .input-clean {
+  flex: 0 0 auto;
+}
+
+.custom-pool-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.custom-pool-row .input-clean {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.custom-pool-row .custom-port-input {
+  flex: 0 0 110px;
+  max-width: 110px;
+}
+
+.custom-pool-fields .inline-note {
+  margin: 0;
+}

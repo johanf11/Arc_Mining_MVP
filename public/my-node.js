@@ -86,7 +86,15 @@ const els = {
   light3Status: document.getElementById("light-3-status"),
   nodeModePool: document.getElementById("node-mode-pool"),
   nodeModeSolo: document.getElementById("node-mode-solo"),
+  nodeModeCustom: document.getElementById("node-mode-custom"),
   nodeModeSummary: document.getElementById("node-mode-summary"),
+  nodeCustomPoolPanel: document.getElementById("node-custom-pool-panel"),
+  nodeCustomHost: document.getElementById("node-custom-host"),
+  nodeCustomPort: document.getElementById("node-custom-port"),
+  nodeCustomPubkey: document.getElementById("node-custom-pubkey"),
+  nodeCustomUrl: document.getElementById("node-custom-url"),
+  copySwitchPoolBtn: document.getElementById("copy-switch-pool-btn"),
+  nodeCustomValidation: document.getElementById("node-custom-validation"),
   safeRentBanner: document.getElementById("safe-rent-banner"),
   safeRentTitle: document.getElementById("safe-rent-title"),
   safeRentDetail: document.getElementById("safe-rent-detail"),
@@ -357,7 +365,7 @@ function renderNodeStatus(data) {
 
   // Step 3: Ready for Hash
   if (!userPickedNodeMode) {
-    selectedNodeMode = isSolo ? "solo" : "pool";
+    selectedNodeMode = isSolo ? "solo" : extPool ? "custom" : "pool";
   }
   applyNodeModeUi();
 
@@ -601,7 +609,7 @@ async function runStratumProbe(host, port, force = false) {
 
 function evaluateSafeToRent() {
   if (!latestStatus || !els.safeRentBanner) return;
-  const isSoloTab = selectedNodeMode === "solo";
+  const isSoloTab = selectedNodeMode === "solo" || selectedNodeMode === "custom";
   const node = latestStatus.node || {};
   const gw = latestStatus.gateway || {};
   const pct = Number(node.progress_pct || 0);
@@ -896,23 +904,93 @@ function isLocalOrPrivateHost(rawHost) {
   );
 }
 
+function buildSwitchPoolCommand() {
+  const hostRaw = els.nodeCustomHost ? els.nodeCustomHost.value.trim() : "";
+  const portRaw = els.nodeCustomPort ? els.nodeCustomPort.value.trim() : "28915";
+  const pubkeyRaw = els.nodeCustomPubkey ? els.nodeCustomPubkey.value.trim() : "";
+  const urlRaw = els.nodeCustomUrl ? els.nodeCustomUrl.value.trim() : "";
+
+  const safeHost = hostRaw.replace(/[^A-Za-z0-9.-]/g, "");
+  const safePort =
+    /^\d{1,5}$/.test(portRaw) && Number(portRaw) >= 1 && Number(portRaw) <= 65535
+      ? portRaw
+      : "28915";
+  const validPubkey = /^[0-9a-fA-F]{128}$/.test(pubkeyRaw);
+  const safePubkey = validPubkey ? pubkeyRaw.toLowerCase() : "<128-hex-pubkey>";
+  const safeUrl = /^https:\/\/[A-Za-z0-9.-]+/.test(urlRaw) ? urlRaw : "";
+
+  if (els.nodeCustomValidation) {
+    if (!hostRaw && !pubkeyRaw) {
+      els.nodeCustomValidation.textContent =
+        "Enter any DATUM pool's host, port, and 128-hex pubkey to copy a 1-line switch command.";
+      els.nodeCustomValidation.className = "inline-note";
+    } else if (!safeHost) {
+      els.nodeCustomValidation.textContent = "Enter the external DATUM pool hostname.";
+      els.nodeCustomValidation.className = "inline-note note-err";
+    } else if (pubkeyRaw && !validPubkey) {
+      els.nodeCustomValidation.textContent = `DATUM pubkey must be 128 hex characters (${pubkeyRaw.length}/128).`;
+      els.nodeCustomValidation.className = "inline-note note-err";
+    } else if (validPubkey) {
+      els.nodeCustomValidation.textContent = `Ready: ${safeHost}:${safePort} · Run the copied command on your node to switch pools.`;
+      els.nodeCustomValidation.className = "inline-note note-ok";
+    } else {
+      els.nodeCustomValidation.textContent =
+        "Paste the pool's 128-hex DATUM public key to complete the switch command.";
+      els.nodeCustomValidation.className = "inline-note";
+    }
+  }
+
+  const urlArg = safeUrl ? ` --pool-url ${safeUrl}` : "";
+  return `~/.arcxbt/bin/arc-node switch-pool custom --pool-host ${safeHost || "<pool-host>"} --pool-port ${safePort} --pool-pubkey ${safePubkey}${urlArg}`;
+}
+
 function applyNodeModeUi() {
+  const isPoolTab = selectedNodeMode === "pool";
   const isSoloTab = selectedNodeMode === "solo";
+  const isCustomTab = selectedNodeMode === "custom";
   if (els.nodeModePool) {
-    els.nodeModePool.classList.toggle("is-active", !isSoloTab);
-    els.nodeModePool.setAttribute("aria-selected", String(!isSoloTab));
+    els.nodeModePool.classList.toggle("is-active", isPoolTab);
+    els.nodeModePool.setAttribute("aria-selected", String(isPoolTab));
   }
   if (els.nodeModeSolo) {
     els.nodeModeSolo.classList.toggle("is-active", isSoloTab);
     els.nodeModeSolo.setAttribute("aria-selected", String(isSoloTab));
   }
+  if (els.nodeModeCustom) {
+    els.nodeModeCustom.classList.toggle("is-active", isCustomTab);
+    els.nodeModeCustom.setAttribute("aria-selected", String(isCustomTab));
+  }
   if (els.nodeModeSummary) {
-    els.nodeModeSummary.innerHTML = isSoloTab ? t("mode_desc_solo") : t("mode_desc_pool");
+    els.nodeModeSummary.innerHTML = isSoloTab
+      ? t("mode_desc_solo")
+      : isCustomTab
+        ? "Zero lock-in DATUM mode · Point hash at your node below, which forwards shares to your chosen pool.<br>Switch pools anytime with one command."
+        : t("mode_desc_pool");
+  }
+  if (els.nodeCustomPoolPanel) {
+    els.nodeCustomPoolPanel.classList.toggle("hidden", !isCustomTab);
   }
 
   if (!latestStatus) return;
   const gw = latestStatus.gateway || {};
   const stratum = latestStatus.stratum || {};
+
+  // Pre-fill Other Pool fields from live external pool if untouched
+  if (isCustomTab && isExternalPool(gw)) {
+    const meta = getExternalPoolMeta(gw);
+    if (els.nodeCustomHost && !els.nodeCustomHost.value.trim() && meta.host) {
+      els.nodeCustomHost.value = meta.host;
+    }
+    if (els.nodeCustomPort && gw.pool_port && els.nodeCustomPort.value === "28915") {
+      els.nodeCustomPort.value = String(gw.pool_port);
+    }
+    if (els.nodeCustomUrl && !els.nodeCustomUrl.value.trim() && meta.url) {
+      els.nodeCustomUrl.value = meta.url;
+    }
+  }
+  if (isCustomTab) {
+    buildSwitchPoolCommand();
+  }
 
   fullWorkerValue = latestStatus.worker_name
     ? `${latestStatus.miner_address}.${latestStatus.worker_name}`
@@ -922,7 +1000,7 @@ function applyNodeModeUi() {
   let portDisplay = "23334";
   let pwDisplay = stratum.password_hint || "x";
 
-  if (!isSoloTab) {
+  if (isPoolTab) {
     // Arc Pool tab: always show Arc Mining Pool's canonical hosted endpoint & port
     rawHost = "datum.arcxbt.com";
     portDisplay = "23335";
@@ -930,7 +1008,7 @@ function applyNodeModeUi() {
       pwDisplay = "x";
     }
   } else {
-    // Solo / Self-Hosted tab: show node's own public tunnel or local gateway
+    // Solo / Self-Hosted or Other Pool tab: point MRR at your own node's public tunnel or local gateway
     rawHost = String(stratum.public_host || "").trim();
     portDisplay = stratum.public_port ? String(stratum.public_port) : "23334";
   }
@@ -983,6 +1061,31 @@ if (els.nodeModeSolo) {
     userPickedNodeMode = true;
     selectedNodeMode = "solo";
     applyNodeModeUi();
+  });
+}
+if (els.nodeModeCustom) {
+  els.nodeModeCustom.addEventListener("click", () => {
+    userPickedNodeMode = true;
+    selectedNodeMode = "custom";
+    applyNodeModeUi();
+  });
+}
+[els.nodeCustomHost, els.nodeCustomPort, els.nodeCustomPubkey, els.nodeCustomUrl].forEach((input) => {
+  if (input) input.addEventListener("input", buildSwitchPoolCommand);
+});
+if (els.copySwitchPoolBtn) {
+  els.copySwitchPoolBtn.addEventListener("click", async () => {
+    const cmd = buildSwitchPoolCommand();
+    try {
+      await navigator.clipboard.writeText(cmd);
+      els.copySwitchPoolBtn.textContent = t("btn_copied");
+      showToast("Switch-pool command copied");
+      setTimeout(() => {
+        els.copySwitchPoolBtn.textContent = "Copy Switch Command";
+      }, 1800);
+    } catch {
+      showToast("Could not access clipboard");
+    }
   });
 }
 if (els.probeStratumBtn) {
