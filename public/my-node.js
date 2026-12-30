@@ -335,26 +335,28 @@ function renderLight4(nodeData, poolStats) {
   els.l4Hashrate.textContent = `${displayThs.toFixed(2)} TH/s`;
   els.l4Shares.textContent = displayShares.toLocaleString();
 
-  // Show Handshake -> Job Dispatched -> Shares Flowing pipeline in Solo mode or when gateway telemetry exists
+  // Show Connected -> Job Ready -> Hashing Live (Solo) or Shares Flowing (Pool)
   if (els.l4Stages) {
     const showStages = isSoloNode || hasHandshake || hasJob || hasSoloShares;
+    const finalLabel = isSoloNode ? "Hashing Live" : "Shares Flowing";
     els.l4Stages.classList.toggle("hidden", !showStages);
     if (els.l4StageHandshake) {
       els.l4StageHandshake.className = `l4-stage${hasHandshake ? " is-done" : ""}`;
-      els.l4StageHandshake.textContent = hasHandshake ? "✓ Handshake" : "Handshake";
+      els.l4StageHandshake.textContent = hasHandshake ? "✓ Connected" : "Connected";
     }
     if (els.l4StageJob) {
       els.l4StageJob.className = `l4-stage${hasJob ? " is-done" : ""}`;
-      els.l4StageJob.textContent = hasJob ? "✓ Job Dispatched" : "Job Dispatched";
+      els.l4StageJob.textContent = hasJob ? "✓ Job Ready" : "Job Ready";
     }
     if (els.l4StageShares) {
-      const shareCls = isSoloStale ? " is-stale" : hasSoloShares || poolShares > 0 ? " is-done" : "";
+      const isFlowing = hasSoloShares || poolShares > 0 || (isSoloNode && hasJob);
+      const shareCls = isSoloStale ? " is-stale" : isFlowing ? " is-done" : "";
       els.l4StageShares.className = `l4-stage${shareCls}`;
       els.l4StageShares.textContent = isSoloStale
         ? "Stale / Reconnecting"
-        : hasSoloShares || poolShares > 0
-          ? "✓ Shares Flowing"
-          : "Shares Flowing";
+        : isFlowing
+          ? `✓ ${finalLabel}`
+          : finalLabel;
     }
   }
 
