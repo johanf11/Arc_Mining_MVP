@@ -503,5 +503,62 @@ describe("Solo mining telemetry & GET /api/probe-stratum", () => {
     assert.equal(getValid.body.mining.last_active_at, null);
     assert.equal(getValid.body.mining.last_nonzero_hashrate_ths, 0);
   });
+
+  it("accumulates restart-proof 24h and 14d rolling shares and peak hashrate across gateway restarts", async () => {
+    _resetMemoryStores();
+    const post1 = mockRes();
+    await nodeStatusHandler(
+      {
+        method: "POST",
+        headers: { authorization: `Bearer ${TOKEN_A}` },
+        body: samplePayload({
+          mining: {
+            handshake_at: "2026-12-30T16:00:00Z",
+            last_job_at: "2026-12-30T16:00:00Z",
+            accepted_shares_total: 335,
+            rejected_stale_shares: 0,
+            hashrate_ths_realtime: 19.1,
+            last_share_age_sec: 5,
+          },
+        }),
+      },
+      post1
+    );
+    assert.equal(post1.statusCode, 200);
+
+    // Simulate ratum-gateway restart where session counter resets to 14 at higher hashrate
+    const post2 = mockRes();
+    await nodeStatusHandler(
+      {
+        method: "POST",
+        headers: { authorization: `Bearer ${TOKEN_A}` },
+        body: samplePayload({
+          mining: {
+            handshake_at: "2026-12-30T19:00:00Z",
+            last_job_at: "2026-12-30T19:00:00Z",
+            accepted_shares_total: 14,
+            rejected_stale_shares: 0,
+            hashrate_ths_realtime: 51.6,
+            last_share_age_sec: 3,
+          },
+        }),
+      },
+      post2
+    );
+    assert.equal(post2.statusCode, 200);
+
+    const getRes = mockRes();
+    await nodeStatusHandler(
+      { method: "GET", query: { code: PAIR_CODE }, headers: { "x-forwarded-for": "203.0.113.88" } },
+      getRes
+    );
+    assert.equal(getRes.statusCode, 200);
+    assert.equal(getRes.body.mining.session_shares, 14);
+    assert.equal(getRes.body.mining.rolling_24h_shares, 349);
+    assert.equal(getRes.body.mining.rolling_14d_shares, 349);
+    assert.equal(getRes.body.mining.rolling_24h_peak_ths, 51.6);
+    assert.equal(getRes.body.mining.rolling_14d_peak_ths, 51.6);
+  });
 });
+
 

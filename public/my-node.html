@@ -391,17 +391,33 @@
       <section class="card" aria-labelledby="activity-heading">
         <div class="card-head">
           <h2 id="activity-heading" data-i18n="activity_heading">Mining activity</h2>
-          <a id="meta-pool-link" class="text-link" href="/" data-i18n="activity_view_pool">View pool &rarr;</a>
+          <div class="activity-head-right">
+            <div class="segmented-control segmented-compact" role="tablist" aria-label="Activity window">
+              <button id="window-btn-24h" class="segmented-btn" type="button" role="tab" aria-selected="false" data-window="24h">24H</button>
+              <button id="window-btn-14d" class="segmented-btn is-active" type="button" role="tab" aria-selected="true" data-window="14d">14D</button>
+            </div>
+            <a id="meta-pool-link" class="text-link" href="/" data-i18n="activity_view_pool">View pool &rarr;</a>
+          </div>
         </div>
 
         <div class="stat-trio">
           <div class="stat-item">
             <span class="stat-label" data-i18n="stat_hashrate">Hashrate</span>
             <strong id="l4-hashrate" class="stat-num tabular">0.00 TH/s</strong>
+            <span id="l4-hashrate-sub" class="stat-sub tabular hidden"></span>
           </div>
           <div class="stat-item">
-            <span class="stat-label" data-i18n="stat_valid_shares">Valid Shares</span>
+            <span class="stat-label inline-label-tip">
+              <span id="l4-shares-label" data-i18n="stat_valid_shares_14d">Valid Shares (14d)</span>
+              <span class="tip-wrap">
+                <button class="tip-btn" type="button" aria-expanded="false" aria-label="Rolling shares info">i</button>
+                <div class="tip-popover hidden" role="tooltip">
+                  <p data-i18n="tip_rolling_shares">Rolling shares submitted by your node across sessions and restarts (14-day TIDES window). Exact pool payout-window weighting is tracked on the pool's site.</p>
+                </div>
+              </span>
+            </span>
             <strong id="l4-shares" class="stat-num tabular">0</strong>
+            <span id="l4-shares-sub" class="stat-sub tabular hidden"></span>
           </div>
           <div class="stat-item">
             <span class="stat-label inline-label-tip">

@@ -1547,6 +1547,26 @@ code,
   word-break: break-all;
 }
 
+/* --- Activity 24H / 14D Rolling Window Toggle ---------------------------- */
+.activity-head-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.segmented-compact .segmented-btn {
+  padding: 4px 9px;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.stat-sub {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
 @media (max-width: 640px) {
   .topbar-inner {
     padding: 12px 14px;

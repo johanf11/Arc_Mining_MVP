@@ -47,8 +47,11 @@ const VALID_REACHABILITY = new Set(["tunnel", "vps", "lan", "local"]);
 const VALID_HASH_TIERS = new Set(["starter", "small", "medium", "large"]);
 const VALID_SVC_STATES = new Set(["running", "stopped", "disabled", "unknown"]);
 
-export const TTL_SECONDS = 24 * 60 * 60; // 24 hours
+export const TTL_SECONDS = 14 * 24 * 60 * 60; // 14 days (matches TIDES rolling share window)
 const TTL_MS = TTL_SECONDS * 1000;
+const BUCKET_MS = 6 * 60 * 60 * 1000; // 6-hour UTC buckets (4 = 24h, 56 = 14d)
+const BUCKETS_24H = 4;
+const BUCKETS_14D = 56;
 const STALE_THRESHOLD_MS = 90 * 1000; // 90s (6x 15s heartbeat)
 const RATE_LIMIT_WINDOW_MS = 60 * 1000;
 const MAX_MEM_RECORDS = 5000;
@@ -589,6 +592,66 @@ async function parseJsonBody(req) {
   });
 }
 
+function updateHistoryBuckets(prevBuckets, shareDelta, hashrateThs, now) {
+  const currentBucket = Math.floor(now / BUCKET_MS);
+  const minBucket = currentBucket - (BUCKETS_14D - 1);
+  const map = new Map();
+  if (Array.isArray(prevBuckets)) {
+    for (const entry of prevBuckets) {
+      if (!entry || typeof entry !== "object") continue;
+      const b = Math.floor(Number(entry.b));
+      if (!Number.isFinite(b) || b < minBucket || b > currentBucket) continue;
+      const s = Math.max(0, Math.floor(Number(entry.s) || 0));
+      const p = Math.max(0, Number(entry.p) || 0);
+      map.set(b, { b, s, p });
+    }
+  }
+  const safeDelta = Math.max(0, Math.floor(Number(shareDelta) || 0));
+  const safeHr = Math.max(0, Number(Number(hashrateThs || 0).toFixed(2)));
+  if (safeDelta > 0 || safeHr > 0 || map.has(currentBucket)) {
+    const cur = map.get(currentBucket) || { b: currentBucket, s: 0, p: 0 };
+    cur.s = Math.min(10_000_000_000, cur.s + safeDelta);
+    cur.p = Math.max(cur.p, safeHr);
+    map.set(currentBucket, cur);
+  }
+  return Array.from(map.values()).sort((a, b) => a.b - b.b);
+}
+
+function summarizeHistoryBuckets(buckets, now, sessionShares = 0) {
+  const currentBucket = Math.floor(now / BUCKET_MS);
+  const min24h = currentBucket - (BUCKETS_24H - 1);
+  const min14d = currentBucket - (BUCKETS_14D - 1);
+  let shares24h = 0;
+  let peak24h = 0;
+  let shares14d = 0;
+  let peak14d = 0;
+
+  if (Array.isArray(buckets)) {
+    for (const entry of buckets) {
+      if (!entry || typeof entry !== "object") continue;
+      const b = Math.floor(Number(entry.b));
+      if (!Number.isFinite(b) || b < min14d || b > currentBucket) continue;
+      const s = Math.max(0, Math.floor(Number(entry.s) || 0));
+      const p = Math.max(0, Number(entry.p) || 0);
+      shares14d += s;
+      if (p > peak14d) peak14d = p;
+      if (b >= min24h) {
+        shares24h += s;
+        if (p > peak24h) peak24h = p;
+      }
+    }
+  }
+
+  const safeSession = Math.max(0, Math.floor(Number(sessionShares) || 0));
+  return {
+    session_shares: safeSession,
+    rolling_24h_shares: Math.max(shares24h, safeSession),
+    rolling_24h_peak_ths: Number(peak24h.toFixed(2)),
+    rolling_14d_shares: Math.max(shares14d, shares24h, safeSession),
+    rolling_14d_peak_ths: Number(peak14d.toFixed(2)),
+  };
+}
+
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
 
@@ -637,11 +700,29 @@ export default async function handler(req, res) {
       const prevActiveMs = prevMining.last_active_at ? Date.parse(prevMining.last_active_at) : NaN;
       const hasPrevActive = Number.isFinite(prevActiveMs) && now - prevActiveMs <= 5 * 60 * 1000;
       const prevAccepted = Number(prevMining.accepted_shares_total || 0);
-      const sharesIncreased = Boolean(existing) && nextMining.accepted_shares_total > prevAccepted;
+      const currAccepted = Number(nextMining.accepted_shares_total || 0);
+      const sharesIncreased = Boolean(existing) && currAccepted > prevAccepted;
       const isActivelyHashing =
         nextMining.hashrate_ths_realtime > 0 || sharesIncreased;
       const hasActiveSignal =
         isActivelyHashing || Boolean(nextMining.handshake_at || nextMining.last_job_at);
+
+      // Restart-proof share delta: if ratum-gateway restarted (counter dropped), count currAccepted as new session shares
+      let shareDelta = 0;
+      if (!existing) {
+        shareDelta = currAccepted;
+      } else if (currAccepted >= prevAccepted) {
+        shareDelta = currAccepted - prevAccepted;
+      } else {
+        shareDelta = currAccepted;
+      }
+
+      const historyBuckets = updateHistoryBuckets(
+        existing?.historyBuckets,
+        shareDelta,
+        nextMining.hashrate_ths_realtime,
+        now
+      );
 
       if (isActivelyHashing) {
         nextMining.last_active_at = new Date(now).toISOString();
@@ -673,14 +754,19 @@ export default async function handler(req, res) {
         nextMining.last_nonzero_hashrate_ths = 0;
       }
 
+      const rollingSummary = summarizeHistoryBuckets(historyBuckets, now, currAccepted);
       const mergedPayload = {
         ...payload,
-        mining: nextMining,
+        mining: {
+          ...nextMining,
+          ...rollingSummary,
+        },
       };
 
       const record = {
         tokenHash: existing ? existing.tokenHash : incomingHash,
         payload: mergedPayload,
+        historyBuckets,
         receivedAt: now,
         expiresAt: now + TTL_MS,
       };
@@ -718,15 +804,24 @@ export default async function handler(req, res) {
       const record = await getRecord(rawCode, now);
       if (!record || !record.payload) {
         return res.status(404).json({
-          error: "Pairing code not found or expired (24h TTL)",
+          error: "Pairing code not found or expired (14d TTL)",
         });
       }
 
       const ageMs = Math.max(0, now - Number(record.receivedAt || now));
       const stale = ageMs > STALE_THRESHOLD_MS;
+      const rollingSummary = summarizeHistoryBuckets(
+        record.historyBuckets,
+        now,
+        stale ? 0 : record.payload?.mining?.accepted_shares_total || 0
+      );
 
       return res.status(200).json({
         ...record.payload,
+        mining: {
+          ...(record.payload.mining || {}),
+          ...rollingSummary,
+        },
         stale,
         age_seconds: Math.floor(ageMs / 1000),
       });

@@ -256,6 +256,13 @@ export const TRANSLATIONS = {
     ai_strip_sub_pool: "Pre-fills a redacted setup prompt (zero keys or tokens) for step-by-step help.",
     ai_strip_sub_node: "Pre-fills a redacted snapshot (zero keys or tokens) for step-by-step help.",
     btn_ask_ai: "Ask Your AI",
+
+    // Rolling 24h / 14d activity
+    stat_valid_shares_24h: "Valid Shares (24h)",
+    stat_valid_shares_14d: "Valid Shares (14d)",
+    stat_peak_ths: "Peak {ths} TH/s",
+    stat_this_session: "{n} this session",
+    tip_rolling_shares: "Rolling shares submitted by your node across sessions and restarts (14-day TIDES window). Exact pool payout-window weighting is tracked on the pool's site.",
   },
 
   es: {
@@ -490,6 +497,12 @@ export const TRANSLATIONS = {
     ai_strip_sub_pool: "Pre-llena un prompt redactado (sin claves ni tokens) para recibir ayuda paso a paso.",
     ai_strip_sub_node: "Pre-llena un resumen redactado (sin claves ni tokens) para recibir ayuda paso a paso.",
     btn_ask_ai: "Pregunta a tu IA",
+
+    stat_valid_shares_24h: "Shares válidos (24h)",
+    stat_valid_shares_14d: "Shares válidos (14d)",
+    stat_peak_ths: "Pico {ths} TH/s",
+    stat_this_session: "{n} en esta sesión",
+    tip_rolling_shares: "Shares acumulados enviados por tu nodo entre sesiones y reinicios (ventana TIDES de 14 días). El cálculo exacto de pagos se consulta en el sitio del pool.",
   },
 
   fr: {
@@ -724,6 +737,12 @@ export const TRANSLATIONS = {
     ai_strip_sub_pool: "Pré-remplit un prompt anonymisé (sans clés ni jetons) pour vous guider étape par étape.",
     ai_strip_sub_node: "Pré-remplit un résumé anonymisé (sans clés ni jetons) pour vous guider étape par étape.",
     btn_ask_ai: "Demander à votre IA",
+
+    stat_valid_shares_24h: "Shares valides (24h)",
+    stat_valid_shares_14d: "Shares valides (14j)",
+    stat_peak_ths: "Pic {ths} TH/s",
+    stat_this_session: "{n} cette session",
+    tip_rolling_shares: "Shares cumulés soumis par votre nœud à travers les sessions et redémarrages (fenêtre TIDES de 14 jours). La pondération exacte des paiements est suivie sur le site du pool.",
   },
 };
 

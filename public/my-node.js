@@ -16,6 +16,7 @@ let fullHostValue = "";
 let fullPortValue = "23334";
 let hostIsLocalOnly = true;
 let selectedNodeMode = "pool";
+let selectedActivityWindow = "14d";
 let userPickedNodeMode = false;
 let copyNoticeTimer = null;
 let pollTimer = null;
@@ -132,8 +133,13 @@ const els = {
   l4StageHandshake: document.getElementById("l4-stage-handshake"),
   l4StageJob: document.getElementById("l4-stage-job"),
   l4StageShares: document.getElementById("l4-stage-shares"),
+  windowBtn24h: document.getElementById("window-btn-24h"),
+  windowBtn14d: document.getElementById("window-btn-14d"),
   l4Hashrate: document.getElementById("l4-hashrate"),
+  l4HashrateSub: document.getElementById("l4-hashrate-sub"),
+  l4SharesLabel: document.getElementById("l4-shares-label"),
   l4Shares: document.getElementById("l4-shares"),
+  l4SharesSub: document.getElementById("l4-shares-sub"),
   l4BlocksWrap: document.getElementById("l4-blocks-wrap"),
   l4BlocksTbody: document.getElementById("l4-blocks-tbody"),
   // QR Modal
@@ -426,11 +432,61 @@ function renderNodeStatus(data) {
   updateChecklistCount();
 }
 
+function renderRollingActivityStats(nodeData, poolShares = 0) {
+  const is14d = selectedActivityWindow === "14d";
+  if (els.windowBtn24h) {
+    els.windowBtn24h.classList.toggle("is-active", !is14d);
+    els.windowBtn24h.setAttribute("aria-selected", String(!is14d));
+  }
+  if (els.windowBtn14d) {
+    els.windowBtn14d.classList.toggle("is-active", is14d);
+    els.windowBtn14d.setAttribute("aria-selected", String(is14d));
+  }
+  if (els.l4SharesLabel) {
+    els.l4SharesLabel.textContent = is14d
+      ? t("stat_valid_shares_14d")
+      : t("stat_valid_shares_24h");
+  }
+
+  const mining = nodeData?.mining || {};
+  const sessionShares = nodeData?.stale
+    ? 0
+    : Number(mining.session_shares ?? mining.accepted_shares_total ?? 0);
+  const rollingShares = is14d
+    ? Number(mining.rolling_14d_shares ?? sessionShares)
+    : Number(mining.rolling_24h_shares ?? sessionShares);
+  const peakThs = is14d
+    ? Number(mining.rolling_14d_peak_ths || 0)
+    : Number(mining.rolling_24h_peak_ths || 0);
+
+  const displayShares = Math.max(rollingShares, sessionShares, Number(poolShares || 0));
+  els.l4Shares.textContent = displayShares.toLocaleString();
+
+  if (els.l4SharesSub) {
+    if (sessionShares > 0 && displayShares > sessionShares) {
+      els.l4SharesSub.textContent = t("stat_this_session", { n: sessionShares.toLocaleString() });
+      els.l4SharesSub.classList.remove("hidden");
+    } else {
+      els.l4SharesSub.textContent = "";
+      els.l4SharesSub.classList.add("hidden");
+    }
+  }
+
+  if (els.l4HashrateSub) {
+    if (peakThs > 0) {
+      els.l4HashrateSub.textContent = t("stat_peak_ths", { ths: peakThs.toFixed(2) });
+      els.l4HashrateSub.classList.remove("hidden");
+    } else {
+      els.l4HashrateSub.textContent = "";
+      els.l4HashrateSub.classList.add("hidden");
+    }
+  }
+}
+
 function renderLight4(nodeData, poolStats) {
   if (nodeData?.stale) {
-    const soloAccepted = Number(nodeData?.mining?.accepted_shares_total || 0);
     els.l4Hashrate.textContent = "0.00 TH/s";
-    els.l4Shares.textContent = soloAccepted.toLocaleString();
+    renderRollingActivityStats(nodeData, 0);
     if (els.l4Stages) els.l4Stages.classList.add("hidden");
     setRowState(els.light4, els.light4Badge, "amber", t("status_offline"));
     els.light4Status.textContent = t("step4_offline_desc", { age: formatAgeSeconds(nodeData.age_seconds) });
@@ -472,10 +528,9 @@ function renderLight4(nodeData, poolStats) {
   const hasJob = Boolean(mining.last_job_at || hasSoloActive);
 
   const displayThs = isSoloNode || hasSoloActive ? Math.max(effectiveSoloThs, poolThs) : poolThs;
-  const displayShares = Math.max(soloAccepted, poolShares);
 
   els.l4Hashrate.textContent = `${displayThs.toFixed(2)} TH/s`;
-  els.l4Shares.textContent = displayShares.toLocaleString();
+  renderRollingActivityStats(nodeData, poolShares);
 
   // Show Connected -> Job Ready -> Hashing Live (Solo) or Shares Flowing (Pool)
   if (els.l4Stages) {
@@ -1157,6 +1212,18 @@ if (els.copyModeSwitchBtn && els.nodeModeSwitchCmd) {
     if (!cmd) return;
     copyWithFeedback(els.copyModeSwitchBtn, cmd);
     showToast("Switch command copied");
+  });
+}
+if (els.windowBtn24h) {
+  els.windowBtn24h.addEventListener("click", () => {
+    selectedActivityWindow = "24h";
+    renderLight4(latestStatus, latestPoolStats);
+  });
+}
+if (els.windowBtn14d) {
+  els.windowBtn14d.addEventListener("click", () => {
+    selectedActivityWindow = "14d";
+    renderLight4(latestStatus, latestPoolStats);
   });
 }
 if (els.probeStratumBtn) {
