@@ -21,7 +21,9 @@ KNOTS_SIGNING_FPR="1A3E761F19D2CC7785C5502EA291A2C45D0C504A"
 RATUM_VERSION="${RATUM_VERSION:-0.1.74}"
 RATUM_COMMIT="${RATUM_COMMIT:-b9ea9f605eba9ba5c7642aff1ceafa5ce4b8f62d}"
 RATUM_REPO="${RATUM_REPO:-https://github.com/iohzrd/ratum.git}"
-RUST_TOOLCHAIN="${RUST_TOOLCHAIN:-1.85.1}"
+# ratum v0.1.74 is edition 2024, and its locked crates currently need rustc >= 1.90
+# (redb 4.3.0). Pin current stable so cargo --locked can compile ratum-prime.
+RUST_TOOLCHAIN="${RUST_TOOLCHAIN:-1.101.0}"
 DATUM_PORT="${DATUM_PORT:-23335}"
 RPC_PORT="${RPC_PORT:-8332}"
 API_PORT="${API_PORT:-8080}"
