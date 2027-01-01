@@ -3,19 +3,26 @@
 setup() {
   REPO_ROOT="$(cd "$(dirname "$BATS_TEST_FILENAME")/.." && pwd)"
   TEST_TMP="$(mktemp -d)"
-  VALID_ADDR="xbt1qarcx2t0m0ner0test0addr0000000000000000000"
+  VALID_ADDR="bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4"
 }
 
 teardown() {
   rm -rf "$TEST_TMP"
 }
 
-@test "connect-to-pool.sh rejects invalid non-xbt1 address" {
+@test "connect-to-pool.sh gates legacy xbt1 addresses behind ALLOW_LEGACY_XBT_PREFIX" {
+  local legacy_addr="xbt1qarcx2t0m0ner0test0addr0000000000000000000"
+
   run bash "$REPO_ROOT/client-onboarding/connect-to-pool.sh" \
-    --address "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4" \
-    --dry-run
+    --address "$legacy_addr" --dry-run
   [ "$status" -ne 0 ]
-  [[ "$output" == *"Invalid XBT Bech32 payout address"* ]]
+  [[ "$output" == *"Invalid public payout address"* ]]
+  [[ "$output" != *"$legacy_addr"* ]]
+
+  run env ALLOW_LEGACY_XBT_PREFIX=true \
+    bash "$REPO_ROOT/client-onboarding/connect-to-pool.sh" \
+    --address "$legacy_addr" --dry-run
+  [ "$status" -eq 0 ]
 }
 
 @test "connect-to-pool.sh generates local xbt-knots.conf and DATUM gateway.toml" {
@@ -52,6 +59,7 @@ teardown() {
   run bash "$REPO_ROOT/pool-server/setup-pool.sh" --dry-run
   [ "$status" -eq 0 ]
   [[ "$output" == *"Pool server provisioning complete."* ]]
+  [[ "$output" == *"chown root:arcpool /etc/arc-pool"* ]]
 }
 
 @test "provision-lightsail.sh dry-run refuses missing payout address" {

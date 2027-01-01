@@ -45,6 +45,9 @@ RAM/disk on the $44 plan with one pruned node, two primes, and one gateway: abou
 - Launch month (30 days from `LAUNCH_DATE`): DATUM 0%, hosted Stratum 1.00%
 - After launch month: DATUM 1.00% (owner may change `DATUM_FEE_BPS`), hosted Stratum 1.50%
 
+`pool-server/fee_policy.py` is the source of truth for defaults, the 30-day phase boundary, and the
+current/upcoming values reported by `/api/stats`.
+
 ## Market context
 
 Comparable XBT pools treat hosted Stratum as a fallback/on-ramp, not the primary DATUM path:
@@ -59,3 +62,13 @@ A Lazarus-style 15% hosted Stratum cap with spillover is deferred.
 ## Ports
 
 See `docs/WEEKEND_LAUNCH.md`. RPC, API, stats, and hosted DATUM stay on loopback. Caddy is the only public HTTPS listener. Public mining ports are DATUM `23335` and hosted Stratum `23334`.
+
+## Public API, CORS, and ingress token
+
+The public telemetry origin is `https://api.pool.arcxbt.com`; Caddy exposes only `GET`/`HEAD`
+requests for `/api/stats` and `/api/health`. Set `ARC_POOL_CORS_ORIGINS` to the exact deployed
+frontend origins (`https://pool.arcxbt.com,https://pool-server.vercel.app`) and never `*`.
+
+`ARC_POOL_INGEST_TOKEN` is required for `POST /api/shares`, `/api/blocks`, and `/api/tip`. If it is
+unset or empty, those endpoints fail closed with HTTP 503 rather than accepting unauthenticated
+writes. `setup-pool.sh` generates a 24-byte hex token when one is not supplied.

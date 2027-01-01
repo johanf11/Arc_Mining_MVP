@@ -350,7 +350,9 @@ function renderNodeStatus(data) {
     ? t("mode_solo_fee")
     : extPool
       ? t("ext_pool_fee_label")
-      : t("mode_pool_fee");
+      : latestPoolStats?.pool
+        ? formatPoolFees(latestPoolStats.pool)
+        : t("mode_pool_fee");
 
   if (!gw.running) {
     setRowState(els.light2, els.light2Badge, "red", t("step2_offline_badge"));
@@ -500,7 +502,13 @@ function renderLight4(nodeData, poolStats) {
   const workers = Array.isArray(poolStats?.workers) ? poolStats.workers : [];
 
   const poolThs = workers.reduce((sum, w) => sum + Number(w.hashrate_ths || 0), 0);
-  const poolShares = workers.reduce((sum, w) => sum + Number(w.valid_shares_10m || 0), 0);
+  const countedShares = workers.reduce(
+    (sum, w) => sum + (w.valid_shares_10m == null ? 0 : Number(w.valid_shares_10m || 0)),
+    0
+  );
+  const poolShares = countedShares > 0
+    ? countedShares
+    : Number(poolStats?.pool?.window_shares || poolStats?.pool?.valid_shares_10m || 0);
 
   const soloThs = Number(mining.hashrate_ths_realtime || 0);
   const recentNonZeroThs = Number(mining.last_nonzero_hashrate_ths || 0);
@@ -866,7 +874,9 @@ function getMyNodeAiPromptText() {
   return buildAiDiagnosticPrompt({
     page: "My Node (/my-node)",
     code: activeCode || "unpaired",
-    mode: isSoloTab ? "Solo / Self-Hosted (0% fee)" : "Arc Pool (1.00% base fee)",
+    mode: isSoloTab
+      ? "Solo / Self-Hosted (0% fee)"
+      : `Arc Pool (${formatPoolFees(latestPoolStats?.pool || {})})`,
     nodeState: nodeDesc,
     gatewayState: gwDesc,
     tunnelHost: endpointDesc,

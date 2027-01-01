@@ -15,7 +15,7 @@ services:
       ARC_POOL_API_PORT: "8080"
       ARC_POOL_DB_PATH: "/data/pool_metrics.db"
       ARC_POOL_INGEST_TOKEN: "${ARC_POOL_INGEST_TOKEN:?Set ARC_POOL_INGEST_TOKEN in .env}"
-      ARC_POOL_CORS_ORIGINS: "${ARC_POOL_CORS_ORIGINS:-https://pool.arcxbt.example}"
+      ARC_POOL_CORS_ORIGINS: "${ARC_POOL_CORS_ORIGINS:-https://pool.arcxbt.com,https://pool-server.vercel.app}"
       ARC_POOL_DATUM_HOST: "${ARC_POOL_DATUM_HOST:-datum.arcxbt.com}"
       ARC_POOL_DATUM_PORT: "${ARC_POOL_DATUM_PORT:-23335}"
       LAUNCH_DATE: "${LAUNCH_DATE:-}"

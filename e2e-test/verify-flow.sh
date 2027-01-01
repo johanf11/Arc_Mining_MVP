@@ -4,7 +4,7 @@
 # =============================================================================
 # Stage 1: Local XBT Knots 29.4.3+ Blake2b-256 RPC & sync responsiveness
 # Stage 2: DATUM pool handshake (MOTD, protocol version, Blake2b HMAC auth)
-# Stage 3: Blake2b-256 DATUM block template & coinbase split (miner / 1.00% pool fee)
+# Stage 3: Blake2b-256 DATUM block template & coinbase split matches fee_policy.py
 # Stage 4: Synthetic DATUM gateway share submission & forwarding to pool server
 # Stage 5: db_logger REST API share telemetry & 25,920-block (~180-day) maturity check
 # =============================================================================
@@ -92,9 +92,11 @@ start_mock_stack() {
   TMP_DIR="$(mktemp -d)"
   local db_file="${TMP_DIR}/e2e_pool.db"
   local db_port="${DB_API_URL##*:}"
+  local ingest_token
+  ingest_token="$(python3 -c 'import secrets; print(secrets.token_hex(24))')"
 
   log "Starting local db_logger API on ${DB_API_URL} (SQLite: ${db_file})..."
-  python3 "${REPO_ROOT}/pool-server/db_logger.py" \
+  ARC_POOL_INGEST_TOKEN="${ingest_token}" python3 "${REPO_ROOT}/pool-server/db_logger.py" \
     --host 127.0.0.1 \
     --port "${db_port}" \
     --db-path "${db_file}" >"${TMP_DIR}/db_logger.log" 2>&1 &
@@ -111,7 +113,7 @@ start_mock_stack() {
   [[ "$ready" == "true" ]] || { cat "${TMP_DIR}/db_logger.log" >&2; err "db_logger failed to start"; }
 
   log "Starting local Blake2b-256 DATUM mock harness (RPC:${RPC_PORT}, Pool:${POOL_PORT}, Gateway:${GATEWAY_PORT})..."
-  python3 "${SCRIPT_DIR}/mock_harness.py" \
+  ARC_POOL_INGEST_TOKEN="${ingest_token}" python3 "${SCRIPT_DIR}/mock_harness.py" \
     --rpc-port "${RPC_PORT}" \
     --datum-port "${POOL_PORT}" \
     --gateway-port "${GATEWAY_PORT}" \
@@ -137,7 +139,8 @@ stage_1_node_rpc() {
   fi
 
   local resp
-  resp="$(curl -fsS "${curl_auth[@]}" \
+  # Bash 3.2 (macOS) treats an empty array expansion as unset under `set -u`.
+  resp="$(curl -fsS ${curl_auth[@]+"${curl_auth[@]}"} \
     -H 'Content-Type: application/json' \
     -d '{"jsonrpc":"1.0","id":"stage1","method":"getblockchaininfo","params":[]}' \
     "http://${RPC_HOST}:${RPC_PORT}/")"
@@ -177,30 +180,60 @@ PY
 }
 
 stage_3_blake2b_template_splits() {
-  log "Stage 3/5: Verifying Blake2b-256 DATUM block template & coinbase splits (miner / 1.00% pool fee)..."
+  log "Stage 3/5: Verifying Blake2b-256 DATUM block template & coinbase split against fee_policy.py..."
   local resp
   resp="$(curl -fsS \
     -H 'Content-Type: application/json' \
     -d '{"jsonrpc":"1.0","id":"stage3","method":"getblocktemplate","params":[{"rules":["segwit"]}]}' \
     "http://${RPC_HOST}:${RPC_PORT}/")"
 
-  python3 - "$resp" <<'PY'
+  local fee_json expected_datum_bps expected_hosted_bps expected_charity_percent
+  fee_json="$(PYTHONPATH="${REPO_ROOT}/pool-server" python3 - <<'PY'
+import json
+
+from fee_policy import fee_report
+
+print(json.dumps(fee_report()))
+PY
+)"
+  expected_datum_bps="$(printf '%s' "$fee_json" | jq -r '.datum_fee_bps')"
+  expected_hosted_bps="$(printf '%s' "$fee_json" | jq -r '.hosted_stratum_fee_bps')"
+  expected_charity_percent="$(printf '%s' "$fee_json" | jq -r '.charity_split_percent')"
+
+  python3 - "$resp" "$expected_datum_bps" "$expected_hosted_bps" "$expected_charity_percent" <<'PY'
 import json, sys
 data = json.loads(sys.argv[1])["result"]
+expected_datum_bps = int(sys.argv[2])
+expected_hosted_bps = int(sys.argv[3])
+expected_charity_percent = float(sys.argv[4])
+expected_datum_percent = expected_datum_bps / 100.0
+
 assert data["pow_algorithm"] == "blake2b-256", f"Bad PoW: {data['pow_algorithm']}"
 assert data["template_protocol"] == "datum", f"Expected DATUM template protocol, got {data['template_protocol']}"
 assert data["weightlimit"] == 785000, f"Expected blockmaxweight=785000, got {data['weightlimit']}"
 assert len(data["blake2b_header_hash"]) == 64
+assert data["fee_bps"] == expected_datum_bps, f"Fee bps {data['fee_bps']} != {expected_datum_bps}"
+assert data["fee_schedule"]["datum"]["current_bps"] == expected_datum_bps
+assert data["fee_schedule"]["hosted_stratum"]["current_bps"] == expected_hosted_bps
 
 outputs = {o["role"]: o for o in data["coinbase_outputs"]}
-assert set(outputs.keys()) == {"miner", "pool_fee"}, f"Unexpected splits: {outputs.keys()}"
+expected_roles = {"miner"}
+if expected_datum_bps > 0:
+    expected_roles.add("pool_fee")
+if expected_charity_percent > 0:
+    expected_roles.add("charity_dev")
+assert set(outputs.keys()) == expected_roles, f"Unexpected splits: {outputs.keys()}"
 total = sum(o["satoshis"] for o in outputs.values())
 assert total == data["coinbasevalue"], f"Split sum {total} != coinbasevalue {data['coinbasevalue']}"
-assert abs(outputs["pool_fee"]["percent"] - 1.0) < 0.01
-assert abs(outputs["miner"]["percent"] - 99.0) < 0.01
+if expected_datum_bps > 0:
+    assert abs(outputs["pool_fee"]["percent"] - expected_datum_percent) < 0.01
+if expected_charity_percent > 0:
+    assert abs(outputs["charity_dev"]["percent"] - expected_charity_percent) < 0.01
+expected_miner_percent = 100.0 - expected_datum_percent - expected_charity_percent
+assert abs(outputs["miner"]["percent"] - expected_miner_percent) < 0.01
 PY
 
-  pass "Stage 3: Blake2b-256 DATUM template & 99.0% miner / 1.00% pool fee split verified"
+  pass "Stage 3: Blake2b-256 DATUM template & coinbase split match fee_policy (DATUM ${expected_datum_bps} bps, hosted Stratum ${expected_hosted_bps} bps)"
 }
 
 stage_4_datum_share_flow() {
