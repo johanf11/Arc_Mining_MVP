@@ -13,6 +13,7 @@ import argparse
 import hashlib
 import hmac
 import json
+import os
 import signal
 import socket
 import socketserver
@@ -27,6 +28,7 @@ from typing import Any
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT / "pool-server"))
 
+from fee_policy import fee_report
 from xbt_pow import (
     BLOCK_MAX_WEIGHT,
     COINBASE_MATURITY_BLOCKS,
@@ -42,13 +44,19 @@ POOL_SECRET = b"arc-mock-datum-signing-key-blake2b"
 MINER_ADDR = "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4"
 POOL_TREASURY_ADDR = "bc1p0xlxvlhemja6c4dqv22uapctqupfhlxm9h8z3k2e72q4k9hcz7vqzk5jj0"
 CHARITY_ADDR = "1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa"
+INGEST_TOKEN = os.getenv("ARC_POOL_INGEST_TOKEN", "").strip()
 
 
 def post_json(url: str, payload: dict[str, Any]) -> dict[str, Any]:
+    if not INGEST_TOKEN:
+        raise RuntimeError("ARC_POOL_INGEST_TOKEN is required for mock ingestion")
     req = urllib.request.Request(
         url,
         data=json.dumps(payload).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
+        headers={
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {INGEST_TOKEN}",
+        },
         method="POST",
     )
     with urllib.request.urlopen(req, timeout=5) as resp:
@@ -79,6 +87,7 @@ class MockKnotsRPCHandler(BaseHTTPRequestHandler):
                 "coinbase_maturity_blocks": COINBASE_MATURITY_BLOCKS,
             }
         elif method == "getblocktemplate":
+            fee = fee_report()
             splits = compute_coinbase_splits(
                 total_reward_sats=MOCK_REWARD_SATS,
                 miner_address=MINER_ADDR,
@@ -94,6 +103,8 @@ class MockKnotsRPCHandler(BaseHTTPRequestHandler):
                 "template_protocol": "datum",
                 "weightlimit": BLOCK_MAX_WEIGHT,
                 "coinbasevalue": MOCK_REWARD_SATS,
+                "fee_bps": fee["datum_fee_bps"],
+                "fee_schedule": fee["fee_schedule"],
                 "blake2b_header_hash": blake2b_header_hash_hex(sample_header),
                 "coinbase_outputs": [
                     {

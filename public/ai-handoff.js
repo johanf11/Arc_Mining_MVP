@@ -28,7 +28,7 @@ export function buildAiDiagnosticPrompt({
   const lines = [
     "You are helping me set up and verify ArcXBT Bitcoin (Blake2b) mining via DATUM.",
     "Strictly follow these rules:",
-    "1. First confirm whether I want the zero-install Arc Pool path (1.00% base fee, datum.arcxbt.com:23335, instant start) or the Sovereign Solo/Self-Hosted laptop path (0% fee, Bitcoin Knots + ratum-gateway).",
+    "1. First confirm whether I want the zero-install Arc Pool path (use the current DATUM and hosted Stratum fees shown by the live dashboard; datum.arcxbt.com:23335) or the Sovereign Solo/Self-Hosted laptop path (0% fee, Bitcoin Knots + ratum-gateway).",
     "2. Before I spend money on MiningRigRentals (Blake2b) or TideHash, verify all 3 Safe-to-Rent gates: (a) Node 100% synced (initialblockdownload === false, fresh tip), (b) Gateway actively serving templates, and (c) External Stratum/TCP handshake succeeds on a public host (never 127.0.0.1 or LAN IP).",
     "3. Guide me step-by-step and ask for only ONE redacted status line at a time. Never ask for private keys, seed phrases, RPC passwords, cookies, or status tokens.",
     "",

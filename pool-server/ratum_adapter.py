@@ -128,17 +128,23 @@ def adapt_ratum_prime_stats(
         else:
             hs = max(0.0, _to_float(item.get("hashrate")))
 
-        valid_cnt = max(
-            0,
-            _to_int(
-                item.get("valid_shares_10m")
-                if item.get("valid_shares_10m") is not None
-                else item.get("valid_shares")
-                if item.get("valid_shares") is not None
-                else item.get("shares_accepted"),
+        share_count_keys = ("valid_shares_10m", "valid_shares", "shares_accepted", "shares")
+        has_share_count = any(item.get(key) is not None for key in share_count_keys)
+        valid_cnt = None
+        if has_share_count:
+            valid_cnt = max(
                 0,
-            ),
-        )
+                _to_int(
+                    item.get("valid_shares_10m")
+                    if item.get("valid_shares_10m") is not None
+                    else item.get("valid_shares")
+                    if item.get("valid_shares") is not None
+                    else item.get("shares_accepted")
+                    if item.get("shares_accepted") is not None
+                    else item.get("shares"),
+                    0,
+                ),
+            )
         invalid_cnt = max(
             0,
             _to_int(
@@ -151,21 +157,27 @@ def adapt_ratum_prime_stats(
             ),
         )
         last_ts = _to_float(item.get("last_share_ts") or item.get("last_share"), now_ts)
+        share_percent = item.get("share_percent")
+        window_work = item.get("work")
 
         total_hs += hs
-        total_valid += valid_cnt
+        if valid_cnt is not None:
+            total_valid += valid_cnt
         total_invalid += invalid_cnt
-        workers.append(
-            {
-                "miner_address": addr,
-                "worker_name": worker_name or "default",
-                "hashrate_hs": round(hs, 2),
-                "hashrate_ths": round(hs / 1e12, 6),
-                "valid_shares_10m": valid_cnt,
-                "invalid_shares_10m": invalid_cnt,
-                "last_share_ts": last_ts,
-            }
-        )
+        worker = {
+            "miner_address": addr,
+            "worker_name": worker_name or "default",
+            "hashrate_hs": round(hs, 2),
+            "hashrate_ths": round(hs / 1e12, 6),
+            "valid_shares_10m": valid_cnt,
+            "invalid_shares_10m": invalid_cnt,
+            "last_share_ts": last_ts,
+        }
+        if share_percent is not None:
+            worker["share_percent"] = round(_to_float(share_percent), 4)
+        if window_work is not None:
+            worker["window_work"] = str(window_work)
+        workers.append(worker)
 
     # Fall back to aggregate pool hashrate if ratum-prime only reports top-level totals
     if not workers and not normalized_filter:
@@ -181,8 +193,19 @@ def adapt_ratum_prime_stats(
             total_hs = top_hs
         total_valid = max(
             0,
-            _to_int(raw_stats.get("valid_shares_10m") or raw_stats.get("shares_accepted"), 0),
+            _to_int(
+                raw_stats.get("valid_shares_10m")
+                or raw_stats.get("shares_accepted")
+                or window_obj.get("shares"),
+                0,
+            ),
         )
+
+    # ratum-prime v0.1.74 reports window.shares for the pool, and per-miner work /
+    # share_percent. It does not report per-miner share counts.
+    if workers and all(worker.get("valid_shares_10m") is None for worker in workers):
+        if window_obj.get("shares") is not None:
+            total_valid = max(0, _to_int(window_obj.get("shares"), 0))
         total_invalid = max(
             0,
             _to_int(raw_stats.get("invalid_shares_10m") or raw_stats.get("shares_rejected"), 0),
@@ -276,6 +299,11 @@ def adapt_ratum_prime_stats(
             "total_hashrate_ths": round(total_hs / 1e12, 6),
             "active_workers": len(workers),
             "valid_shares_10m": total_valid,
+            "window_shares": (
+                _to_int(window_obj.get("shares"), total_valid)
+                if window_obj.get("shares") is not None
+                else total_valid
+            ),
             "invalid_shares_10m": total_invalid,
             "blocks_mined": len(blocks),
             "trailing_window_seconds": int(os.getenv("ARC_POOL_HASHRATE_WINDOW_SEC", "600")),

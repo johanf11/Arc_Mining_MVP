@@ -1,6 +1,7 @@
 import { validateMainnetAddress } from "./address.js";
 import { initLanguageMenu, t } from "./i18n.js";
 import { buildAiDiagnosticPrompt, buildAssistantUrls, showToast } from "./ai-handoff.js";
+import { renderLaunchBanner } from "./launch-banner.js";
 
 const INSTALLER_RELEASE_URL =
   "https://github.com/buildquietly11/arc-node-installer/releases/latest/download/install.sh";
@@ -49,6 +50,7 @@ const els = {
   metricEndpoint: document.getElementById("metric-endpoint"),
   feeComparisonText: document.getElementById("fee-comparison-text"),
   workersTbody: document.getElementById("workers-tbody"),
+  workersSharesHeading: document.getElementById("workers-shares-heading"),
   blocksTbody: document.getElementById("blocks-tbody"),
   modeBtnPool: document.getElementById("mode-btn-pool"),
   modeBtnSolo: document.getElementById("mode-btn-solo"),
@@ -251,6 +253,7 @@ function renderStats(data) {
   els.modeBadgeText.textContent = isLive ? t("pool_status_live") : t("pool_status_preview");
 
   const pool = data.pool || {};
+  renderLaunchBanner(pool);
   const ths = Number(pool.total_hashrate_ths || 0);
   const endpoint = pool.datum_endpoint || "datum.arcxbt.com:23335";
   const stratumEndpoint = pool.stratum_endpoint || "stratum.arcxbt.com:23334";
@@ -272,22 +275,34 @@ function renderStats(data) {
   }
 
   const workers = Array.isArray(data.workers) ? data.workers : [];
+  const usesWindowShare = workers.some(
+    (w) => w.valid_shares_10m == null && w.share_percent != null
+  );
+  if (els.workersSharesHeading) {
+    els.workersSharesHeading.textContent = usesWindowShare ? t("th_window_share") : t("th_shares");
+  }
   if (workers.length === 0) {
     els.workersTbody.innerHTML =
       `<tr><td colspan="5" class="empty-cell">${escapeHtml(t("workers_empty"))}</td></tr>`;
   } else {
     els.workersTbody.innerHTML = workers
-      .map(
-        (w) => `
+      .map((w) => {
+        let shareCell = "—";
+        if (w.valid_shares_10m != null) {
+          shareCell = Number(w.valid_shares_10m).toLocaleString();
+        } else if (w.share_percent != null) {
+          shareCell = `${Number(w.share_percent).toFixed(1)}%`;
+        }
+        return `
           <tr>
             <td class="mono">${escapeHtml(w.worker_name)}</td>
             <td class="mono" title="${escapeHtml(w.miner_address)}">${escapeHtml(shortAddr(w.miner_address))}</td>
             <td class="mono">${Number(w.hashrate_ths || 0).toFixed(2)} TH/s</td>
-            <td class="mono">${Number(w.valid_shares_10m || 0).toLocaleString()}</td>
+            <td class="mono">${escapeHtml(shareCell)}</td>
             <td class="tabular">${escapeHtml(formatAge(w.last_share_ts))}</td>
           </tr>
-        `
-      )
+        `;
+      })
       .join("");
   }
 
@@ -499,6 +514,7 @@ initLanguageMenu(() => {
   applyTheme(currentTheme);
   setConnectMode(selectedConnectMode);
   if (latestStatsData) renderStats(latestStatsData);
+  else renderLaunchBanner();
   renderExternalPoolCard();
 });
 

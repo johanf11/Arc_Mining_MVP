@@ -57,6 +57,33 @@ code,
   border: 0;
 }
 
+/* --- Quiet site banner (matches arcxbt.com top strip) -------------------- */
+.site-banner {
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--bg-canvas);
+}
+
+.site-banner-inner {
+  max-width: 780px;
+  margin: 0 auto;
+  padding: 8px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.site-banner-text {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
 /* --- Top Navigation ------------------------------------------------------ */
 .topbar {
   position: sticky;
@@ -1568,6 +1595,10 @@ code,
   color: var(--text-secondary);
 }
 @media (max-width: 640px) {
+  .site-banner-inner {
+    padding: 8px 14px;
+  }
+
   .topbar-inner {
     padding: 12px 14px;
     gap: 8px;

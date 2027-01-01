@@ -13,6 +13,11 @@
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
+  <div class="site-banner" role="note">
+    <div class="site-banner-inner">
+      <p id="launch-banner-text" class="site-banner-text">ARC MINING POOL · DATUM 0% · STRATUM 1%</p>
+    </div>
+  </div>
   <header class="topbar">
     <div class="topbar-inner topbar-narrow">
       <a class="brand-lockup" href="/" aria-label="ArcXBT Home">
@@ -150,7 +155,7 @@
               <th data-i18n="th_worker">Worker</th>
               <th data-i18n="th_address">Address</th>
               <th data-i18n="th_hashrate">Hashrate</th>
-              <th data-i18n="th_shares">Shares</th>
+              <th id="workers-shares-heading" data-i18n="th_shares">Shares</th>
               <th data-i18n="th_last_seen">Last seen</th>
             </tr>
           </thead>
@@ -212,7 +217,7 @@
           <span class="tip-wrap">
             <button class="tip-btn" type="button" aria-expanded="false" aria-label="Mode info">i</button>
             <div class="tip-popover tip-popover-right hidden" role="tooltip">
-              <p data-i18n-html="tip_mode_switch">Arc Pool smooths variance (1.00% base fee). Solo mode is 0% fee with high variance. Other Pool lets you connect to any third-party DATUM pool with zero lock-in.</p>
+              <p data-i18n-html="tip_mode_switch">Arc Pool smooths variance. Solo mode keeps the full block reward with high variance. Other Pool lets you connect to any third-party DATUM pool with zero lock-in.</p>
               <a class="tip-link" href="https://www.arcxbt.com/docs#solo-guide" target="_blank" rel="noopener noreferrer" data-i18n="read_tech_guide">Read Technical Guide &rarr;</a>
             </div>
           </span>

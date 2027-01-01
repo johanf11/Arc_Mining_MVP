@@ -18,6 +18,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 from typing import Any, Self
+from unittest.mock import patch
 
 import uvicorn
 
@@ -41,6 +42,8 @@ VALID_TAPROOT = "bc1p0xlxvlhemja6c4dqv22uapctqupfhlxm9h8z3k2e72q4k9hcz7vqzk5jj0"
 VALID_POOL = "1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa"
 VALID_CHARITY = "3J98t1WpEZ73CNmQviecrnyiWrnqRhWNLy"
 LEGACY_XBT_MOCK = "xbt1qarcx2t0m0ner0test0addr0000000000000000000"
+TEST_INGEST_TOKEN = "test-ingest-token"
+TEST_INGEST_HEADERS = {"Authorization": f"Bearer {TEST_INGEST_TOKEN}"}
 
 
 def _free_port() -> int:
@@ -251,7 +254,8 @@ class TestXbtPowAndMaturity(unittest.TestCase):
 class TestDbLoggerAPI(unittest.TestCase):
     def test_shares_blocks_and_maturity_lifecycle(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            app = create_app(Path(tmp) / "test_pool.db")
+            with patch.dict(os.environ, {"ARC_POOL_INGEST_TOKEN": TEST_INGEST_TOKEN}):
+                app = create_app(Path(tmp) / "test_pool.db")
             with _LiveAppServer(app) as srv:
                 status, health = _http_json(f"{srv.base_url}/api/health")
                 self.assertEqual(status, 200)
@@ -260,6 +264,7 @@ class TestDbLoggerAPI(unittest.TestCase):
                 status, share = _http_json(
                     f"{srv.base_url}/api/shares",
                     method="POST",
+                    headers=TEST_INGEST_HEADERS,
                     payload={
                         "miner_address": VALID_MINER,
                         "worker_name": "laptop-m4",
@@ -274,6 +279,7 @@ class TestDbLoggerAPI(unittest.TestCase):
                 status, blk = _http_json(
                     f"{srv.base_url}/api/blocks",
                     method="POST",
+                    headers=TEST_INGEST_HEADERS,
                     payload={
                         "height": block_height,
                         "hash": "0" * 63 + "a",
@@ -297,6 +303,7 @@ class TestDbLoggerAPI(unittest.TestCase):
                 status, tip = _http_json(
                     f"{srv.base_url}/api/tip",
                     method="POST",
+                    headers=TEST_INGEST_HEADERS,
                     payload={"tip_height": block_height + 25_920},
                 )
                 self.assertEqual(status, 200)
@@ -307,34 +314,49 @@ class TestDbLoggerAPI(unittest.TestCase):
                 self.assertEqual(matured["blocks"][0]["blocks_until_mature"], 0)
 
     def test_ingest_token_enforcement(self) -> None:
-        prev = os.environ.get("ARC_POOL_INGEST_TOKEN")
-        os.environ["ARC_POOL_INGEST_TOKEN"] = "super-secret-ingest-token"
-        try:
-            with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory() as tmp:
+            with patch.dict(os.environ, {"ARC_POOL_INGEST_TOKEN": "super-secret-ingest-token"}):
                 app = create_app(Path(tmp) / "auth_pool.db")
-                with _LiveAppServer(app) as srv:
-                    status, _ = _http_json(f"{srv.base_url}/api/stats")
-                    self.assertEqual(status, 200)
+            with _LiveAppServer(app) as srv:
+                status, _ = _http_json(f"{srv.base_url}/api/stats")
+                self.assertEqual(status, 200)
 
-                    unauth_status, _ = _http_json(
-                        f"{srv.base_url}/api/shares",
-                        method="POST",
-                        payload={"miner_address": VALID_MINER, "worker_name": "rig1", "difficulty": 1024},
-                    )
-                    self.assertEqual(unauth_status, 401)
+                unauth_status, _ = _http_json(
+                    f"{srv.base_url}/api/shares",
+                    method="POST",
+                    payload={"miner_address": VALID_MINER, "worker_name": "rig1", "difficulty": 1024},
+                )
+                self.assertEqual(unauth_status, 401)
 
-                    auth_status, _ = _http_json(
-                        f"{srv.base_url}/api/shares",
-                        method="POST",
-                        headers={"Authorization": "Bearer super-secret-ingest-token"},
-                        payload={"miner_address": VALID_MINER, "worker_name": "rig1", "difficulty": 1024},
-                    )
-                    self.assertEqual(auth_status, 201)
-        finally:
-            if prev is None:
-                os.environ.pop("ARC_POOL_INGEST_TOKEN", None)
-            else:
-                os.environ["ARC_POOL_INGEST_TOKEN"] = prev
+                auth_status, _ = _http_json(
+                    f"{srv.base_url}/api/shares",
+                    method="POST",
+                    headers={"Authorization": "Bearer super-secret-ingest-token"},
+                    payload={"miner_address": VALID_MINER, "worker_name": "rig1", "difficulty": 1024},
+                )
+                self.assertEqual(auth_status, 201)
+
+    def test_ingest_endpoints_fail_closed_without_configured_token(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            with patch.dict(os.environ, {"ARC_POOL_INGEST_TOKEN": "   "}):
+                app = create_app(Path(tmp) / "unconfigured_auth_pool.db")
+            with _LiveAppServer(app) as srv:
+                status, _ = _http_json(f"{srv.base_url}/api/stats")
+                self.assertEqual(status, 200)
+
+                post_status, body = _http_json(
+                    f"{srv.base_url}/api/shares",
+                    method="POST",
+                    payload={"miner_address": VALID_MINER, "worker_name": "rig1", "difficulty": 1024},
+                )
+                self.assertEqual(post_status, 503)
+                self.assertIn("not configured", body["detail"].lower())
+
+    def test_cors_rejects_wildcard_origin(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            with patch.dict(os.environ, {"ARC_POOL_CORS_ORIGINS": "*"}):
+                with self.assertRaisesRegex(ValueError, "wildcard"):
+                    create_app(Path(tmp) / "wildcard_cors_pool.db")
 
 
 if __name__ == "__main__":
