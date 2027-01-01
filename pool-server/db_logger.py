@@ -23,6 +23,7 @@ from typing import Any
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
+from fee_policy import fee_report
 from pydantic import BaseModel, Field, field_validator
 from ratum_adapter import fetch_ratum_prime_stats
 from xbt_pow import (
@@ -448,8 +449,7 @@ class PoolDatabase:
                     "blocks_mined": len(blocks),
                     "trailing_window_seconds": TRAILING_WINDOW_SECONDS,
                     "datum_endpoint": f"{os.getenv('ARC_POOL_DATUM_HOST', 'datum.arcxbt.com')}:{os.getenv('ARC_POOL_DATUM_PORT', '23335')}",
-                    "pool_fee_percent": float(os.getenv("ARC_POOL_FEE_PERCENT", "1.0")),
-                    "charity_split_percent": float(os.getenv("ARC_POOL_CHARITY_PERCENT", "0")),
+                    **fee_report(),
                 },
                 "workers": workers,
                 "blocks": blocks,

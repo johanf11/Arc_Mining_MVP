@@ -16,12 +16,16 @@ Lightsail firewall (IPv4) to open:
   80/tcp    Let's Encrypt HTTP-01
   443/tcp   api.pool.arcxbt.com HTTPS
   23335/tcp DATUM pool
+  23334/tcp hosted Stratum arc-standard
   8333/tcp  Knots P2P (optional but recommended)
 
 Never open:
   8332  Knots RPC
   8080  telemetry API
-  7153  ratum-prime stats
+  7153  public ratum-prime stats
+  23336 hosted DATUM
+  7155  hosted ratum-prime stats
+  23337 knots-filtered Stratum (later phase)
 EOF
 }
 
@@ -64,8 +68,10 @@ if [[ -z "$LE_EMAIL" || "$LE_EMAIL" == REPLACE_WITH_* ]]; then
   exit 1
 fi
 
-export PAYOUT_ADDRESS CHARITY_ADDRESS API_DOMAIN LE_EMAIL DATUM_DOMAIN
-export ARC_POOL_CORS_ORIGINS ARC_POOL_INGEST_TOKEN ARC_POOL_FEE_BPS
+export PAYOUT_ADDRESS CHARITY_ADDRESS API_DOMAIN LE_EMAIL DATUM_DOMAIN STRATUM_DOMAIN
+export ARC_POOL_CORS_ORIGINS ARC_POOL_INGEST_TOKEN
+export LAUNCH_DATE LAUNCH_MONTH_DAYS LAUNCH_DATUM_FEE_BPS LAUNCH_HOSTED_STRATUM_FEE_BPS
+export DATUM_FEE_BPS HOSTED_STRATUM_FEE_BPS
 export DRY_RUN
 
 args=()
@@ -74,7 +80,7 @@ if [[ "$DRY_RUN" == "true" ]]; then
 fi
 
 echo "[provision-lightsail] Using env file ${ENV_FILE}"
-echo "[provision-lightsail] Lightsail firewall must allow 22, 80, 443, 23335 (and optionally 8333)."
-echo "[provision-lightsail] Keep 8332, 8080, and 7153 closed."
+echo "[provision-lightsail] Lightsail firewall must allow 22, 80, 443, 23335, 23334 (and optionally 8333)."
+echo "[provision-lightsail] Keep 8332, 8080, 7153, 23336, 7155, and 23337 closed."
 
 exec bash "${SCRIPT_DIR}/setup-pool.sh" "${args[@]}"

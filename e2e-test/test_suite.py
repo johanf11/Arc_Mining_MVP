@@ -25,6 +25,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT / "pool-server"))
 
 from db_logger import create_app
+from fee_policy import fee_report
 from ratum_adapter import adapt_ratum_prime_stats
 from xbt_pow import (
     COINBASE_MATURITY_BLOCKS,
@@ -172,7 +173,8 @@ class TestXbtPowAndMaturity(unittest.TestCase):
         self.assertEqual(adapted["workers"][0]["worker_name"], "m4-macbook")
         self.assertEqual(adapted["blocks"][0]["maturity_block_height"], 980_120 + 25_920)
         self.assertFalse(adapted["blocks"][0]["matured_status"])
-        self.assertAlmostEqual(adapted["pool"]["pool_fee_percent"], 1.0)
+        self.assertAlmostEqual(adapted["pool"]["datum_fee_percent"], 0.0)
+        self.assertAlmostEqual(adapted["pool"]["hosted_stratum_fee_percent"], 1.0)
         self.assertAlmostEqual(adapted["pool"]["charity_split_percent"], 0.0)
 
     def test_ratum_prime_live_stats_schema(self) -> None:
@@ -206,10 +208,44 @@ class TestXbtPowAndMaturity(unittest.TestCase):
         self.assertEqual(adapted["network"]["current_tip_height"], 980_250)
         self.assertEqual(adapted["pool"]["active_workers"], 1)
         self.assertAlmostEqual(adapted["pool"]["total_hashrate_ths"], 95.5, places=2)
-        self.assertAlmostEqual(adapted["pool"]["pool_fee_percent"], 1.0)
+        self.assertEqual(adapted["pool"]["fee_schedule"]["current_phase"], "launch_month")
+        self.assertEqual(adapted["pool"]["fee_schedule"]["datum"]["upcoming_bps"], 100)
+        self.assertEqual(adapted["pool"]["fee_schedule"]["hosted_stratum"]["upcoming_bps"], 150)
         self.assertEqual(adapted["blocks"][0]["hash"], "0" * 63 + "b")
         self.assertEqual(adapted["blocks"][0]["miner_address"], VALID_MINER)
         self.assertAlmostEqual(adapted["blocks"][0]["reward_xbt"], 3.1285, places=4)
+
+    def test_fee_schedule_switches_after_launch_month(self) -> None:
+        from datetime import UTC, datetime
+
+        schedule = {
+            "launch_date": "2027-01-01T00:00:00Z",
+            "launch_month_days": 30,
+            "phases": [
+                {
+                    "id": "launch_month",
+                    "starts": "2027-01-01T00:00:00Z",
+                    "datum_fee_bps": 0,
+                    "hosted_stratum_fee_bps": 100,
+                },
+                {
+                    "id": "standard",
+                    "starts": "2027-01-31T00:00:00Z",
+                    "datum_fee_bps": 100,
+                    "hosted_stratum_fee_bps": 150,
+                },
+            ],
+        }
+        launch = fee_report(now=datetime(2027, 1, 15, tzinfo=UTC), schedule=schedule)
+        self.assertEqual(launch["fee_schedule"]["current_phase"], "launch_month")
+        self.assertEqual(launch["datum_fee_bps"], 0)
+        self.assertEqual(launch["hosted_stratum_fee_bps"], 100)
+        self.assertEqual(launch["fee_schedule"]["datum"]["upcoming_bps"], 100)
+        later = fee_report(now=datetime(2027, 2, 1, tzinfo=UTC), schedule=schedule)
+        self.assertEqual(later["fee_schedule"]["current_phase"], "standard")
+        self.assertEqual(later["datum_fee_bps"], 100)
+        self.assertEqual(later["hosted_stratum_fee_bps"], 150)
+        self.assertIsNone(later["fee_schedule"]["upcoming_phase"])
 
 
 class TestDbLoggerAPI(unittest.TestCase):

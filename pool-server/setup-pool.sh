@@ -26,6 +26,10 @@ DATUM_PORT="${DATUM_PORT:-23335}"
 RPC_PORT="${RPC_PORT:-8332}"
 API_PORT="${API_PORT:-8080}"
 STATS_PORT="${STATS_PORT:-7153}"
+HOSTED_DATUM_PORT="${HOSTED_DATUM_PORT:-23336}"
+HOSTED_STATS_PORT="${HOSTED_STATS_PORT:-7155}"
+STRATUM_PORT="${STRATUM_PORT:-23334}"
+STRATUM_FILTERED_PORT="${STRATUM_FILTERED_PORT:-23337}"
 SSH_PORT="${SSH_PORT:-22}"
 ENABLE_UFW="${ENABLE_UFW:-true}"
 ENABLE_P2P="${ENABLE_P2P:-true}"
@@ -34,10 +38,18 @@ CHARITY_ADDRESS="${CHARITY_ADDRESS:-}"
 API_DOMAIN="${API_DOMAIN:-api.pool.arcxbt.com}"
 LE_EMAIL="${LE_EMAIL:-}"
 DATUM_DOMAIN="${DATUM_DOMAIN:-datum.arcxbt.com}"
+STRATUM_DOMAIN="${STRATUM_DOMAIN:-stratum.arcxbt.com}"
 ARC_POOL_CORS_ORIGINS="${ARC_POOL_CORS_ORIGINS:-https://pool.arcxbt.com,https://pool-server.vercel.app}"
 ARC_POOL_INGEST_TOKEN="${ARC_POOL_INGEST_TOKEN:-}"
-ARC_POOL_FEE_BPS="${ARC_POOL_FEE_BPS:-100}"
+LAUNCH_DATE="${LAUNCH_DATE:-}"
+LAUNCH_MONTH_DAYS="${LAUNCH_MONTH_DAYS:-30}"
+LAUNCH_DATUM_FEE_BPS="${LAUNCH_DATUM_FEE_BPS:-0}"
+LAUNCH_HOSTED_STRATUM_FEE_BPS="${LAUNCH_HOSTED_STRATUM_FEE_BPS:-100}"
+DATUM_FEE_BPS="${DATUM_FEE_BPS:-100}"
+HOSTED_STRATUM_FEE_BPS="${HOSTED_STRATUM_FEE_BPS:-150}"
 SKIP_CADDY="${SKIP_CADDY:-false}"
+RATUM_GATEWAY_SHA256_X86_64="e55e92502fba17923023dd9550c8fa601d1680b4fc233035465765587eb71c15"
+RATUM_GATEWAY_SHA256_AARCH64="281b3b111ac6958530cad507fb3b6ef6d61621bf68225778a1d6c4d776d45d98"
 
 log()  { printf '[setup-pool] %s\n' "$*"; }
 warn() { printf '[setup-pool][WARN] %s\n' "$*" >&2; }
@@ -129,7 +141,7 @@ create_service_user() {
     log "Creating unprivileged service user '$POOL_USER'..."
     run_cmd useradd --system --create-home --shell /usr/sbin/nologin "$POOL_USER"
   fi
-  run_cmd mkdir -p "$DATA_DIR/knots" "$DATA_DIR/ratum" "$DATA_DIR/db" "$CONFIG_DIR" /opt/arc-pool
+  run_cmd mkdir -p "$DATA_DIR/knots" "$DATA_DIR/ratum" "$DATA_DIR/ratum-hosted" "$DATA_DIR/gateway-standard" "$DATA_DIR/db" "$CONFIG_DIR" /opt/arc-pool
   run_cmd chown -R "$POOL_USER:$POOL_USER" "$DATA_DIR" /opt/arc-pool
   run_cmd chmod 750 "$DATA_DIR" "$CONFIG_DIR"
 }
@@ -260,16 +272,60 @@ install_rust_and_ratum() {
   sha256sum /usr/local/bin/ratum-prime | tee /opt/arc-pool/ratum-prime.sha256
 }
 
+install_ratum_gateway() {
+  if [[ -x /usr/local/bin/ratum-gateway ]] && /usr/local/bin/ratum-gateway --version 2>/dev/null | grep -q "${RATUM_VERSION}"; then
+    log "ratum-gateway ${RATUM_VERSION} already installed."
+    return 0
+  fi
+  local arch filename expected
+  arch="$(uname -m)"
+  case "$arch" in
+    x86_64|amd64)
+      filename="ratum-gateway-${RATUM_VERSION}-x86_64-linux-musl.tar.gz"
+      expected="$RATUM_GATEWAY_SHA256_X86_64"
+      ;;
+    aarch64|arm64)
+      filename="ratum-gateway-${RATUM_VERSION}-aarch64-linux-musl.tar.gz"
+      expected="$RATUM_GATEWAY_SHA256_AARCH64"
+      ;;
+    *)
+      err "Unsupported architecture for ratum-gateway: ${arch}"
+      ;;
+  esac
+  if [[ "$DRY_RUN" == "true" ]]; then
+    log "[DRY-RUN] Would download, SHA256-verify, and install ${filename}"
+    return 0
+  fi
+  local tmp
+  tmp="$(mktemp -d)"
+  curl -fsSL "https://github.com/iohzrd/ratum/releases/download/v${RATUM_VERSION}/${filename}" -o "${tmp}/${filename}"
+  local actual
+  actual="$(sha256sum "${tmp}/${filename}" | awk '{print $1}')"
+  [[ "$actual" == "$expected" ]] || err "SHA-256 mismatch for ${filename}: ${actual}"
+  tar -tzf "${tmp}/${filename}" | awk '/^\// || /(^|\/)\.\.(\/|$)/ {bad=1} END{exit bad ? 0 : 1}' \
+    && err "Refusing gateway archive with absolute or .. paths"
+  tar -xzf "${tmp}/${filename}" -C "$tmp"
+  local found
+  found="$(find "$tmp" -type f -name ratum-gateway | head -n 1)"
+  [[ -n "$found" ]] || err "ratum-gateway binary missing from ${filename}"
+  install -m 0755 "$found" /usr/local/bin/ratum-gateway
+  rm -rf "$tmp"
+  log "Installed ratum-gateway ${RATUM_VERSION}"
+}
+
 install_db_logger() {
   log "Installing telemetry API (db_logger.py + ratum_adapter.py)..."
   if [[ "$DRY_RUN" == "true" ]]; then
-    log "[DRY-RUN] Would copy db_logger.py xbt_pow.py ratum_adapter.py requirements.txt into /opt/arc-pool"
+    log "[DRY-RUN] Would copy telemetry modules, fee_policy.py, and helper scripts into /opt/arc-pool"
     return 0
   fi
-  cp -f "$SCRIPT_DIR/db_logger.py" "$SCRIPT_DIR/xbt_pow.py" "$SCRIPT_DIR/ratum_adapter.py" "$SCRIPT_DIR/requirements.txt" /opt/arc-pool/
+  cp -f "$SCRIPT_DIR/db_logger.py" "$SCRIPT_DIR/xbt_pow.py" "$SCRIPT_DIR/ratum_adapter.py" \
+    "$SCRIPT_DIR/fee_policy.py" "$SCRIPT_DIR/write-fee-schedule.py" "$SCRIPT_DIR/requirements.txt" /opt/arc-pool/
   install -m 0755 "$SCRIPT_DIR/wait-for-knots-rpc.sh" /opt/arc-pool/wait-for-knots-rpc.sh
+  install -m 0755 "$SCRIPT_DIR/wait-for-hosted-prime.sh" /opt/arc-pool/wait-for-hosted-prime.sh
   install -m 0755 "$SCRIPT_DIR/print-pool-pubkey.sh" /opt/arc-pool/print-pool-pubkey.sh
   install -m 0755 "$SCRIPT_DIR/health-check.sh" /opt/arc-pool/health-check.sh
+  install -m 0755 "$SCRIPT_DIR/refresh-fees.sh" /opt/arc-pool/refresh-fees.sh
   python3 -m venv /opt/arc-pool/venv
   /opt/arc-pool/venv/bin/pip install --quiet --upgrade pip
   /opt/arc-pool/venv/bin/pip install --quiet -r /opt/arc-pool/requirements.txt
@@ -278,9 +334,17 @@ install_db_logger() {
 
 write_runtime_configs() {
   if [[ "$DRY_RUN" == "true" ]]; then
-    log "[DRY-RUN] Would write ${CONFIG_DIR}/{ratum.toml,ratum-prime.env,db-logger.env,caddy.env}"
+    log "[DRY-RUN] Would write fee-schedule.json, both ratum configs, gateway-arc-standard.json, and env files"
     return 0
   fi
+
+  export LAUNCH_DATE LAUNCH_MONTH_DAYS LAUNCH_DATUM_FEE_BPS LAUNCH_HOSTED_STRATUM_FEE_BPS
+  export DATUM_FEE_BPS HOSTED_STRATUM_FEE_BPS
+  export ARC_FEE_SCHEDULE_PATH="$CONFIG_DIR/fee-schedule.json"
+  /opt/arc-pool/venv/bin/python /opt/arc-pool/write-fee-schedule.py
+  local datum_bps hosted_bps
+  datum_bps="$(/opt/arc-pool/venv/bin/python /opt/arc-pool/fee_policy.py datum-bps)"
+  hosted_bps="$(/opt/arc-pool/venv/bin/python /opt/arc-pool/fee_policy.py hosted-bps)"
 
   if [[ -z "$ARC_POOL_INGEST_TOKEN" ]]; then
     if [[ -f "$CONFIG_DIR/db-logger.env" ]] && grep -q '^ARC_POOL_INGEST_TOKEN=.\+' "$CONFIG_DIR/db-logger.env"; then
@@ -298,9 +362,17 @@ ARC_POOL_INGEST_TOKEN=${ARC_POOL_INGEST_TOKEN}
 ARC_POOL_CORS_ORIGINS=${ARC_POOL_CORS_ORIGINS}
 ARC_POOL_DATUM_HOST=${DATUM_DOMAIN}
 ARC_POOL_DATUM_PORT=${DATUM_PORT}
-ARC_POOL_FEE_PERCENT=1.0
+ARC_POOL_STRATUM_HOST=${STRATUM_DOMAIN}
+ARC_POOL_STRATUM_PORT=${STRATUM_PORT}
+ARC_POOL_STRATUM_FILTERED_PORT=${STRATUM_FILTERED_PORT}
+ARC_FEE_SCHEDULE_PATH=${CONFIG_DIR}/fee-schedule.json
+LAUNCH_DATE=${LAUNCH_DATE}
+LAUNCH_MONTH_DAYS=${LAUNCH_MONTH_DAYS}
+DATUM_FEE_BPS=${DATUM_FEE_BPS}
+HOSTED_STRATUM_FEE_BPS=${HOSTED_STRATUM_FEE_BPS}
 ARC_POOL_CHARITY_PERCENT=0
 RATUM_PRIME_STATS_URL=http://127.0.0.1:${STATS_PORT}
+RATUM_PRIME_HOSTED_STATS_URL=http://127.0.0.1:${HOSTED_STATS_PORT}
 EOF
   chmod 640 "$CONFIG_DIR/db-logger.env"
   chown root:"$POOL_USER" "$CONFIG_DIR/db-logger.env"
@@ -312,7 +384,7 @@ data-dir = "${DATA_DIR}/ratum"
 rpc = "http://127.0.0.1:${RPC_PORT}"
 rpc-cookie = "${DATA_DIR}/knots/.cookie"
 payout-address = "${PAYOUT_ADDRESS}"
-fee-bps = ${ARC_POOL_FEE_BPS}
+fee-bps = ${datum_bps}
 require-v3 = true
 max-connections = 1024
 max-connections-per-ip = 32
@@ -321,6 +393,23 @@ motd = "Arc Mining Pool (XBT Blake2b-256 DATUM)"
 EOF
   chmod 640 "$CONFIG_DIR/ratum.toml"
   chown root:"$POOL_USER" "$CONFIG_DIR/ratum.toml"
+
+  cat > "$CONFIG_DIR/ratum-hosted.toml" <<EOF
+listen = "127.0.0.1:${HOSTED_DATUM_PORT}"
+stats-listen = "127.0.0.1:${HOSTED_STATS_PORT}"
+data-dir = "${DATA_DIR}/ratum-hosted"
+rpc = "http://127.0.0.1:${RPC_PORT}"
+rpc-cookie = "${DATA_DIR}/knots/.cookie"
+payout-address = "${PAYOUT_ADDRESS}"
+fee-bps = ${hosted_bps}
+require-v3 = true
+max-connections = 256
+max-connections-per-ip = 32
+coinbase-tag = "/ArcXBT-HOSTED/"
+motd = "Arc Mining Pool hosted Stratum (Arc-built template)"
+EOF
+  chmod 640 "$CONFIG_DIR/ratum-hosted.toml"
+  chown root:"$POOL_USER" "$CONFIG_DIR/ratum-hosted.toml"
 
   cat > "$CONFIG_DIR/ratum-prime.env" <<EOF
 RUST_LOG=info
@@ -382,26 +471,35 @@ configure_ufw() {
   run_cmd ufw allow 80/tcp comment "ACME HTTP-01"
   run_cmd ufw allow 443/tcp comment "Telemetry API HTTPS"
   run_cmd ufw allow "${DATUM_PORT}/tcp" comment "DATUM pool"
+  run_cmd ufw allow "${STRATUM_PORT}/tcp" comment "Hosted Stratum arc-standard"
   if [[ "$ENABLE_P2P" == "true" ]]; then
     run_cmd ufw allow 8333/tcp comment "Knots P2P"
   fi
   run_cmd ufw deny "${RPC_PORT}/tcp" comment "Block Knots RPC"
   run_cmd ufw deny "${API_PORT}/tcp" comment "Block raw telemetry API"
   run_cmd ufw deny "${STATS_PORT}/tcp" comment "Block ratum-prime stats"
+  run_cmd ufw deny "${HOSTED_DATUM_PORT}/tcp" comment "Block hosted DATUM"
+  run_cmd ufw deny "${HOSTED_STATS_PORT}/tcp" comment "Block hosted stats"
+  run_cmd ufw deny "${STRATUM_FILTERED_PORT}/tcp" comment "knots-filtered reserved"
   run_cmd ufw --force enable
 }
 
 install_systemd_units() {
   log "Installing systemd units..."
   if [[ "$DRY_RUN" == "true" ]]; then
-    log "[DRY-RUN] Would install arc-knots, arc-ratum-prime, arc-db-logger units"
+    log "[DRY-RUN] Would install Knots, dual ratum-prime, hosted gateway, fee-refresh timer, and API units"
     return 0
   fi
   install -m 0644 "$SCRIPT_DIR/systemd/arc-knots.service" /etc/systemd/system/arc-knots.service
   install -m 0644 "$SCRIPT_DIR/systemd/arc-ratum-prime.service" /etc/systemd/system/arc-ratum-prime.service
+  install -m 0644 "$SCRIPT_DIR/systemd/arc-ratum-prime-hosted.service" /etc/systemd/system/arc-ratum-prime-hosted.service
+  install -m 0644 "$SCRIPT_DIR/systemd/arc-gateway-standard.service" /etc/systemd/system/arc-gateway-standard.service
   install -m 0644 "$SCRIPT_DIR/systemd/arc-db-logger.service" /etc/systemd/system/arc-db-logger.service
+  install -m 0644 "$SCRIPT_DIR/systemd/arc-fee-refresh.service" /etc/systemd/system/arc-fee-refresh.service
+  install -m 0644 "$SCRIPT_DIR/systemd/arc-fee-refresh.timer" /etc/systemd/system/arc-fee-refresh.timer
   systemctl daemon-reload
-  systemctl enable arc-knots.service arc-db-logger.service
+  systemctl enable arc-knots.service arc-db-logger.service arc-fee-refresh.timer
+  systemctl start arc-fee-refresh.timer
   systemctl restart arc-db-logger.service
   systemctl restart arc-knots.service
 }
@@ -427,22 +525,76 @@ start_pool_if_ready() {
   if [[ -n "$CHARITY_ADDRESS" && "$CHARITY_ADDRESS" != REPLACE_WITH_* ]]; then
     validate_address "$CHARITY_ADDRESS" || err "CHARITY_ADDRESS is not a valid mainnet address"
   fi
-  if [[ "$ARC_POOL_FEE_BPS" != "100" ]]; then
-    err "ARC_POOL_FEE_BPS must be 100 (1.00%) for this launch"
-  fi
-
-  systemctl enable arc-ratum-prime.service
+  systemctl enable arc-ratum-prime.service arc-ratum-prime-hosted.service
   if /opt/arc-pool/wait-for-knots-rpc.sh; then
+    /opt/arc-pool/refresh-fees.sh || true
     systemctl restart arc-ratum-prime.service
+    systemctl restart arc-ratum-prime-hosted.service
     sleep 2
     if [[ -f "${DATA_DIR}/ratum/ratum-prime.key" ]]; then
-      log "Pool pubkey (copy into the installer after review):"
+      log "Public DATUM pool pubkey (copy into the installer after review):"
       /opt/arc-pool/print-pool-pubkey.sh || true
       warn "Back up ${DATA_DIR}/ratum/ratum-prime.key offline. Losing it changes the pinned pubkey."
     fi
+    write_hosted_gateway_config
+    if [[ -f "$CONFIG_DIR/gateway-arc-standard.json" ]]; then
+      systemctl enable arc-gateway-standard.service
+      systemctl restart arc-gateway-standard.service || warn "Hosted gateway did not start yet; Knots may still be in IBD."
+    fi
   else
-    warn "Knots RPC not ready yet; enable arc-ratum-prime and start it after IBD/RPC is up."
+    warn "Knots RPC not ready yet; enable pool units and start them after IBD/RPC is up."
   fi
+}
+
+write_hosted_gateway_config() {
+  local pubkey=""
+  if [[ -f "${DATA_DIR}/ratum-hosted/ratum-prime.key" ]]; then
+    pubkey="$(RATUM_PRIME_STATS_URL="http://127.0.0.1:${HOSTED_STATS_PORT}/stats.json" /opt/arc-pool/print-pool-pubkey.sh "${DATA_DIR}/ratum-hosted/ratum-prime.key" | head -n 1)"
+  fi
+  if [[ ! "$pubkey" =~ ^[0-9a-fA-F]{128}$ ]]; then
+    warn "Hosted pool pubkey not ready; gateway config not written yet."
+    return 0
+  fi
+  cat > "$CONFIG_DIR/gateway-arc-standard.json" <<EOF
+{
+  "bitcoind": {
+    "rpcurl": "http://127.0.0.1:${RPC_PORT}",
+    "rpccookiefile": "${DATA_DIR}/knots/.cookie",
+    "work_update_seconds": 40,
+    "notify_fallback": true
+  },
+  "stratum": {
+    "listen_addr": "0.0.0.0",
+    "listen_port": ${STRATUM_PORT},
+    "max_clients": 256,
+    "max_clients_per_thread": 64,
+    "max_threads": 4,
+    "vardiff_min": 16384,
+    "require_address_username": true
+  },
+  "mining": {
+    "pool_address": "${PAYOUT_ADDRESS}",
+    "coinbase_tag_secondary": "Arc-built template"
+  },
+  "datum": {
+    "pool_host": "127.0.0.1",
+    "pool_port": ${HOSTED_DATUM_PORT},
+    "pool_pubkey": "${pubkey}",
+    "pooled_mining_only": true,
+    "protocol_v3": true
+  },
+  "api": {
+    "listen_addr": "127.0.0.1",
+    "listen_port": 7152,
+    "miner_listen_addr": "127.0.0.1",
+    "miner_listen_port": 8000,
+    "modify_conf": false
+  }
+}
+EOF
+  chmod 640 "$CONFIG_DIR/gateway-arc-standard.json"
+  chown root:"$POOL_USER" "$CONFIG_DIR/gateway-arc-standard.json"
+  log "Wrote arc-standard hosted gateway config (knots-filtered stays later-phase)."
 }
 
 main() {
@@ -453,6 +605,7 @@ main() {
   install_knots
   configure_knots_conf
   install_rust_and_ratum
+  install_ratum_gateway
   install_db_logger
   write_runtime_configs
   configure_ufw
@@ -461,6 +614,8 @@ main() {
   start_pool_if_ready
   log "Pool server provisioning complete."
   log "  DATUM TCP ingress : 0.0.0.0:${DATUM_PORT}"
+  log "  Hosted Stratum    : 0.0.0.0:${STRATUM_PORT} (arc-standard, Arc-built template)"
+  log "  knots-filtered    : reserved :${STRATUM_FILTERED_PORT}, needs a second Knots node"
   log "  Knots JSON-RPC    : 127.0.0.1:${RPC_PORT} (loopback only)"
   log "  Telemetry REST API: http://127.0.0.1:${API_PORT}/api/stats"
   log "  ratum-prime stats : 127.0.0.1:${STATS_PORT} (loopback only)"

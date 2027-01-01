@@ -17,6 +17,7 @@ import time
 import urllib.request
 from typing import Any
 
+from fee_policy import fee_report
 from xbt_pow import (
     BLOCK_MAX_WEIGHT,
     COINBASE_MATURITY_ACTIVATION_HEIGHT,
@@ -67,7 +68,6 @@ def adapt_ratum_prime_stats(
     """
     now_ts = time.time()
     network_obj = raw_stats.get("network") if isinstance(raw_stats.get("network"), dict) else {}
-    pool_obj = raw_stats.get("pool") if isinstance(raw_stats.get("pool"), dict) else {}
     window_obj = raw_stats.get("window") if isinstance(raw_stats.get("window"), dict) else {}
     hashrate_obj = raw_stats.get("hashrate") if isinstance(raw_stats.get("hashrate"), dict) else {}
     blocks_obj = raw_stats.get("blocks") if isinstance(raw_stats.get("blocks"), dict) else {}
@@ -280,12 +280,7 @@ def adapt_ratum_prime_stats(
             "blocks_mined": len(blocks),
             "trailing_window_seconds": int(os.getenv("ARC_POOL_HASHRATE_WINDOW_SEC", "600")),
             "datum_endpoint": f"{os.getenv('ARC_POOL_DATUM_HOST', 'datum.arcxbt.com')}:{os.getenv('ARC_POOL_DATUM_PORT', '23335')}",
-            "pool_fee_percent": (
-                float(pool_obj["fee_bps"]) / 100.0
-                if pool_obj.get("fee_bps") is not None
-                else float(os.getenv("ARC_POOL_FEE_PERCENT", "1.0"))
-            ),
-            "charity_split_percent": float(os.getenv("ARC_POOL_CHARITY_PERCENT", "0")),
+            **fee_report(),
         },
         "workers": workers,
         "blocks": blocks,
@@ -298,6 +293,7 @@ def fetch_ratum_prime_stats(
     timeout: float = 3.0,
     *,
     allow_legacy_xbt: bool = False,
+    merge_hosted: bool = True,
 ) -> dict[str, Any]:
     """Fetch `/stats.json` (and optionally `/block.json`) from a `ratum-prime` instance."""
     clean_base = base_url.rstrip("/")
@@ -310,9 +306,53 @@ def fetch_ratum_prime_stats(
     # already listed on `/stats.json` under `blocks.recent`.
     raw_blocks = None
 
-    return adapt_ratum_prime_stats(
+    adapted = adapt_ratum_prime_stats(
         raw_stats,
         raw_blocks=raw_blocks,
         miner_address=miner_address,
         allow_legacy_xbt=allow_legacy_xbt,
     )
+    hosted_url = os.getenv("RATUM_PRIME_HOSTED_STATS_URL", "").strip()
+    if merge_hosted and hosted_url:
+        try:
+            hosted = fetch_ratum_prime_stats(
+                hosted_url,
+                miner_address=miner_address,
+                timeout=timeout,
+                allow_legacy_xbt=allow_legacy_xbt,
+                merge_hosted=False,
+            )
+            adapted = merge_path_stats(adapted, hosted)
+        except (OSError, ValueError, json.JSONDecodeError):
+            adapted["pool"]["hosted_stats_available"] = False
+    return adapted
+
+
+def merge_path_stats(datum: dict[str, Any], hosted: dict[str, Any]) -> dict[str, Any]:
+    """Combine public DATUM and hosted-Stratum ratum-prime snapshots."""
+    merged = dict(datum)
+    pool = dict(datum.get("pool") or {})
+    hosted_pool = hosted.get("pool") or {}
+    pool["total_hashrate_hs"] = round(
+        float(pool.get("total_hashrate_hs") or 0) + float(hosted_pool.get("total_hashrate_hs") or 0),
+        2,
+    )
+    pool["total_hashrate_ths"] = round(pool["total_hashrate_hs"] / 1e12, 6)
+    pool["valid_shares_10m"] = int(pool.get("valid_shares_10m") or 0) + int(
+        hosted_pool.get("valid_shares_10m") or 0
+    )
+    pool["invalid_shares_10m"] = int(pool.get("invalid_shares_10m") or 0) + int(
+        hosted_pool.get("invalid_shares_10m") or 0
+    )
+    workers = list(datum.get("workers") or []) + list(hosted.get("workers") or [])
+    pool["active_workers"] = len(workers)
+    blocks = list(datum.get("blocks") or []) + list(hosted.get("blocks") or [])
+    blocks.sort(key=lambda b: int(b.get("height") or 0), reverse=True)
+    pool["blocks_mined"] = len(blocks)
+    pool["hosted_stats_available"] = True
+    pool["hosted_stratum_fee_percent"] = fee_report()["hosted_stratum_fee_percent"]
+    merged["pool"] = pool
+    merged["workers"] = workers
+    merged["blocks"] = blocks
+    merged["source"] = "ratum-prime+hosted"
+    return merged

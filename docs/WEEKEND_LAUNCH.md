@@ -8,6 +8,24 @@ Do **not** merge the launch PR until you have reviewed it. Do **not** paste priv
 
 Time estimates are wall-clock, including waiting.
 
+## Fee schedule
+
+Launch month is the first 30 days after `LAUNCH_DATE`:
+
+- DATUM miners: **0%**
+- Hosted Stratum: **1.00%**
+
+After launch month:
+
+- DATUM: **1.00%** by default (`DATUM_FEE_BPS=100`; you can change this later)
+- Hosted Stratum: **1.50%**
+
+The switch is automatic from `/etc/arc-pool/fee-schedule.json`. `/api/stats` reports current and upcoming fees per path.
+
+Hosted Stratum is an on-ramp/fallback. Comparable XBT pools do the same: CONVOY charges 1% DATUM and 2% Stratum failover; Lazarus moved DATUM from 0% to 0.5% and prices Stratum punitively.
+
+Charity stays optional and separate. It is not added on top of these fees.
+
 ---
 
 ## 0. Before you start (15–30 min)
@@ -19,8 +37,7 @@ Have these ready:
 - Access to the Vercel project that serves `pool.arcxbt.com`
 - A **public** mainnet receiving address you control (`bc1q...`, `bc1p...`, `1...`, or `3...`) for pool fee payouts
 - An email address for Let's Encrypt
-
-Charity is optional and separate. Leave `CHARITY_ADDRESS` blank unless you have decided on a public charity address. Charity is **not** added on top of the 1.00% pool fee.
+- The calendar date you want as `LAUNCH_DATE` (the 30-day clock starts then)
 
 ---
 
@@ -38,7 +55,6 @@ Charity is optional and separate. Leave `CHARITY_ADDRESS` blank unless you have 
 SSH in (Lightsail browser SSH is fine):
 
 ```bash
-# from the Lightsail console: Connect using SSH
 whoami
 # expected: ubuntu
 sudo -n true && echo ROOT_OK
@@ -56,9 +72,12 @@ Instance → Networking → IPv4 Firewall. Allow only:
 | 80/tcp | Let's Encrypt |
 | 443/tcp | `https://api.pool.arcxbt.com` |
 | 23335/tcp | DATUM pool |
+| 23334/tcp | Hosted Stratum `arc-standard` |
 | 8333/tcp | Knots P2P (recommended) |
 
-Do **not** open 8332, 8080, or 7153.
+Do **not** open 8332, 8080, 7153, 23336, 7155, or 23337.
+
+`knots-filtered` is reserved for a later phase. One Knots node cannot serve two mempool policies. See `docs/LIGHTSAIL.md`.
 
 ---
 
@@ -83,6 +102,7 @@ In Vercel → Domains → `arcxbt.com` → DNS records:
 |---|---|---|
 | `datum` | A | `LIGHTSAIL_STATIC_IP` |
 | `api.pool` | A | `LIGHTSAIL_STATIC_IP` |
+| `stratum` | A | `LIGHTSAIL_STATIC_IP` |
 
 Leave `pool` pointing at Vercel.
 
@@ -91,10 +111,11 @@ Check:
 ```bash
 dig +short datum.arcxbt.com A
 dig +short api.pool.arcxbt.com A
+dig +short stratum.arcxbt.com A
 dig +short pool.arcxbt.com A
 ```
 
-Expected: the first two print `LIGHTSAIL_STATIC_IP`. `pool.arcxbt.com` still prints Vercel addresses (`64.29.17.x` / `216.198.79.x`).
+Expected: the first three print `LIGHTSAIL_STATIC_IP`. `pool.arcxbt.com` still prints Vercel addresses (`64.29.17.x` / `216.198.79.x`).
 
 **Blocked on DNS:** Caddy cannot get a Let's Encrypt certificate until `api.pool.arcxbt.com` resolves to the instance.
 
@@ -118,7 +139,9 @@ Set:
 
 - `PAYOUT_ADDRESS=` your public address
 - `LE_EMAIL=` your email
+- `LAUNCH_DATE=` the UTC date the 30-day launch month starts, for example `2027-01-04`
 - leave `CHARITY_ADDRESS=` blank unless you decided otherwise
+- leave `DATUM_FEE_BPS=100` unless you want a different standing DATUM fee after launch month
 
 The provision script refuses to start if `PAYOUT_ADDRESS` or `LE_EMAIL` is still a placeholder.
 
@@ -136,10 +159,11 @@ Expected near the end:
 ```text
 [setup-pool] Pool server provisioning complete.
 [setup-pool]   DATUM TCP ingress : 0.0.0.0:23335
+[setup-pool]   Hosted Stratum    : 0.0.0.0:23334 (arc-standard, Arc-built template)
 [setup-pool]   Knots JSON-RPC    : 127.0.0.1:8332 (loopback only)
 ```
 
-If `PAYOUT_ADDRESS` was set, it also prints a 128-hex pool pubkey.
+If `PAYOUT_ADDRESS` was set, it also prints the public DATUM 128-hex pool pubkey.
 
 This step starts Knots IBD immediately. Safe to rerun.
 
@@ -160,8 +184,9 @@ Expected while syncing: `"initialblockdownload": true` and `verificationprogress
 
 **Blocked on sync:**
 
-- first real miner handshake
-- live dashboard stats (`mode: live` with a current tip)
+- first real DATUM miner handshake
+- hosted Stratum jobs
+- live dashboard stats
 - installer test against `datum.arcxbt.com:23335`
 
 You can still do DNS, Vercel env, and pubkey copy while IBD runs.
@@ -169,21 +194,22 @@ You can still do DNS, Vercel env, and pubkey copy while IBD runs.
 When IBD finishes, if the pool did not start earlier:
 
 ```bash
-sudo systemctl restart arc-ratum-prime
+sudo systemctl restart arc-ratum-prime arc-ratum-prime-hosted arc-gateway-standard
 sudo bash /opt/arc-pool/print-pool-pubkey.sh
 ```
 
 ---
 
-## 8. Back up `ratum-prime.key` (5 min)
+## 8. Back up both `ratum-prime.key` files (5 min)
 
 ```bash
 sudo cat /var/lib/arc-pool/ratum/ratum-prime.key
+sudo cat /var/lib/arc-pool/ratum-hosted/ratum-prime.key
 ```
 
-Copy that file offline (password manager / encrypted USB). Losing it changes the pool pubkey and breaks every pinned gateway.
+Copy both files offline. The public DATUM key is the one the installer pins. The hosted key is used only by the local gateway.
 
-Then print the public key only:
+Then print the public DATUM key only:
 
 ```bash
 sudo bash /opt/arc-pool/print-pool-pubkey.sh
@@ -194,13 +220,13 @@ sudo bash /opt/arc-pool/print-pool-pubkey.sh
 
 ## 9. Copy the pubkey into the installer (blocked until step 8)
 
-In `buildquietly11/arc-node-installer`:
+In the installer repo:
 
-- `config/pools.json` → `profiles.arc_primary.pool_pubkey` is still `REPLACE_WITH_128_HEX_ARC_RATUM_PRIME_PUBKEY`
-- `install.sh` refuses pooled startup until that is replaced
-- also change `fee_bps` from `50` to `100` and the install summary text `0.5% flat fee`
+- `config/pools.json` → `profiles.arc_primary.pool_pubkey` is still a placeholder
+- installer fee copy still needs to match this schedule
+- `docs/specs/template-presets.md` was not on `main` when this PR was updated; align `arc-standard` / `knots-filtered` names there when that spec lands
 
-Ship a new installer release after that. Until then, a tester can pass `--pool-pubkey <128-hex>` by hand.
+Ship a new installer release after the real pubkey is published. Until then, a tester can pass `--pool-pubkey <128-hex>` by hand.
 
 ---
 
@@ -212,9 +238,12 @@ Vercel project for the pool dashboard (`pool.arcxbt.com` / `pool-server.vercel.a
 |---|---|
 | `POOL_API_URL` | `https://api.pool.arcxbt.com` |
 | `ALLOW_PROTOTYPE_FALLBACK` | `false` |
-| `ARC_POOL_FEE_PERCENT` | `1` |
+| `LAUNCH_DATE` | same date as the pool host |
+| `DATUM_FEE_BPS` | `100` |
+| `HOSTED_STRATUM_FEE_BPS` | `150` |
 | `ARC_POOL_CHARITY_PERCENT` | `0` |
 | `ARC_POOL_DATUM_HOST` | `datum.arcxbt.com` |
+| `ARC_POOL_STRATUM_HOST` | `stratum.arcxbt.com` |
 | `REDIS_URL` **or** `KV_REST_API_URL` + `KV_REST_API_TOKEN` | required for `/my-node` pairing |
 
 Redeploy after saving.
@@ -223,10 +252,10 @@ Check:
 
 ```bash
 curl -fsS https://api.pool.arcxbt.com/api/health
-curl -fsS https://pool.arcxbt.com/api/stats | jq '{mode, fee: .pool.pool_fee_percent, charity: .pool.charity_split_percent}'
+curl -fsS https://pool.arcxbt.com/api/stats | jq '{mode, fees: .pool.fee_schedule, datum: .pool.datum_fee_percent, hosted: .pool.hosted_stratum_fee_percent}'
 ```
 
-Expected after the API is up: health `healthy`. After `POOL_API_URL` is set and fallback is off: `mode` is `live` (once ratum-prime stats are reachable). Fee `1`, charity `0`.
+Expected during launch month: DATUM `0`, hosted Stratum `1`, upcoming `1` / `1.5`.
 
 **Blocked on sync / pool start:** live stats stay empty or the API may 502 until ratum-prime is running.
 
@@ -234,22 +263,27 @@ Expected after the API is up: health `healthy`. After `POOL_API_URL` is set and 
 
 ## 11. First test miner (**blocked on sync + pubkey**)
 
-On a laptop, after the installer has the real pubkey (or with `--pool-pubkey`):
+DATUM laptop path, after the installer has the real pubkey (or with `--pool-pubkey`):
 
 ```bash
 curl -fsSL https://github.com/buildquietly11/arc-node-installer/releases/latest/download/install.sh | bash -s -- --address YOUR_BC1_ADDRESS --pool-pubkey POOL_PUBKEY_128_HEX
 ```
 
+Hosted Stratum on-ramp (MRR / ASICs), after sync:
+
+```text
+stratum+tcp://stratum.arcxbt.com:23334
+worker: YOUR_BC1_ADDRESS.worker
+```
+
 Then:
 
 ```bash
-# on the pool host
 curl -fsS http://127.0.0.1:7153/stats.json | jq '.connections, .hashrate.pool_hs, .pool.pubkey'
+curl -fsS http://127.0.0.1:7155/stats.json | jq '.connections, .pool.fee_bps'
 ```
 
-Expected: at least one open connection after the gateway connects.
-
-Do not invite public miners until Knots is synced, DATUM is listening, the installer has the real pubkey, and one known gateway has submitted accepted shares.
+Do not invite public miners until Knots is synced, DATUM and hosted Stratum are listening, the installer has the real pubkey, and one known client has submitted accepted shares.
 
 ---
 
@@ -257,5 +291,6 @@ Do not invite public miners until Knots is synced, DATUM is listening, the insta
 
 ```bash
 sudo bash /opt/arc-pool/health-check.sh
-sudo journalctl -u arc-knots -u arc-ratum-prime -u arc-db-logger -u caddy -n 50 --no-pager
+sudo /opt/arc-pool/venv/bin/python /opt/arc-pool/fee_policy.py
+sudo journalctl -u arc-knots -u arc-ratum-prime -u arc-ratum-prime-hosted -u arc-gateway-standard -u arc-db-logger -u caddy -n 50 --no-pager
 ```

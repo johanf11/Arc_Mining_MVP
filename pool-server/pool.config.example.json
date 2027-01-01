@@ -27,8 +27,10 @@
     "coinbase_tag": "/ArcXBT-DATUM/"
   },
   "payouts": {
-    "pool_fee_percent": 1.0,
-    "fee_bps": 100,
+    "launch_month_datum_fee_bps": 0,
+    "launch_month_hosted_stratum_fee_bps": 100,
+    "standing_datum_fee_bps": 100,
+    "standing_hosted_stratum_fee_bps": 150,
     "pool_payout_address": "PAYOUT_ADDRESS_SET_IN_LIGHTSAIL_ENV",
     "charity_split_percent": 0.0,
     "charity_address": "",

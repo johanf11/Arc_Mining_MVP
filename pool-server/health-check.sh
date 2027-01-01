@@ -25,6 +25,7 @@ if [[ "$DRY_RUN" == "true" ]]; then
   note "  tip age"
   note "  IBD %"
   note "  ratum-prime up"
+  note "  hosted gateway"
   note "  disk %"
   exit 0
 fi
@@ -62,6 +63,18 @@ else
   else
     note "ratum-prime up: no (expected until Knots is synced and PAYOUT_ADDRESS is set)"
   fi
+fi
+
+if curl -fsS --max-time 3 "${RATUM_PRIME_HOSTED_STATS_URL:-http://127.0.0.1:7155/stats.json}" >/dev/null 2>&1; then
+  note "hosted ratum-prime up: yes"
+else
+  note "hosted ratum-prime up: no"
+fi
+
+if systemctl is-active --quiet arc-gateway-standard.service 2>/dev/null; then
+  note "hosted gateway arc-standard: active"
+else
+  note "hosted gateway arc-standard: inactive"
 fi
 
 if curl -fsS --max-time 3 "$API_URL" >/dev/null 2>&1; then
