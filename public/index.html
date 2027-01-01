@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Arc Mining Pool · ArcXBT</title>
-  <meta name="description" content="Non-custodial Bitcoin (Blake2b) mining. Launch month: DATUM 0%, hosted Stratum 1.00%." />
+  <meta name="description" content="Non-custodial Bitcoin (Blake2b) mining. DATUM-first Arc Pool with a hosted Stratum on-ramp." />
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -13,6 +13,11 @@
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
+  <div class="site-banner" role="note">
+    <div class="site-banner-inner">
+      <p id="launch-banner-text" class="site-banner-text">ARC MINING POOL · DATUM 0% · STRATUM 1%</p>
+    </div>
+  </div>
   <header class="topbar">
     <div class="topbar-inner topbar-narrow">
       <a class="brand-lockup" href="/" aria-label="ArcXBT Home">
@@ -72,7 +77,7 @@
 
       <h1 id="pool-heading" class="display-title" data-i18n="pool_title">Arc Mining Pool</h1>
       <p class="lead-copy" data-i18n="pool_subtitle">
-        Non-custodial Bitcoin (Blake2b) mining. Launch month: DATUM 0%, hosted Stratum 1.00%.
+        Non-custodial Bitcoin (Blake2b) mining. Rewards go straight to your wallet.
       </p>
 
       <form id="lookup-form" class="pair-input-row" autocomplete="off">
@@ -212,7 +217,7 @@
           <span class="tip-wrap">
             <button class="tip-btn" type="button" aria-expanded="false" aria-label="Mode info">i</button>
             <div class="tip-popover tip-popover-right hidden" role="tooltip">
-              <p data-i18n-html="tip_mode_switch">Arc Pool smooths variance (1.00% base fee). Solo mode is 0% fee with high variance. Other Pool lets you connect to any third-party DATUM pool with zero lock-in.</p>
+              <p data-i18n-html="tip_mode_switch">Arc Pool smooths variance. Solo mode keeps the full block reward with high variance. Other Pool lets you connect to any third-party DATUM pool with zero lock-in.</p>
               <a class="tip-link" href="https://www.arcxbt.com/docs#solo-guide" target="_blank" rel="noopener noreferrer" data-i18n="read_tech_guide">Read Technical Guide &rarr;</a>
             </div>
           </span>
@@ -220,7 +225,7 @@
       </div>
 
       <p id="connect-mode-summary" class="mode-summary" data-i18n-html="mode_desc_pool">
-        Pooled non-custodial DATUM mining · 0% during launch month, then 1.00%.<br>Steady share payouts with coinbase maturity tracking.
+        Pooled non-custodial DATUM mining.<br>Steady share payouts with coinbase maturity tracking.
       </p>
 
       <div id="custom-pool-fields" class="hidden" style="display:flex;flex-direction:column;gap:10px;margin-bottom:12px;">

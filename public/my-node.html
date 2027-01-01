@@ -13,6 +13,11 @@
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
+  <div class="site-banner" role="note">
+    <div class="site-banner-inner">
+      <p id="launch-banner-text" class="site-banner-text">ARC MINING POOL · DATUM 0% · STRATUM 1%</p>
+    </div>
+  </div>
   <header class="topbar">
     <div class="topbar-inner topbar-narrow">
       <a class="brand-lockup" href="/" aria-label="ArcXBT Home">
@@ -248,7 +253,7 @@
               <span class="tip-wrap">
                 <button class="tip-btn" type="button" aria-expanded="false" aria-label="Mode info">i</button>
                 <div class="tip-popover tip-popover-right hidden" role="tooltip">
-                  <p data-i18n-html="tip_mode_switch">Arc Pool smooths variance (1.00% base fee). Solo mode is 0% fee with high variance. Other Pool connects your node to any third-party DATUM pool with zero lock-in.</p>
+                  <p data-i18n-html="tip_mode_switch">Arc Pool smooths variance. Solo mode keeps the full block reward with high variance. Other Pool connects your node to any third-party DATUM pool with zero lock-in.</p>
                   <a class="tip-link" href="https://www.arcxbt.com/docs#solo-guide" target="_blank" rel="noopener noreferrer" data-i18n="read_tech_guide">Read Technical Guide &rarr;</a>
                 </div>
               </span>
@@ -258,7 +263,7 @@
         </div>
 
         <p id="node-mode-summary" class="mode-summary" data-i18n-html="mode_desc_pool">
-          Pooled non-custodial DATUM mining · 1.00% base fee.<br>Steady share payouts with coinbase maturity tracking.
+          Pooled non-custodial DATUM mining.<br>Steady share payouts with coinbase maturity tracking.
         </p>
 
         <!-- Mode Mismatch 1-Click Switch Command Strip (only shown when tab != active node mode) -->
