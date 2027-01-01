@@ -143,7 +143,18 @@ create_service_user() {
   fi
   run_cmd mkdir -p "$DATA_DIR/knots" "$DATA_DIR/ratum" "$DATA_DIR/ratum-hosted" "$DATA_DIR/gateway-standard" "$DATA_DIR/db" "$CONFIG_DIR" /opt/arc-pool
   run_cmd chown -R "$POOL_USER:$POOL_USER" "$DATA_DIR" /opt/arc-pool
-  run_cmd chmod 750 "$DATA_DIR" "$CONFIG_DIR"
+  run_cmd chmod 750 "$DATA_DIR"
+  # Configs are root:arcpool 640. The directory must be group-traversable or
+  # arcpool services cannot open those files. Safe to rerun.
+  run_cmd chown "root:$POOL_USER" "$CONFIG_DIR"
+  run_cmd chmod 750 "$CONFIG_DIR"
+}
+
+secure_config_file() {
+  local path="$1"
+  [[ -f "$path" ]] || return 0
+  chown "root:$POOL_USER" "$path"
+  chmod 640 "$path"
 }
 
 verify_knots_release() {
@@ -342,6 +353,7 @@ write_runtime_configs() {
   export DATUM_FEE_BPS HOSTED_STRATUM_FEE_BPS
   export ARC_FEE_SCHEDULE_PATH="$CONFIG_DIR/fee-schedule.json"
   /opt/arc-pool/venv/bin/python /opt/arc-pool/write-fee-schedule.py
+  secure_config_file "$CONFIG_DIR/fee-schedule.json"
   local datum_bps hosted_bps
   datum_bps="$(/opt/arc-pool/venv/bin/python /opt/arc-pool/fee_policy.py datum-bps)"
   hosted_bps="$(/opt/arc-pool/venv/bin/python /opt/arc-pool/fee_policy.py hosted-bps)"
@@ -374,8 +386,7 @@ ARC_POOL_CHARITY_PERCENT=0
 RATUM_PRIME_STATS_URL=http://127.0.0.1:${STATS_PORT}
 RATUM_PRIME_HOSTED_STATS_URL=http://127.0.0.1:${HOSTED_STATS_PORT}
 EOF
-  chmod 640 "$CONFIG_DIR/db-logger.env"
-  chown root:"$POOL_USER" "$CONFIG_DIR/db-logger.env"
+  secure_config_file "$CONFIG_DIR/db-logger.env"
 
   cat > "$CONFIG_DIR/ratum.toml" <<EOF
 listen = "0.0.0.0:${DATUM_PORT}"
@@ -391,8 +402,7 @@ max-connections-per-ip = 32
 coinbase-tag = "/ArcXBT-DATUM/"
 motd = "Arc Mining Pool (XBT Blake2b-256 DATUM)"
 EOF
-  chmod 640 "$CONFIG_DIR/ratum.toml"
-  chown root:"$POOL_USER" "$CONFIG_DIR/ratum.toml"
+  secure_config_file "$CONFIG_DIR/ratum.toml"
 
   cat > "$CONFIG_DIR/ratum-hosted.toml" <<EOF
 listen = "127.0.0.1:${HOSTED_DATUM_PORT}"
@@ -408,13 +418,12 @@ max-connections-per-ip = 32
 coinbase-tag = "/ArcXBT-HOSTED/"
 motd = "Arc Mining Pool hosted Stratum (Arc-built template)"
 EOF
-  chmod 640 "$CONFIG_DIR/ratum-hosted.toml"
-  chown root:"$POOL_USER" "$CONFIG_DIR/ratum-hosted.toml"
+  secure_config_file "$CONFIG_DIR/ratum-hosted.toml"
 
   cat > "$CONFIG_DIR/ratum-prime.env" <<EOF
 RUST_LOG=info
 EOF
-  chmod 640 "$CONFIG_DIR/ratum-prime.env"
+  secure_config_file "$CONFIG_DIR/ratum-prime.env"
 
   cat > "$CONFIG_DIR/caddy.env" <<EOF
 API_DOMAIN=${API_DOMAIN}
@@ -592,8 +601,7 @@ write_hosted_gateway_config() {
   }
 }
 EOF
-  chmod 640 "$CONFIG_DIR/gateway-arc-standard.json"
-  chown root:"$POOL_USER" "$CONFIG_DIR/gateway-arc-standard.json"
+  secure_config_file "$CONFIG_DIR/gateway-arc-standard.json"
   log "Wrote arc-standard hosted gateway config (knots-filtered stays later-phase)."
 }
 

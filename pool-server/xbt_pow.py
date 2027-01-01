@@ -212,7 +212,7 @@ def compute_coinbase_splits(
 ) -> list[CoinbaseOutput]:
     """Build non-custodial multi-output coinbase allocations (miner + pool fee + optional charity).
 
-    The canonical Arc pool fee is 1.00%. Charity is optional and separate: it is
+    Pool fees follow the dated schedule in docs/DECISIONS.md. Charity is optional and separate: it is
     omitted unless `charity_split_percent` is greater than zero. Rounding remainder
     satoshis always go to the miner output so total outputs exactly match
     `total_reward_sats` without loss.
