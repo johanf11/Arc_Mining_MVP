@@ -31,6 +31,8 @@ if [[ ! -d /opt/arc-mining-mvp ]]; then
 fi
 
 chmod +x /opt/arc-mining-mvp/pool-server/setup-pool.sh
+# PAYOUT_ADDRESS must be supplied out of band; setup-pool.sh will start IBD
+# and refuse to start ratum-prime until it is set.
 /opt/arc-mining-mvp/pool-server/setup-pool.sh \
   --data-dir "$DATA_MOUNT" \
   --datum-port "${datum_port}" \

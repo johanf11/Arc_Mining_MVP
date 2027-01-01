@@ -14,7 +14,8 @@ Open-source sovereign **XBT (Blake2b-256)** **DATUM** mining pool backend, cross
 
 | Directory / File | Purpose |
 | :--- | :--- |
-| [`pool-server/`](pool-server/) | Ubuntu 22.04/24.04 provisioning (`setup-pool.sh`), `pool.config.example.json`, Blake2b-256 PoW helpers (`xbt_pow.py`), FastAPI + SQLite WAL telemetry & maturity API (`db_logger.py`), and `Dockerfile`/`docker-compose.yml`. |
+| [`pool-server/`](pool-server/) | Lightsail/Ubuntu provisioning (`provision-lightsail.sh`, `setup-pool.sh`), Knots + `ratum-prime` v0.1.74, Caddy TLS, `pool.config.example.json`, Blake2b-256 helpers (`xbt_pow.py`), FastAPI telemetry (`db_logger.py` + `ratum_adapter.py`), and Docker files. |
+| [`docs/WEEKEND_LAUNCH.md`](docs/WEEKEND_LAUNCH.md) | Owner checklist for standing up the pool on one Lightsail instance. |
 | [`client-onboarding/`](client-onboarding/) | Cross-platform macOS (Apple Silicon & Intel) and Linux script (`connect-to-pool.sh` supporting `--mode local` and `--mode vps`), `gateway.toml.example`, and resource-throttled `docker-compose.local.yml`. |
 | [`e2e-test/`](e2e-test/) | 5-stage diagnostic harness (`verify-flow.sh` in `--mode mock` or `--mode live`), `mock_harness.py`, `unittest` suite (`test_suite.py`), and `bats` shell tests (`scripts.bats`). |
 | [`AI-SETUP-PROMPT.md`](AI-SETUP-PROMPT.md) | Copy-paste onboarding prompt for non-technical miners using ChatGPT, Claude, Gemini, or Cursor. |
@@ -34,11 +35,12 @@ python3 -m unittest -v e2e-test/test_suite.py
 bats e2e-test/scripts.bats
 
 # 4. Lint all scripts and Python code
-shellcheck pool-server/setup-pool.sh client-onboarding/connect-to-pool.sh e2e-test/verify-flow.sh
+shellcheck pool-server/*.sh client-onboarding/connect-to-pool.sh e2e-test/verify-flow.sh
 ruff check pool-server/ e2e-test/
 ```
 
 ## Hosting Portability: Vercel → AWS
 
-- **Rapid Prototyping (Vercel)**: Connect this repo to Vercel. Root `vercel.json` serves `public/` and routes `/api/stats` through `api/stats.js` (shows `PROTOTYPE MODE` until `POOL_API_URL` is configured to point at your AWS pool backend).
-- **Foundational Cloud (AWS)**: Deploy stateful XBT Knots 29.4.3+ (Blake2b-256), TCP `23335` DATUM pool server, and `db_logger.py` via `infra/aws/terraform/` (EC2 + encrypted gp3 EBS + SSM Session Manager, RPC `8332` never exposed). Transfer `public/` off Vercel anytime via **AWS Amplify** (`amplify.yml`), **S3 + CloudFront** (`enable_static_web_cdn = true`), or **AWS ECS/EC2** (`infra/aws/docker-compose.aws.yml`). See [`infra/README.md`](infra/README.md) for full details.
+- **Dashboard (Vercel)**: `pool.arcxbt.com` stays on Vercel. Set `POOL_API_URL=https://api.pool.arcxbt.com` and `ALLOW_PROTOTYPE_FALLBACK=false` after the Lightsail API is up.
+- **Pool host (Lightsail, primary)**: follow [`docs/WEEKEND_LAUNCH.md`](docs/WEEKEND_LAUNCH.md). One Ubuntu instance runs pruned Knots, `ratum-prime`, the telemetry API, and Caddy.
+- **EC2/Terraform (secondary)**: [`infra/aws/terraform/`](infra/aws/terraform/) is kept but is not the weekend launch path.

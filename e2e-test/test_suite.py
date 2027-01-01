@@ -172,6 +172,44 @@ class TestXbtPowAndMaturity(unittest.TestCase):
         self.assertEqual(adapted["workers"][0]["worker_name"], "m4-macbook")
         self.assertEqual(adapted["blocks"][0]["maturity_block_height"], 980_120 + 25_920)
         self.assertFalse(adapted["blocks"][0]["matured_status"])
+        self.assertAlmostEqual(adapted["pool"]["pool_fee_percent"], 1.0)
+        self.assertAlmostEqual(adapted["pool"]["charity_split_percent"], 0.0)
+
+    def test_ratum_prime_live_stats_schema(self) -> None:
+        raw_stats = {
+            "pool": {"fee_bps": 100, "pubkey": "ab" * 64, "datum_port": 23335},
+            "network": {"tip_height": 980_250},
+            "hashrate": {"pool_hs": 95.5e12},
+            "window": {
+                "miners": [
+                    {
+                        "identity": VALID_MINER,
+                        "hashrate_hs": 95.5e12,
+                    }
+                ]
+            },
+            "blocks": {
+                "found": 1,
+                "recent": [
+                    {
+                        "height": 980_120,
+                        "block_hash": "0" * 63 + "b",
+                        "finder": VALID_MINER,
+                        "found_at": 1_700_000_000,
+                        "paid_to_split": 309_721_500,
+                        "paid_to_pool": 3_128_500,
+                    }
+                ],
+            },
+        }
+        adapted = adapt_ratum_prime_stats(raw_stats, miner_address=VALID_MINER)
+        self.assertEqual(adapted["network"]["current_tip_height"], 980_250)
+        self.assertEqual(adapted["pool"]["active_workers"], 1)
+        self.assertAlmostEqual(adapted["pool"]["total_hashrate_ths"], 95.5, places=2)
+        self.assertAlmostEqual(adapted["pool"]["pool_fee_percent"], 1.0)
+        self.assertEqual(adapted["blocks"][0]["hash"], "0" * 63 + "b")
+        self.assertEqual(adapted["blocks"][0]["miner_address"], VALID_MINER)
+        self.assertAlmostEqual(adapted["blocks"][0]["reward_xbt"], 3.1285, places=4)
 
 
 class TestDbLoggerAPI(unittest.TestCase):

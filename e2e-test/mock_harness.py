@@ -84,8 +84,8 @@ class MockKnotsRPCHandler(BaseHTTPRequestHandler):
                 miner_address=MINER_ADDR,
                 pool_treasury_address=POOL_TREASURY_ADDR,
                 charity_address=CHARITY_ADDR,
-                pool_fee_percent=0.5,
-                charity_split_percent=0.5,
+                pool_fee_percent=1.0,
+                charity_split_percent=0.0,
             )
             sample_header = bytes.fromhex("00" * 80)
             result = {

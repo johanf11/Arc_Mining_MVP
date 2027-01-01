@@ -75,7 +75,7 @@ function buildPrototypePayload(minerFilter) {
       trailing_window_seconds: 600,
       datum_endpoint: `${process.env.ARC_POOL_DATUM_HOST || "datum.arcxbt.com"}:${process.env.ARC_POOL_DATUM_PORT || "23335"}`,
       pool_fee_percent: Number(process.env.ARC_POOL_FEE_PERCENT || "1"),
-      charity_split_percent: Number(process.env.ARC_POOL_CHARITY_PERCENT || "0.5"),
+      charity_split_percent: Number(process.env.ARC_POOL_CHARITY_PERCENT || "0"),
     },
     workers,
     blocks,

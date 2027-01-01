@@ -1,0 +1,19 @@
+[Unit]
+Description=Bitcoin Knots 29.4.3 (Blake2b-256) pruned pool node
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=arcpool
+Group=arcpool
+ExecStart=/usr/local/bin/bitcoind -datadir=/var/lib/arc-pool/knots -conf=/var/lib/arc-pool/knots/bitcoin.conf
+Restart=on-failure
+RestartSec=10
+LimitNOFILE=65535
+TimeoutStopSec=120
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

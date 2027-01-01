@@ -4,7 +4,7 @@
 # =============================================================================
 # Stage 1: Local XBT Knots 29.4.3+ Blake2b-256 RPC & sync responsiveness
 # Stage 2: DATUM pool handshake (MOTD, protocol version, Blake2b HMAC auth)
-# Stage 3: Blake2b-256 DATUM block template & coinbase split (miner / 0.5% pool / 0.5% charity)
+# Stage 3: Blake2b-256 DATUM block template & coinbase split (miner / 1.00% pool fee)
 # Stage 4: Synthetic DATUM gateway share submission & forwarding to pool server
 # Stage 5: db_logger REST API share telemetry & 25,920-block (~180-day) maturity check
 # =============================================================================
@@ -25,7 +25,7 @@ GATEWAY_HOST="127.0.0.1"
 GATEWAY_PORT="23334"
 DB_API_URL="http://127.0.0.1:18080"
 
-MINER_ADDR="xbt1qarcx2t0m0ner0test0addr0000000000000000000"
+MINER_ADDR="bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4"
 WORKER_NAME="e2e-verify-rig"
 
 DB_PID=""
@@ -177,7 +177,7 @@ PY
 }
 
 stage_3_blake2b_template_splits() {
-  log "Stage 3/5: Verifying Blake2b-256 DATUM block template & coinbase splits (miner / 0.5% pool / 0.5% charity)..."
+  log "Stage 3/5: Verifying Blake2b-256 DATUM block template & coinbase splits (miner / 1.00% pool fee)..."
   local resp
   resp="$(curl -fsS \
     -H 'Content-Type: application/json' \
@@ -193,15 +193,14 @@ assert data["weightlimit"] == 785000, f"Expected blockmaxweight=785000, got {dat
 assert len(data["blake2b_header_hash"]) == 64
 
 outputs = {o["role"]: o for o in data["coinbase_outputs"]}
-assert set(outputs.keys()) == {"miner", "pool_fee", "charity_dev"}, f"Missing splits: {outputs.keys()}"
+assert set(outputs.keys()) == {"miner", "pool_fee"}, f"Unexpected splits: {outputs.keys()}"
 total = sum(o["satoshis"] for o in outputs.values())
 assert total == data["coinbasevalue"], f"Split sum {total} != coinbasevalue {data['coinbasevalue']}"
-assert abs(outputs["pool_fee"]["percent"] - 0.5) < 0.01
-assert abs(outputs["charity_dev"]["percent"] - 0.5) < 0.01
+assert abs(outputs["pool_fee"]["percent"] - 1.0) < 0.01
 assert abs(outputs["miner"]["percent"] - 99.0) < 0.01
 PY
 
-  pass "Stage 3: Blake2b-256 DATUM template & 99.0% miner / 0.5% pool / 0.5% charity split verified"
+  pass "Stage 3: Blake2b-256 DATUM template & 99.0% miner / 1.00% pool fee split verified"
 }
 
 stage_4_datum_share_flow() {

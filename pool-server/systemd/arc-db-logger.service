@@ -1,0 +1,19 @@
+[Unit]
+Description=Arc Mining Pool telemetry API (db_logger)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=arcpool
+Group=arcpool
+WorkingDirectory=/opt/arc-pool
+EnvironmentFile=/etc/arc-pool/db-logger.env
+ExecStart=/opt/arc-pool/venv/bin/python /opt/arc-pool/db_logger.py
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

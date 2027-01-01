@@ -1,4 +1,6 @@
-# Hosting & Cloud Portability Architecture (Vercel Prototyping → AWS Foundation)
+# Hosting & Cloud Portability Architecture (Vercel dashboard + Lightsail pool)
+
+**Primary pool host:** AWS Lightsail. See [`docs/WEEKEND_LAUNCH.md`](../docs/WEEKEND_LAUNCH.md) and [`docs/LIGHTSAIL.md`](../docs/LIGHTSAIL.md). The Terraform below is a secondary EC2 sketch, not the weekend launch path.
 
 Arc Mining Pool separates **stateless web presentation** from **stateful consensus & TCP DATUM mining infrastructure** so you can prototype rapidly on **Vercel** today and transfer cleanly onto **AWS** as the long-term foundational cloud provider with zero application rewrites.
 
@@ -9,7 +11,7 @@ Arc Mining Pool separates **stateless web presentation** from **stateful consens
 | **Web Dashboard (`public/`)** | Static HTML/CSS/JS | **Vercel Static Hosting** (`vercel.json`) | **AWS Amplify** (`amplify.yml`), **S3 + CloudFront** (`infra/aws/terraform`), or **ECS / App Runner** (`web/Dockerfile`) |
 | **Dashboard API Proxy (`/api/stats`)** | Stateless HTTPS BFF | **Vercel Serverless Function** (`api/stats.js`) | **Nginx / CloudFront Origin / ALB** pointing to `db_logger.py` |
 | **Pool Telemetry API (`pool-server/db_logger.py`)** | HTTP + SQLite WAL (upgradeable to RDS Postgres) | Hosted on AWS EC2 / VPS (proxied via `POOL_API_URL`) | **AWS EC2** (co-located with pool) or **AWS ECS Fargate + EFS/RDS** (`pool-server/Dockerfile`) |
-| **Blake2b DATUM Pool (`ratum-pool`)** | Persistent TCP `23335` | *Not supported on serverless* → runs on AWS EC2 / VPS | **AWS EC2** (Security Group allows TCP `23335` only) |
+| **Blake2b DATUM Pool (`ratum-prime`)** | Persistent TCP `23335` | *Not supported on serverless* → runs on AWS Lightsail / EC2 / VPS | **AWS Lightsail** (primary) or EC2 (Security Group allows TCP `23335` only) |
 | **XBT Knots 29.4.3+ Blake2b Node** | P2P + Loopback JSON-RPC `127.0.0.1:8332` | *Not supported on serverless* → runs on AWS EC2 / VPS | **AWS EC2 + Encrypted gp3 EBS Volume** (RPC strictly loopback-only) |
 
 ---

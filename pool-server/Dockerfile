@@ -15,7 +15,7 @@ RUN apt-get update -qq \
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY xbt_pow.py db_logger.py ./
+COPY xbt_pow.py db_logger.py ratum_adapter.py ./
 
 RUN mkdir -p /data && useradd --system --uid 10001 arcpool && chown -R arcpool:arcpool /app /data
 USER arcpool

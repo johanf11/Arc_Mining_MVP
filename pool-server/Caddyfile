@@ -1,0 +1,17 @@
+# Caddy terminates TLS for the telemetry API only.
+# Knots RPC (8332), db_logger (8080), and ratum-prime stats (7153) stay on loopback.
+
+{
+	email {$LE_EMAIL}
+}
+
+{$API_DOMAIN} {
+	encode gzip
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+	reverse_proxy 127.0.0.1:8080
+}

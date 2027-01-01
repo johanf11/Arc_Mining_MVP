@@ -17,8 +17,8 @@ services:
       ARC_POOL_CORS_ORIGINS: "${ARC_POOL_CORS_ORIGINS:-https://pool.arcxbt.example}"
       ARC_POOL_DATUM_HOST: "${ARC_POOL_DATUM_HOST:-pool.arcxbt.example}"
       ARC_POOL_DATUM_PORT: "${ARC_POOL_DATUM_PORT:-23335}"
-      ARC_POOL_FEE_PERCENT: "${ARC_POOL_FEE_PERCENT:-1.5}"
-      ARC_POOL_CHARITY_PERCENT: "${ARC_POOL_CHARITY_PERCENT:-0.5}"
+      ARC_POOL_FEE_PERCENT: "${ARC_POOL_FEE_PERCENT:-1.0}"
+      ARC_POOL_CHARITY_PERCENT: "${ARC_POOL_CHARITY_PERCENT:-0}"
     volumes:
       - /var/lib/arc-pool/db:/data
     ports:
