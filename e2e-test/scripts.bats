@@ -74,6 +74,18 @@ teardown() {
   [[ "$output" == *"tip age"* ]]
 }
 
+@test "provision-lightsail.sh dry-run refuses missing payout address" {
+  run bash "$REPO_ROOT/pool-server/provision-lightsail.sh" --dry-run --env "$REPO_ROOT/pool-server/lightsail.env.example"
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"PAYOUT_ADDRESS"* ]]
+}
+
+@test "health-check.sh dry-run prints expected checks" {
+  run bash "$REPO_ROOT/pool-server/health-check.sh" --dry-run
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"tip age"* ]]
+}
+
 @test "Vercel api/stats.js returns Blake2b-256 DATUM prototype payload when POOL_API_URL is unset" {
   run node --input-type=module -e "
     import handler from '$REPO_ROOT/api/stats.js';

@@ -8,45 +8,108 @@ scope: ArcXBT Web (arcxbt.com), Arc Hash Index, Pool Dashboard, Desktop & Menu B
 
 # ArcXBT Ecosystem — Unified Design System (`DESIGN.md` v3.0.0)
 
-> **Agent Directive:** Treat this document as the single source of truth across **all** ArcXBT repositories (marketing web, `Arc Hash Index`, `pool-server`, `arc-node-installer`, and desktop / menu bar apps). When in doubt, prioritize **Square / Stripe / Cash App / Apple restraint**: flat paper-like surfaces, crisp typography, tabular numerals, `1px` hairlines, and zero nested box clutter.
+> **Agent Directive:** Treat this document as the single source of truth for all UI code, CSS/Tailwind tokens, typography, iconography, component layouts, and UX microcopy generated for **ArcXBT** and **Arc Mining Pool**. Prioritize **Fintech 3.0 restraint**, **radical transparency**, and **sovereign XBT node ownership** built on **Blake2b-256** Proof-of-Work. The primary pool path is **DATUM** decentralized block templates. Hosted Stratum is the labelled **Arc-built template** on-ramp and failover.
 
 ---
 
 ## 1. Design Philosophy: Square · Stripe · Cash App · Apple
 
-1. **Paper-Like Surfaces, Not Card Soup:** Avoid wrapping every list item, step, or metric in bordered cards (`rounded-xl border p-4`). Use the canvas itself (`#F8F7F4` or `#0C0D0F`) separated by `1px` hairlines (`divide-y` / `border-y`).
-2. **Neutral Data First:** Never colorize market prices, yields, or rates red/green to force a judgment. Keep numbers in primary ink (`#0C0D0F` / `#F5F4F0`) and reserve semantic colors (`#168A56`, `#C27803`, `#C93B2B`) strictly for explicit operational states (`LIVE`, `Safe-to-Rent` gates, `Handshake → Job Dispatched → Shares Flowing`, or error alerts).
-3. **60-30-10 Restraint:**
-   - **60% Canvas:** Cloud Light `#F8F7F4` (default web/docs/desktop) or Studio Carbon `#0C0D0F` (telemetry).
-   - **30% Structure:** Surface `#F1EFEA` / `#1B1E23` and `1px` hairline borders `#E2DFD7` / `#2A2F37`.
-   - **10% Accent:** Baton Orange `#FF5700` (hover `#E04D00`) for primary CTAs, active nav indicators, and the Arc mark node dot.
-4. **Zero Hype, Zero Crypto Clichés:** No neon glows, no 3D coins, no pickaxes, no muddy gradients, no heavy drop shadows.
+### North Star Statement
+> **"Your node is the new bank. Your block is the new ledger."**
+
+ArcXBT is the infrastructure layer that empowers individual XBT node runners over centralized mining pools and economic gatekeepers. In the future, decentralized XBT mining forms the new-age banking layer—the more independent nodes, the more sovereign accounts powering the network.
+
+### Core Tenets
+1. **Your node, your block.** — Direct DATUM block-template construction over pool control.
+2. **Sovereignty, no gatekeepers.** — Permissionless XBT participation without intermediaries.
+3. **Verify, never trust.** — Deterministic, open-source Blake2b-256 proof over custodial promises.
+
+### Brand Language & Taglines
+- **Primary Tagline:** `Mine. Earn. Decentralize.`
+- **Alternative Tagline:** `Powering the XBT Network.`
+- **Mission Statement:** `Making XBT mining more accessible through connected, decentralized DATUM infrastructure.`
+- **Protocol Focus:** Exclusively **XBT**, **Blake2b-256**, and **DATUM** decentralized block templates as the primary pool path. Hosted Stratum is the labelled on-ramp and failover (**Arc-built template**).
+
+### Brand Pillars
+| Pillar | Brand Meaning |
+| :--- | :--- |
+| **Connectivity** | Independent XBT nodes working together over DATUM |
+| **Decentralization** | Distributed infrastructure, shared participation |
+| **Trust** | Transparent, dependable Blake2b-256 mining |
+| **Empowerment** | Access to XBT mining without unnecessary barriers |
+| **Longevity** | Infrastructure built for the XBT network's future |
+
+### Brand Vibe
+`Innovative` · `Decentralized` · `Reliable` · `Forward-Thinking` · `XBT Native`
 
 ---
 
-## 2. Design Tokens (Cross-Platform)
+## 2. Hard Guardrails (MUST / MUST NOT)
 
-### Color Palette
-| Token | Role | Cloud Light (Default) | Studio Carbon (Telemetry) |
-| :--- | :--- | :--- | :--- |
-| `bg-canvas` | Primary app / window background | `#F8F7F4` | `#0C0D0F` |
-| `bg-surface` | Secondary rows, hover states, tracks | `#F1EFEA` | `#1B1E23` |
-| `bg-elevated` | Active modals, popovers, inputs | `#FFFFFF` | `#14171C` |
-| `border-subtle` | `1px` hairline dividers & strokes | `#E2DFD7` | `#2A2F37` |
-| `text-primary` | Headings, primary metrics, body | `#0C0D0F` | `#F5F4F0` |
-| `text-secondary` | Labels, units, metadata, captions | `#6B7280` (or `#6E6B63` footnotes) | `#9BA1AA` |
-| `accent-primary` | Baton Orange CTAs & active markers | `#FF5700` | `#FF5700` |
-| `accent-hover` | Primary CTA hover/pressed | `#E04D00` | `#E04D00` |
-| `status-healthy` | Synced node, verified gate, live badge | `#168A56` | `#168A56` |
-| `status-maturing` | Immature coinbase (`< 25,920` blocks) | `#C27803` | `#C27803` |
-| `status-critical` | Disconnected / unreachable / error | `#C93B2B` | `#C93B2B` |
+Coding agents and copywriters **MUST** adhere to these constraints on every screen, component, and string:
 
-### Typography & Spatial Grid
-- **UI & Display Font:** `Plus Jakarta Sans` (`400`, `500`, `600`, `700`) — on native macOS/desktop apps where web fonts aren't bundled, pair with `-apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif`. Tight negative tracking on headings (`-0.02em` to `-0.03em`).
-- **Monospace Telemetry Font:** `IBM Plex Mono` (`400`, `500`, `600`) — always set `font-variant-numeric: tabular-nums` on every number, hash, port, block height, and `sats/TH/d` readout.
-- **8px Spacing Grid:** `4px` (micro), `8px`, `12px`, `16px`, `24px`, `32px`, `48px`.
-- **Corner Radii:** Popovers / Windows / Cards = `12px` · Buttons / Inputs / Terminal Blocks = `8px`–`12px` · Pills / Status Dots = `9999px`.
-- **Elevation:** `0 1px 3px rgba(0, 0, 0, 0.04)` max on light surfaces; never heavy blurred shadows.
+| Category | MUST NOT (Banned Anti-Patterns) | MUST (Canonical Standard) |
+| :--- | :--- | :--- |
+| **Protocol & Network** | `BTC`, `Bitcoin`, `SHA-256`, presenting hosted Stratum as the primary template path | `XBT`, `Blake2b-256`, `DATUM` (`datum+tcp://`), Knots `29.4.3+`. Hosted Stratum only as labelled **Arc-built template** on-ramp/failover |
+| **Cloud Infrastructure** | "Rent cloud hashpower", "Cloud Mining Contract", "Guaranteed daily return" | "Single-Tenant Dedicated Node", "Private Virtual Node", "Automated XBT Knots VPS" |
+| **Color & Theme** | Neon green glows, oversaturated cyber palettes, muddy dark gradients | Cloud Light (`#F8F7F4`) daylight canvas, Charcoal (`#0C0D0F`) telemetry, Baton Orange (`#FF5700`) accent |
+| **Visual Motifs** | 3D chrome coins, pickaxes, rocket ships, laser eyes, terminal scanlines | Geometric Arc mark, interconnected nodes, network pathways, subtle orange illumination |
+| **Fee Presentation** | Hidden payout fees, opaque pool spreads, unstated hosting margins | Transparent dated fees: launch month DATUM `0%` / hosted Stratum `1.00%`; after launch month DATUM `1.00%` / hosted Stratum `1.50%` |
+| **Financial Claims** | "Passive income", "Crypto APY", "Risk-free yield", "Get-rich returns" | "Sovereign Hashrate", "Direct Block Construction", "Protocol Block Subsidies" |
+| **Data Disclosure** | Truncated logs, missing hash verifications, concealed payout contracts | Native BLAKE2b-256 download checksum pills, direct mempool links, verifiable open-source code |
+
+### Approved vs. Banned Terminology
+- **Use:** `XBT` | **Never:** `BTC`, `Bitcoin`, `Crypto`, `Digital Gold`, `Coins`
+- **Use:** `Blake2b-256` | **Never:** `SHA-256`, `SHA256d`
+- **Use:** `DATUM` (`datum+tcp://`) as the primary path. Hosted Stratum may appear only as **Arc-built template** on-ramp/failover (`stratum+tcp://stratum.arcxbt.com`).
+- **Use:** `Dedicated Cloud Node` / `Single-Tenant Cloud Instance` | **Never:** `Cloud Mining`, `Mining Contract`
+- **Use:** `DATUM Block Template Sovereignty` | **Never:** `Decentralized Yield`, `Mining APY`
+- **Use:** `Coinbase Maturity Period` | **Never:** `Payout Lockup`, `Holding Period`
+- **Use:** `Transaction Processing Fee` | **Never:** `Gas Fee`, `Network Cut`
+
+---
+
+## 3. Design Tokens (60-30-10 Architecture)
+
+The palette follows a strict **60-30-10** rule: 60% neutral canvas, 30% structural surfaces/borders, and 10% purposeful accent/semantic markers.
+- **Canonical Tokens:** Baton Orange (`#FF5700`), Charcoal (`#0C0D0F`), Cloud Light (`#F8F7F4`).
+
+### CSS Custom Properties (`public/tokens.css`)
+```css
+:root {
+  /* Primary Mode: Crisp Fintech Daylight (Default Web, Onboarding, Docs) */
+  --bg-canvas: #F8F7F4;           /* 60% Primary background */
+  --bg-surface: #F1EFEA;          /* 30% Nested containers, table headers, secondary pills */
+  --bg-elevated: #FFFFFF;         /* Active cards, modals, dropdowns */
+  --border-subtle: #E2DFD7;       /* 1px hairline borders, dividers, input strokes */
+  --accent-primary: #FF5700;      /* 10% Baton Orange — CTAs, active steps, live pulse */
+  --accent-hover: #E04D00;        /* Hover/pressed state for primary buttons */
+  --text-primary: #0C0D0F;        /* Headings, primary metrics, high-emphasis body */
+  --text-secondary: #6B7280;      /* Subtitles, labels, metadata, table columns */
+
+  /* Semantic Status Tokens */
+  --status-healthy: #168A56;      /* Synced node, active DATUM links */
+  --status-maturing: #C27803;     /* Immature coinbase (< 25,920 blocks / 180 days) */
+  --status-critical: #C93B2B;     /* Unreachable node, DATUM disconnect, RPC error */
+
+  /* Spatial & Elevation */
+  --radius-card: 12px;
+  --radius-control: 8px;
+  --radius-pill: 9999px;
+  --shadow-subtle: 0 1px 3px rgba(0, 0, 0, 0.04);
+  --container-max: 1160px;
+}
+
+/* Secondary Mode: Studio Carbon (Telemetry & Real-Time Monitoring) */
+[data-theme="dark"], .theme-carbon {
+  --bg-canvas: #0C0D0F;           /* Primary telemetry background */
+  --bg-surface: #1B1E23;          /* Dark card background & grouping containers */
+  --border-subtle: #2A2F37;       /* 1px framing border on dark cards */
+  --accent-primary: #FF5700;      /* Baton Orange high-visibility highlights */
+  --text-primary: #F5F4F0;        /* Display values, block heights, readouts */
+  --text-secondary: #9BA1AA;      /* Unit markers, subtext, inactive tabs */
+}
+```
 
 ---
 
@@ -99,8 +162,8 @@ When building a **menu bar or desktop companion app** (e.g. node/gateway monitor
 
 ## 6. Agent Pre-Flight Checklist
 
-- [ ] Canvas is `#F8F7F4` (Cloud Light) or `#0C0D0F` (Studio Carbon) with `1px` hairlines (`#E2DFD7` / `#2A2F37`).
-- [ ] No nested card boxes around prose, lists, steps, or compact menu-bar rows.
-- [ ] Numbers use `IBM Plex Mono` + `tabular-nums` in neutral ink (no green/red judgment colors on prices/yields).
-- [ ] Copyable commands/endpoints have 1-click Copy feedback (`2000ms`).
-- [ ] Zero occurrences of `256`, `NiceHash`, `Cloud Mining`, `Crypto`, `APY`, or `Passive Income`.
+- [ ] All backgrounds use Cloud Light (`#F8F7F4`) or Studio Carbon (`#0C0D0F`).
+- [ ] Accent orange is strictly Baton Orange (`#FF5700`) / hover (`#E04D00`).
+- [ ] UI text uses `Plus Jakarta Sans`; telemetry/hashes/URLs use `IBM Plex Mono` with `tabular-nums`.
+- [ ] Strictly **XBT**, **Blake2b-256**, and **DATUM** as the primary path. Hosted Stratum appears only as labelled **Arc-built template** on-ramp/failover. Zero references to `SHA-256` or `BTC`/`Bitcoin`.
+- [ ] Zero banned terms (`Cloud Mining`, `Crypto`, `APY`, `Passive Income`, `Gas Fee`, `Payout Lockup`).

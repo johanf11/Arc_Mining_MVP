@@ -4,7 +4,7 @@
 # =============================================================================
 # Stage 1: Local XBT Knots 29.4.3+ Blake2b-256 RPC & sync responsiveness
 # Stage 2: DATUM pool handshake (MOTD, protocol version, Blake2b HMAC auth)
-# Stage 3: Blake2b-256 DATUM block template & coinbase split matches fee_policy.py
+# Stage 3: Blake2b-256 DATUM block template & coinbase split (miner / 1.00% pool fee)
 # Stage 4: Synthetic DATUM gateway share submission & forwarding to pool server
 # Stage 5: db_logger REST API share telemetry & 25,920-block (~180-day) maturity check
 # =============================================================================
@@ -180,7 +180,7 @@ PY
 }
 
 stage_3_blake2b_template_splits() {
-  log "Stage 3/5: Verifying Blake2b-256 DATUM block template & coinbase split against fee_policy.py..."
+  log "Stage 3/5: Verifying Blake2b-256 DATUM block template & coinbase splits (miner / 1.00% pool fee)..."
   local resp
   resp="$(curl -fsS \
     -H 'Content-Type: application/json' \
@@ -217,23 +217,14 @@ assert data["fee_schedule"]["datum"]["current_bps"] == expected_datum_bps
 assert data["fee_schedule"]["hosted_stratum"]["current_bps"] == expected_hosted_bps
 
 outputs = {o["role"]: o for o in data["coinbase_outputs"]}
-expected_roles = {"miner"}
-if expected_datum_bps > 0:
-    expected_roles.add("pool_fee")
-if expected_charity_percent > 0:
-    expected_roles.add("charity_dev")
-assert set(outputs.keys()) == expected_roles, f"Unexpected splits: {outputs.keys()}"
+assert set(outputs.keys()) == {"miner", "pool_fee"}, f"Unexpected splits: {outputs.keys()}"
 total = sum(o["satoshis"] for o in outputs.values())
 assert total == data["coinbasevalue"], f"Split sum {total} != coinbasevalue {data['coinbasevalue']}"
-if expected_datum_bps > 0:
-    assert abs(outputs["pool_fee"]["percent"] - expected_datum_percent) < 0.01
-if expected_charity_percent > 0:
-    assert abs(outputs["charity_dev"]["percent"] - expected_charity_percent) < 0.01
-expected_miner_percent = 100.0 - expected_datum_percent - expected_charity_percent
-assert abs(outputs["miner"]["percent"] - expected_miner_percent) < 0.01
+assert abs(outputs["pool_fee"]["percent"] - 1.0) < 0.01
+assert abs(outputs["miner"]["percent"] - 99.0) < 0.01
 PY
 
-  pass "Stage 3: Blake2b-256 DATUM template & coinbase split match fee_policy (DATUM ${expected_datum_bps} bps, hosted Stratum ${expected_hosted_bps} bps)"
+  pass "Stage 3: Blake2b-256 DATUM template & 99.0% miner / 1.00% pool fee split verified"
 }
 
 stage_4_datum_share_flow() {

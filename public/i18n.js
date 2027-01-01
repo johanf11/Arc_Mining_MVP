@@ -39,7 +39,7 @@ export const TRANSLATIONS = {
     // Pool page (/)
     launch_banner: "ARC MINING POOL · DATUM {datum} · STRATUM {stratum}",
     pool_title: "Arc Mining Pool",
-    pool_subtitle: "Non-custodial Bitcoin (Blake2b) mining. Rewards go straight to your wallet.",
+    pool_subtitle: "Non-custodial Bitcoin (Blake2b) mining. Launch month: DATUM 0%, hosted Stratum 1.00%. After that: DATUM 1.00%, hosted Stratum 1.50%.",
     pool_lookup_placeholder: "Enter pairing code (ARC-XXXX) or bc1q... address",
     pool_lookup_error: "Enter a pairing code like ARC-7K2M or a valid Bitcoin/XBT address (bc1q..., bc1p..., 1..., 3...).",
     pool_status_connecting: "Connecting",
@@ -75,7 +75,7 @@ export const TRANSLATIONS = {
     mode_arc_pool: "Arc Pool",
     mode_solo: "Solo / Self-Hosted",
     mode_custom_pool: "Other Pool",
-    mode_desc_pool: "Pooled non-custodial DATUM mining.<br>Steady share payouts with coinbase maturity tracking.",
+    mode_desc_pool: "Pooled non-custodial DATUM mining · 0% during launch month, then 1.00%.<br>Steady share payouts with coinbase maturity tracking.",
     mode_desc_solo: "Non-pooled DATUM solo mode · 0% pool fee · full block reward on a win (high variance).<br>Builds templates directly on your local node.",
     mode_desc_custom: "Connect to any third-party DATUM pool · zero lock-in.<br>Enter the pool's host, port, and 128-hex DATUM pubkey below.",
     solo_local_gateway_tip: "Local gateway listens on <code>127.0.0.1:23334</code> for local miners — expose a public/forwarded port before renting remote MRR hash.",
@@ -176,7 +176,7 @@ export const TRANSLATIONS = {
     detail_gateway: "Gateway",
     detail_mode_fee: "Mode / Fee",
     mode_solo_fee: "Solo · 0% fee",
-    mode_pool_fee: "Arc Pool · fee schedule shown live",
+    mode_pool_fee: "Arc Pool · DATUM launch fee",
 
     // QR Modal
     qr_title: "Mining Endpoint QR",
@@ -427,7 +427,7 @@ export const TRANSLATIONS = {
     detail_gateway: "Gateway",
     detail_mode_fee: "Modo / Comisión",
     mode_solo_fee: "Solo · 0% comisión",
-    mode_pool_fee: "Arc Pool · calendario de comisiones en vivo",
+    mode_pool_fee: "Arc Pool · DATUM launch fee",
 
     qr_title: "QR de conexión",
     qr_sub: "Escanea con tu minero Blake2b",

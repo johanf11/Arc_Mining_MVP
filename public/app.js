@@ -7,6 +7,17 @@ const INSTALLER_RELEASE_URL =
   "https://github.com/buildquietly11/arc-node-installer/releases/latest/download/install.sh";
 const PAIR_CODE_REGEX = /^ARC-[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{4}$/;
 
+function formatPoolFees(pool) {
+  const datum = Number(pool?.datum_fee_percent ?? pool?.pool_fee_percent ?? 0).toFixed(2);
+  const hosted = Number(pool?.hosted_stratum_fee_percent ?? 1).toFixed(2);
+  const upcoming = pool?.fee_schedule?.datum?.upcoming_percent;
+  const upcomingHosted = pool?.fee_schedule?.hosted_stratum?.upcoming_percent;
+  if (upcoming != null && upcomingHosted != null) {
+    return `DATUM ${datum}% · hosted Stratum ${hosted}% · then ${Number(upcoming).toFixed(2)}% / ${Number(upcomingHosted).toFixed(2)}%`;
+  }
+  return `DATUM ${datum}% · hosted Stratum ${hosted}%`;
+}
+
 let activeMinerFilter = "";
 let latestStatsData = null;
 let latestPairedNode = null;
@@ -220,7 +231,7 @@ function getPoolAiPromptText() {
       ? "Solo / Self-Hosted (0% fee)"
       : isCustom
         ? "Other / Custom DATUM Pool"
-        : `Arc Pool (${formatPoolFees(latestStatsData?.pool || {})})`,
+        : "Arc Pool (DATUM launch-month 0%, then 1.00%)",
     nodeState: isSolo || isCustom ? "pending local install" : "not required for Arc Pool",
     gatewayState: poolModeLabel,
     tunnelHost: endpoint,

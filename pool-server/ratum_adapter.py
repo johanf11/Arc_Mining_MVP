@@ -369,9 +369,6 @@ def merge_path_stats(datum: dict[str, Any], hosted: dict[str, Any]) -> dict[str,
     pool["valid_shares_10m"] = int(pool.get("valid_shares_10m") or 0) + int(
         hosted_pool.get("valid_shares_10m") or 0
     )
-    pool["window_shares"] = int(pool.get("window_shares") or 0) + int(
-        hosted_pool.get("window_shares") or 0
-    )
     pool["invalid_shares_10m"] = int(pool.get("invalid_shares_10m") or 0) + int(
         hosted_pool.get("invalid_shares_10m") or 0
     )

@@ -24,7 +24,6 @@ The dashboard stays on Vercel at `pool.arcxbt.com`. DNS for `datum.arcxbt.com`, 
 1. Import `johanf11/Arc_Mining_MVP` into Vercel (uses root [`vercel.json`](../vercel.json)).
 2. Leave `POOL_API_URL` blank initially to preview the dashboard immediately in `PROTOTYPE MODE` (`api/stats.js` serves sample data, including the dated DATUM / hosted Stratum fee schedule).
 3. Once the Lightsail pool backend is live, set `POOL_API_URL=https://api.pool.arcxbt.com` and `ALLOW_PROTOTYPE_FALLBACK=false` in Vercel Environment Variables and redeploy. Keep `pool.arcxbt.com` on Vercel.
-4. On the Lightsail host, set `ARC_POOL_CORS_ORIGINS` to the exact deployed frontend origins (`https://pool.arcxbt.com,https://pool-server.vercel.app`) and keep `ARC_POOL_INGEST_TOKEN` configured. Never use `*`; the backend rejects the wildcard and fails closed on ingestion when the token is empty.
 
 ---
 

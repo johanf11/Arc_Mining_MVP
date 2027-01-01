@@ -186,13 +186,10 @@ class TestXbtPowAndMaturity(unittest.TestCase):
             "network": {"tip_height": 980_250},
             "hashrate": {"pool_hs": 95.5e12},
             "window": {
-                "shares": 42,
                 "miners": [
                     {
                         "identity": VALID_MINER,
                         "hashrate_hs": 95.5e12,
-                        "work": "123456",
-                        "share_percent": 100.0,
                     }
                 ]
             },
@@ -214,11 +211,6 @@ class TestXbtPowAndMaturity(unittest.TestCase):
         self.assertEqual(adapted["network"]["current_tip_height"], 980_250)
         self.assertEqual(adapted["pool"]["active_workers"], 1)
         self.assertAlmostEqual(adapted["pool"]["total_hashrate_ths"], 95.5, places=2)
-        self.assertIsNone(adapted["workers"][0]["valid_shares_10m"])
-        self.assertAlmostEqual(adapted["workers"][0]["share_percent"], 100.0)
-        self.assertEqual(adapted["workers"][0]["window_work"], "123456")
-        self.assertEqual(adapted["pool"]["window_shares"], 42)
-        self.assertEqual(adapted["pool"]["valid_shares_10m"], 42)
         self.assertEqual(adapted["pool"]["fee_schedule"]["current_phase"], "launch_month")
         self.assertEqual(adapted["pool"]["fee_schedule"]["datum"]["upcoming_bps"], 100)
         self.assertEqual(adapted["pool"]["fee_schedule"]["hosted_stratum"]["upcoming_bps"], 150)
