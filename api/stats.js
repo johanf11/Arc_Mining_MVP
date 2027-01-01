@@ -11,6 +11,61 @@ import { validateMainnetAddress } from "./_lib/address.js";
 
 const PROTOTYPE_MINER_ADDR = "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4";
 
+function parseLaunchDate(raw) {
+  const text = String(raw || "").trim();
+  if (!text || text.startsWith("REPLACE_WITH_")) return null;
+  const iso = text.length === 10 ? `${text}T00:00:00Z` : text;
+  const ms = Date.parse(iso);
+  return Number.isFinite(ms) ? ms : null;
+}
+
+function prototypeFeeFields() {
+  const launchMs = parseLaunchDate(process.env.LAUNCH_DATE);
+  const days = Number(process.env.LAUNCH_MONTH_DAYS || "30");
+  const launchMonthEnds = launchMs == null ? null : launchMs + days * 86400000;
+  const inLaunchMonth = launchMs == null || Date.now() < launchMonthEnds;
+  const datumBps = inLaunchMonth
+    ? Number(process.env.LAUNCH_DATUM_FEE_BPS || "0")
+    : Number(process.env.DATUM_FEE_BPS || "100");
+  const hostedBps = inLaunchMonth
+    ? Number(process.env.LAUNCH_HOSTED_STRATUM_FEE_BPS || "100")
+    : Number(process.env.HOSTED_STRATUM_FEE_BPS || "150");
+  const upcomingDatum = inLaunchMonth ? Number(process.env.DATUM_FEE_BPS || "100") : null;
+  const upcomingHosted = inLaunchMonth ? Number(process.env.HOSTED_STRATUM_FEE_BPS || "150") : null;
+  const upcomingStarts = inLaunchMonth && launchMonthEnds != null
+    ? new Date(launchMonthEnds).toISOString()
+    : null;
+  return {
+    stratum_endpoint: `${process.env.ARC_POOL_STRATUM_HOST || "stratum.arcxbt.com"}:${process.env.ARC_POOL_STRATUM_PORT || "23334"}`,
+    pool_fee_percent: datumBps / 100,
+    datum_fee_bps: datumBps,
+    datum_fee_percent: datumBps / 100,
+    hosted_stratum_fee_bps: hostedBps,
+    hosted_stratum_fee_percent: hostedBps / 100,
+    fee_schedule: {
+      launch_date: launchMs == null ? null : new Date(launchMs).toISOString(),
+      launch_month_days: days,
+      launch_month_ends: launchMonthEnds == null ? null : new Date(launchMonthEnds).toISOString(),
+      current_phase: inLaunchMonth ? "launch_month" : "standard",
+      upcoming_phase: inLaunchMonth ? "standard" : null,
+      datum: {
+        current_bps: datumBps,
+        current_percent: datumBps / 100,
+        upcoming_bps: upcomingDatum,
+        upcoming_percent: upcomingDatum == null ? null : upcomingDatum / 100,
+        upcoming_starts: upcomingStarts,
+      },
+      hosted_stratum: {
+        current_bps: hostedBps,
+        current_percent: hostedBps / 100,
+        upcoming_bps: upcomingHosted,
+        upcoming_percent: upcomingHosted == null ? null : upcomingHosted / 100,
+        upcoming_starts: upcomingStarts,
+      },
+    },
+  };
+}
+
 function buildPrototypePayload(minerFilter) {
   const nowSec = Math.floor(Date.now() / 1000);
   const sampleHeight = 980250;
@@ -74,8 +129,8 @@ function buildPrototypePayload(minerFilter) {
       blocks_mined: blocks.length,
       trailing_window_seconds: 600,
       datum_endpoint: `${process.env.ARC_POOL_DATUM_HOST || "datum.arcxbt.com"}:${process.env.ARC_POOL_DATUM_PORT || "23335"}`,
-      pool_fee_percent: Number(process.env.ARC_POOL_FEE_PERCENT || "1"),
-      charity_split_percent: Number(process.env.ARC_POOL_CHARITY_PERCENT || "0.5"),
+      ...prototypeFeeFields(),
+      charity_split_percent: Number(process.env.ARC_POOL_CHARITY_PERCENT || "0"),
     },
     workers,
     blocks,

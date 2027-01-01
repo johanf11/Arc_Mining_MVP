@@ -6,6 +6,17 @@ const INSTALLER_RELEASE_URL =
   "https://github.com/buildquietly11/arc-node-installer/releases/latest/download/install.sh";
 const PAIR_CODE_REGEX = /^ARC-[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{4}$/;
 
+function formatPoolFees(pool) {
+  const datum = Number(pool?.datum_fee_percent ?? pool?.pool_fee_percent ?? 0).toFixed(2);
+  const hosted = Number(pool?.hosted_stratum_fee_percent ?? 1).toFixed(2);
+  const upcoming = pool?.fee_schedule?.datum?.upcoming_percent;
+  const upcomingHosted = pool?.fee_schedule?.hosted_stratum?.upcoming_percent;
+  if (upcoming != null && upcomingHosted != null) {
+    return `DATUM ${datum}% · hosted Stratum ${hosted}% · then ${Number(upcoming).toFixed(2)}% / ${Number(upcomingHosted).toFixed(2)}%`;
+  }
+  return `DATUM ${datum}% · hosted Stratum ${hosted}%`;
+}
+
 let activeMinerFilter = "";
 let latestStatsData = null;
 let latestPairedNode = null;
@@ -192,7 +203,7 @@ function updateSetupCommand() {
   } else {
     const pool = latestStatsData?.pool || {};
     if (els.metricEndpoint) els.metricEndpoint.textContent = pool.datum_endpoint || "datum.arcxbt.com:23335";
-    if (els.feeComparisonText) els.feeComparisonText.textContent = t("fee_base", { pct: Number(pool.pool_fee_percent ?? 1).toFixed(2) });
+    if (els.feeComparisonText) els.feeComparisonText.textContent = formatPoolFees(pool);
   }
 
   const workerArg = worker ? ` --worker ${worker}` : "";
@@ -218,7 +229,7 @@ function getPoolAiPromptText() {
       ? "Solo / Self-Hosted (0% fee)"
       : isCustom
         ? "Other / Custom DATUM Pool"
-        : "Arc Pool (1.00% base fee)",
+        : "Arc Pool (DATUM launch-month 0%, then 1.00%)",
     nodeState: isSolo || isCustom ? "pending local install" : "not required for Arc Pool",
     gatewayState: poolModeLabel,
     tunnelHost: endpoint,
@@ -241,17 +252,16 @@ function renderStats(data) {
 
   const pool = data.pool || {};
   const ths = Number(pool.total_hashrate_ths || 0);
-  const feePct = pool.pool_fee_percent ?? 1;
-
   const endpoint = pool.datum_endpoint || "datum.arcxbt.com:23335";
+  const stratumEndpoint = pool.stratum_endpoint || "stratum.arcxbt.com:23334";
   els.metricHashrate.textContent = `${ths.toFixed(2)} TH/s`;
   els.metricWorkers.textContent = String(pool.active_workers ?? 0);
   els.metricBlocks.textContent = String(pool.blocks_mined ?? 0);
   if (selectedConnectMode === "pool") {
     els.metricEndpoint.textContent = endpoint;
-    els.feeComparisonText.textContent = t("fee_base", { pct: Number(feePct).toFixed(2) });
+    els.feeComparisonText.textContent = formatPoolFees(pool);
   }
-  if (els.mrrPoolAddr) els.mrrPoolAddr.textContent = endpoint;
+  if (els.mrrPoolAddr) els.mrrPoolAddr.textContent = stratumEndpoint;
 
   if (activeMinerFilter) {
     els.workersSub.textContent = t("workers_filtered", { addr: shortAddr(activeMinerFilter) });

@@ -2,46 +2,69 @@
   "network": {
     "chain": "xbt-mainnet",
     "pow_algorithm": "blake2b-256",
-    "knots_min_version": "29.4.3",
+    "knots_min_version": "29.4.3.knots20260508",
     "block_max_weight": 785000,
+    "block_reserved_weight": 66000,
+    "prune": 20000,
+    "txindex": false,
     "coinbase_maturity_blocks": 25920,
     "coinbase_maturity_activation_height": 979919,
-    "notes": "XBT enforces Blake2b-256 PoW, decentralized DATUM block templates, and a ~180-day (25,920-block) coinbase maturity period starting at block 979,919 under XBT Knots 29.4.3+."
+    "notes": "DATUM-first Arc Pool on pruned Bitcoin Knots 29.4.3. Hosted Stratum is the on-ramp and failover, labelled Arc-built template. Coinbase maturity is ~180 days (25,920 blocks) from height 979,919."
   },
   "rpc": {
     "rpc_host": "127.0.0.1",
     "rpc_port": 8332,
-    "rpc_user": "arc_xbt_rpc",
-    "rpc_pass": "CHANGE_ME_GENERATE_32_BYTE_HEX",
+    "rpc_cookie": "/var/lib/arc-pool/knots/.cookie",
     "timeout_seconds": 15
   },
   "datum_server": {
+    "binary": "/usr/local/bin/ratum-prime",
     "listen_addr": "0.0.0.0:23335",
-    "pool_pubkey": "REPLACE_WITH_ED25519_OR_SECP256K1_POOL_PUBKEY_HEX",
-    "motd": "Arc Mining Pool (XBT Blake2b-256 DATUM) - Sovereign Block Construction",
-    "protocol_version": "datum-blake2b/1.0",
-    "max_clients": 2048,
-    "idle_timeout_seconds": 300
-  },
-  "payouts": {
-    "pool_fee_percent": 0.5,
-    "pool_treasury_address": "xbt1qarcx2t0p00l0treasury0addr0000000000000000",
-    "charity_split_percent": 0.5,
-    "charity_address": "xbt1qarcx2t0char2ty0wallet0addr000000000000000",
-    "enforce_non_custodial_coinbase": true,
+    "data_dir": "/var/lib/arc-pool/ratum",
+    "stats_listen": "127.0.0.1:7153",
+    "require_v3": true,
+    "max_connections": 1024,
+    "max_connections_per_ip": 32,
+    "motd": "Arc Mining Pool (XBT Blake2b-256 DATUM)",
     "coinbase_tag": "/ArcXBT-DATUM/"
   },
-  "vardiff": {
-    "min_difficulty": 1024,
-    "initial_difficulty": 8192,
-    "max_difficulty": 1073741824,
-    "target_share_time_seconds": 15,
-    "retarget_interval_seconds": 60,
-    "variance_percent": 30
+  "hosted_stratum": {
+    "label": "Arc-built template",
+    "role": "on-ramp and failover",
+    "hosted_prime_listen": "127.0.0.1:23336",
+    "hosted_prime_data_dir": "/var/lib/arc-pool/ratum-hosted",
+    "hosted_prime_stats": "127.0.0.1:7155",
+    "failover_backup": "stratum.arcxbt.com:23334",
+    "presets": [
+      {
+        "id": "arc-standard",
+        "port": 23334,
+        "status": "phase-1"
+      },
+      {
+        "id": "knots-filtered",
+        "port": 23337,
+        "status": "reserved-until-second-knots-node"
+      }
+    ]
+  },
+  "payouts": {
+    "launch_month_datum_fee_bps": 0,
+    "launch_month_hosted_stratum_fee_bps": 100,
+    "standing_datum_fee_bps": 100,
+    "standing_hosted_stratum_fee_bps": 150,
+    "pool_payout_address": "PAYOUT_ADDRESS_SET_IN_LIGHTSAIL_ENV",
+    "charity_split_percent": 0.0,
+    "charity_address": "",
+    "charity_optional": true,
+    "enforce_non_custodial_coinbase": true,
+    "deferred": "Lazarus-style 15% hosted Stratum cap with spillover"
   },
   "telemetry": {
     "db_logger_url": "http://127.0.0.1:8080",
-    "sqlite_db_path": "/var/lib/arc-pool/pool_metrics.db",
+    "ratum_prime_stats_url": "http://127.0.0.1:7153",
+    "hosted_stats_url": "http://127.0.0.1:7155",
+    "sqlite_db_path": "/var/lib/arc-pool/db/pool_metrics.db",
     "trailing_hashrate_window_seconds": 600
   }
 }

@@ -1,0 +1,22 @@
+[Unit]
+Description=Arc Mining Pool hosted-Stratum ratum-prime (loopback DATUM)
+After=arc-knots.service network-online.target
+Wants=arc-knots.service
+Requires=arc-knots.service
+
+[Service]
+Type=simple
+User=arcpool
+Group=arcpool
+WorkingDirectory=/var/lib/arc-pool/ratum-hosted
+EnvironmentFile=/etc/arc-pool/ratum-prime.env
+ExecStartPre=/opt/arc-pool/wait-for-knots-rpc.sh
+ExecStart=/usr/local/bin/ratum-prime --config /etc/arc-pool/ratum-hosted.toml
+Restart=always
+RestartSec=5
+LimitNOFILE=65535
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

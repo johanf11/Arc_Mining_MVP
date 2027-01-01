@@ -1,0 +1,19 @@
+# Caddy terminates TLS for the telemetry API only (api.pool.arcxbt.com).
+# Knots RPC (8332), db_logger (8080), ratum-prime stats (7153/7155),
+# and hosted DATUM (23336) stay on loopback.
+# Public mining ports are DATUM 23335 and hosted Stratum 23334.
+
+{
+	email {$LE_EMAIL}
+}
+
+{$API_DOMAIN} {
+	encode gzip
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+	reverse_proxy 127.0.0.1:8080
+}

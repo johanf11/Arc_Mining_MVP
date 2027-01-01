@@ -8,7 +8,7 @@ scope: Marketing Web, Onboarding Wizards, Node Dashboard, Pool UI
 
 # ArcXBT & Arc Mining Pool — Brand & Design System (`DESIGN.md`)
 
-> **Agent Directive:** Treat this document as the single source of truth for all UI code, CSS/Tailwind tokens, typography, iconography, component layouts, and UX microcopy generated for **ArcXBT** and **Arc Mining Pool**. Prioritize **Fintech 3.0 restraint**, **radical transparency**, and **sovereign XBT node ownership** built strictly on **Blake2b-256** Proof-of-Work and **DATUM** decentralized block templates.
+> **Agent Directive:** Treat this document as the single source of truth for all UI code, CSS/Tailwind tokens, typography, iconography, component layouts, and UX microcopy generated for **ArcXBT** and **Arc Mining Pool**. Prioritize **Fintech 3.0 restraint**, **radical transparency**, and **sovereign XBT node ownership** built on **Blake2b-256** Proof-of-Work. The primary pool path is **DATUM** decentralized block templates. Hosted Stratum is the labelled **Arc-built template** on-ramp and failover.
 
 ---
 
@@ -28,7 +28,7 @@ ArcXBT is the infrastructure layer that empowers individual XBT node runners ove
 - **Primary Tagline:** `Mine. Earn. Decentralize.`
 - **Alternative Tagline:** `Powering the XBT Network.`
 - **Mission Statement:** `Making XBT mining more accessible through connected, decentralized DATUM infrastructure.`
-- **Protocol Focus:** Exclusively **XBT** (not BTC), **Blake2b-256** (not SHA-256), and **DATUM** decentralized block templates (not Stratum).
+- **Protocol Focus:** Exclusively **XBT**, **Blake2b-256**, and **DATUM** decentralized block templates as the primary pool path. Hosted Stratum is the labelled on-ramp and failover (**Arc-built template**).
 
 ### Brand Pillars
 | Pillar | Brand Meaning |
@@ -50,18 +50,18 @@ Coding agents and copywriters **MUST** adhere to these constraints on every scre
 
 | Category | MUST NOT (Banned Anti-Patterns) | MUST (Canonical Standard) |
 | :--- | :--- | :--- |
-| **Protocol & Network** | `BTC`, `Bitcoin`, `SHA-256`, `Stratum` templates | `XBT`, `Blake2b-256`, `DATUM` (`datum+tcp://`), `XBT Knots 29.4.3+` |
+| **Protocol & Network** | `BTC`, `Bitcoin`, `SHA-256`, presenting hosted Stratum as the primary template path | `XBT`, `Blake2b-256`, `DATUM` (`datum+tcp://`), Knots `29.4.3+`. Hosted Stratum only as labelled **Arc-built template** on-ramp/failover |
 | **Cloud Infrastructure** | "Rent cloud hashpower", "Cloud Mining Contract", "Guaranteed daily return" | "Single-Tenant Dedicated Node", "Private Virtual Node", "Automated XBT Knots VPS" |
 | **Color & Theme** | Neon green glows, oversaturated cyber palettes, muddy dark gradients | Cloud Light (`#F8F7F4`) daylight canvas, Charcoal (`#0C0D0F`) telemetry, Baton Orange (`#FF5700`) accent |
 | **Visual Motifs** | 3D chrome coins, pickaxes, rocket ships, laser eyes, terminal scanlines | Geometric Arc mark, interconnected nodes, network pathways, subtle orange illumination |
-| **Fee Presentation** | Hidden payout fees, opaque pool spreads, unstated hosting margins | Transparent `0.5%–1.0%` DATUM pool fee compared directly to legacy `2.50%` pools |
+| **Fee Presentation** | Hidden payout fees, opaque pool spreads, unstated hosting margins | Transparent dated fees: launch month DATUM `0%` / hosted Stratum `1.00%`; after launch month DATUM `1.00%` / hosted Stratum `1.50%` |
 | **Financial Claims** | "Passive income", "Crypto APY", "Risk-free yield", "Get-rich returns" | "Sovereign Hashrate", "Direct Block Construction", "Protocol Block Subsidies" |
 | **Data Disclosure** | Truncated logs, missing hash verifications, concealed payout contracts | Native BLAKE2b-256 download checksum pills, direct mempool links, verifiable open-source code |
 
 ### Approved vs. Banned Terminology
 - **Use:** `XBT` | **Never:** `BTC`, `Bitcoin`, `Crypto`, `Digital Gold`, `Coins`
 - **Use:** `Blake2b-256` | **Never:** `SHA-256`, `SHA256d`
-- **Use:** `DATUM` (`datum+tcp://`) | **Never:** `Stratum`, `stratum+tcp://`
+- **Use:** `DATUM` (`datum+tcp://`) as the primary path. Hosted Stratum may appear only as **Arc-built template** on-ramp/failover (`stratum+tcp://stratum.arcxbt.com`).
 - **Use:** `Dedicated Cloud Node` / `Single-Tenant Cloud Instance` | **Never:** `Cloud Mining`, `Mining Contract`
 - **Use:** `DATUM Block Template Sovereignty` | **Never:** `Decentralized Yield`, `Mining APY`
 - **Use:** `Coinbase Maturity Period` | **Never:** `Payout Lockup`, `Holding Period`
@@ -146,5 +146,5 @@ The palette follows a strict **60-30-10** rule: 60% neutral canvas, 30% structur
 - [ ] All backgrounds use Cloud Light (`#F8F7F4`) or Studio Carbon (`#0C0D0F`).
 - [ ] Accent orange is strictly Baton Orange (`#FF5700`) / hover (`#E04D00`).
 - [ ] UI text uses `Plus Jakarta Sans`; telemetry/hashes/URLs use `IBM Plex Mono` with `tabular-nums`.
-- [ ] Strictly **XBT**, **Blake2b-256**, and **DATUM** everywhere—zero references to `SHA-256`, `Stratum`, or `BTC`/`Bitcoin`.
+- [ ] Strictly **XBT**, **Blake2b-256**, and **DATUM** as the primary path. Hosted Stratum appears only as labelled **Arc-built template** on-ramp/failover. Zero references to `SHA-256` or `BTC`/`Bitcoin`.
 - [ ] Zero banned terms (`Cloud Mining`, `Crypto`, `APY`, `Passive Income`, `Gas Fee`, `Payout Lockup`).

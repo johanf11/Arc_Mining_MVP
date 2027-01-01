@@ -11,10 +11,12 @@ services:
       ARC_POOL_DB_PATH: "/data/pool_metrics.db"
       ARC_POOL_INGEST_TOKEN: "${ARC_POOL_INGEST_TOKEN:-}"
       ARC_POOL_CORS_ORIGINS: "${ARC_POOL_CORS_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000,http://localhost:8080}"
-      ARC_POOL_DATUM_HOST: "${ARC_POOL_DATUM_HOST:-pool.arcxbt.example}"
+      ARC_POOL_DATUM_HOST: "${ARC_POOL_DATUM_HOST:-datum.arcxbt.com}"
       ARC_POOL_DATUM_PORT: "${ARC_POOL_DATUM_PORT:-23335}"
-      ARC_POOL_FEE_PERCENT: "${ARC_POOL_FEE_PERCENT:-1.5}"
-      ARC_POOL_CHARITY_PERCENT: "${ARC_POOL_CHARITY_PERCENT:-0.5}"
+      LAUNCH_DATE: "${LAUNCH_DATE:-}"
+      DATUM_FEE_BPS: "${DATUM_FEE_BPS:-100}"
+      HOSTED_STRATUM_FEE_BPS: "${HOSTED_STRATUM_FEE_BPS:-150}"
+      ARC_POOL_CHARITY_PERCENT: "${ARC_POOL_CHARITY_PERCENT:-0}"
     volumes:
       - arc_pool_db:/data
     ports:
