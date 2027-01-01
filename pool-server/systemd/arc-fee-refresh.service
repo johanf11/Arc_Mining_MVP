@@ -1,0 +1,7 @@
+[Unit]
+Description=Apply Arc dated fee schedule to ratum-prime instances
+After=arc-ratum-prime.service arc-ratum-prime-hosted.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/arc-pool/refresh-fees.sh

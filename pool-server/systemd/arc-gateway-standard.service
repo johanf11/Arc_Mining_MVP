@@ -1,0 +1,19 @@
+[Unit]
+Description=Arc hosted Stratum gateway (arc-standard, Arc-built template)
+After=arc-ratum-prime-hosted.service arc-knots.service
+Requires=arc-ratum-prime-hosted.service arc-knots.service
+
+[Service]
+Type=simple
+User=arcpool
+Group=arcpool
+ExecStartPre=/opt/arc-pool/wait-for-hosted-prime.sh
+ExecStart=/usr/local/bin/ratum-gateway -c /etc/arc-pool/gateway-arc-standard.json
+Restart=always
+RestartSec=5
+LimitNOFILE=65535
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

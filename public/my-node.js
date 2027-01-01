@@ -1,6 +1,7 @@
 import { renderQrSvg } from "./qr.js";
 import { initLanguageMenu, t } from "./i18n.js";
 import { buildAiDiagnosticPrompt, buildAssistantUrls, showToast } from "./ai-handoff.js";
+import { renderLaunchBanner } from "./launch-banner.js";
 
 const PAIR_CODE_REGEX = /^ARC-[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{4}$/;
 const POLL_INTERVAL_MS = 12000;
@@ -499,7 +500,13 @@ function renderLight4(nodeData, poolStats) {
   const workers = Array.isArray(poolStats?.workers) ? poolStats.workers : [];
 
   const poolThs = workers.reduce((sum, w) => sum + Number(w.hashrate_ths || 0), 0);
-  const poolShares = workers.reduce((sum, w) => sum + Number(w.valid_shares_10m || 0), 0);
+  const countedShares = workers.reduce(
+    (sum, w) => sum + (w.valid_shares_10m == null ? 0 : Number(w.valid_shares_10m || 0)),
+    0
+  );
+  const poolShares = countedShares > 0
+    ? countedShares
+    : Number(poolStats?.pool?.window_shares || poolStats?.pool?.valid_shares_10m || 0);
 
   const soloThs = Number(mining.hashrate_ths_realtime || 0);
   const recentNonZeroThs = Number(mining.last_nonzero_hashrate_ths || 0);
@@ -618,6 +625,7 @@ function renderLight4(nodeData, poolStats) {
 
 function renderPoolStats(stats) {
   latestPoolStats = stats;
+  renderLaunchBanner(stats?.pool || {});
   const blocks = Array.isArray(stats?.blocks) ? stats.blocks : [];
 
   renderLight4(latestStatus, stats);
@@ -864,7 +872,9 @@ function getMyNodeAiPromptText() {
   return buildAiDiagnosticPrompt({
     page: "My Node (/my-node)",
     code: activeCode || "unpaired",
-    mode: isSoloTab ? "Solo / Self-Hosted (0% fee)" : "Arc Pool (1.00% base fee)",
+    mode: isSoloTab
+      ? "Solo / Self-Hosted (0% fee)"
+      : "Arc Pool (launch month DATUM 0% / hosted Stratum 1.00%; then DATUM 1.00% / Stratum 1.50%)",
     nodeState: nodeDesc,
     gatewayState: gwDesc,
     tunnelHost: endpointDesc,
@@ -1164,6 +1174,7 @@ initLanguageMenu(() => {
   applyNodeModeUi();
   if (latestStatus) renderNodeStatus(latestStatus);
   if (latestStatus || latestPoolStats) renderLight4(latestStatus, latestPoolStats);
+  renderLaunchBanner(latestPoolStats?.pool || {});
   renderHashIndex(latestHashIndex);
 });
 
@@ -1331,6 +1342,14 @@ if (initialCode) {
   activateCode(initialCode, false);
 }
 fetchHashIndex();
+fetch("/api/stats", { headers: { Accept: "application/json" } })
+  .then((res) => (res.ok ? res.json() : null))
+  .then((stats) => {
+    if (stats) renderPoolStats(stats);
+  })
+  .catch(() => {
+    renderLaunchBanner();
+  });
 
 // Auto-refresh immediately when returning to a backgrounded/throttled tab
 let lastAutoWakeAt = 0;

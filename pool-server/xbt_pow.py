@@ -206,14 +206,16 @@ def compute_coinbase_splits(
     total_reward_sats: int,
     miner_address: str,
     pool_treasury_address: str,
-    charity_address: str,
-    pool_fee_percent: float = 0.5,
-    charity_split_percent: float = 0.5,
+    charity_address: str = "",
+    pool_fee_percent: float = 1.0,
+    charity_split_percent: float = 0.0,
 ) -> list[CoinbaseOutput]:
-    """Build non-custodial multi-output coinbase allocations (miner + pool fee + charity).
+    """Build non-custodial multi-output coinbase allocations (miner + pool fee + optional charity).
 
-    Rounding remainder satoshis always go to the miner output so total outputs
-    exactly match `total_reward_sats` without loss.
+    Pool fees follow the dated schedule in docs/DECISIONS.md. Charity is optional and separate: it is
+    omitted unless `charity_split_percent` is greater than zero. Rounding remainder
+    satoshis always go to the miner output so total outputs exactly match
+    `total_reward_sats` without loss.
     """
     if total_reward_sats <= 0:
         raise ValueError("total_reward_sats must be positive")
@@ -222,11 +224,13 @@ def compute_coinbase_splits(
     if pool_fee_percent + charity_split_percent >= 100.0:
         raise ValueError("Combined pool fee and charity split must be < 100%")
 
-    for label, addr in (
+    required_addrs = [
         ("miner_address", miner_address),
         ("pool_treasury_address", pool_treasury_address),
-        ("charity_address", charity_address),
-    ):
+    ]
+    if charity_split_percent > 0:
+        required_addrs.append(("charity_address", charity_address))
+    for label, addr in required_addrs:
         if not validate_xbt_address(addr):
             raise ValueError(f"Invalid XBT Bech32 {label}: {addr}")
 

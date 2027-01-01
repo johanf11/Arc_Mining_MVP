@@ -52,6 +52,19 @@ teardown() {
   run bash "$REPO_ROOT/pool-server/setup-pool.sh" --dry-run
   [ "$status" -eq 0 ]
   [[ "$output" == *"Pool server provisioning complete."* ]]
+  [[ "$output" == *"chown root:arcpool /etc/arc-pool"* ]]
+}
+
+@test "provision-lightsail.sh dry-run refuses missing payout address" {
+  run bash "$REPO_ROOT/pool-server/provision-lightsail.sh" --dry-run --env "$REPO_ROOT/pool-server/lightsail.env.example"
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"PAYOUT_ADDRESS"* ]]
+}
+
+@test "health-check.sh dry-run prints expected checks" {
+  run bash "$REPO_ROOT/pool-server/health-check.sh" --dry-run
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"tip age"* ]]
 }
 
 @test "Vercel api/stats.js returns Blake2b-256 DATUM prototype payload when POOL_API_URL is unset" {

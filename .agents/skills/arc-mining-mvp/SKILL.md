@@ -9,18 +9,19 @@ description: Architecture, protocol constraints, build structure, and validation
 
 - **Network & Asset**: Exclusively **XBT** (never BTC).
 - **Proof-of-Work Algorithm**: Exclusively **Blake2b-256** (remove all SHA-256 references; verify releases/installers with BLAKE2b-256).
-- **Block Template Protocol**: Exclusively **DATUM** (`datum+tcp://`) for decentralized local block-template construction (never Stratum).
-- **Node Software**: **XBT Knots 29.4.3+ (Blake2b-256)** configured with `server=1` and `blockmaxweight=785000`.
-- **Coinbase Maturity Period**: **~180 days (25,920 blocks)** active starting at block `979,919` under XBT Knots `29.4.3+`. All pool block trackers and tests must assert `maturity_block_height = height + 25920`.
-- **Pool & Gateway Stack**: Blake2b-256 DATUM split architecture (`ratum-gateway` / `ratum-pool`).
+- **Block Template Protocol**: **DATUM** (`datum+tcp://`) is the primary path for decentralized local block-template construction. Hosted Stratum is the on-ramp and failover, labelled **Arc-built template**.
+- **Node Software**: **Bitcoin Knots 29.4.3.knots20260508** (Blake2b-256) configured with `server=1`, pool-host `prune=20000`, no `txindex`, and `blockmaxweight=785000`.
+- **Coinbase Maturity Period**: **~180 days (25,920 blocks)** active starting at block `979,919` under Knots `29.4.3+`. All pool block trackers and tests must assert `maturity_block_height = height + 25920`.
+- **Pool & Gateway Stack**: Public DATUM `ratum-prime` on `23335`; hosted `ratum-prime` on loopback `23336`; hosted Stratum `arc-standard` on `23334`. `knots-filtered` is reserved on `23337` until a second Knots node can serve a distinct mempool policy.
+- **Fees**: Launch month (30 days from `LAUNCH_DATE`) DATUM 0% / hosted Stratum 1.00%; after that DATUM 1.00% / hosted Stratum 1.50%. Failover shares pay the hosted Stratum rate.
 - **Security & Trust Invariants**:
-  - Never request, accept, store, or import private keys or wallet seeds; accept strictly public Bech32 receiving addresses (`xbt1...`).
-  - Bind XBT Knots JSON-RPC strictly to loopback (`127.0.0.1:8332`).
-  - Expose local DATUM gateway on `datum+tcp://127.0.0.1:23334` and pool DATUM server on TCP `23335` (UFW allows only `23335` and SSH `22` on pool/VPS hosts).
+  - Never request, accept, store, or import private keys or wallet seeds; accept strictly public receiving addresses.
+  - Bind Knots JSON-RPC strictly to loopback (`127.0.0.1:8332`).
+  - Expose local DATUM gateway on `datum+tcp://127.0.0.1:23334`. Pool host public ports are DATUM `23335` and hosted Stratum `23334`. RPC, API, stats, and hosted DATUM stay on loopback.
 
 ## Repository Structure
 
-1. `pool-server/` — `setup-pool.sh`, `pool.config.example.json`, `xbt_pow.py`, `db_logger.py`, `Dockerfile`, `docker-compose.yml`.
+1. `pool-server/` — `provision-lightsail.sh`, `setup-pool.sh`, `pool.config.example.json`, `fee_policy.py`, `xbt_pow.py`, `db_logger.py`, `Dockerfile`, `docker-compose.yml`. Launch decisions live in `docs/DECISIONS.md`.
 2. `client-onboarding/` — `connect-to-pool.sh`, `gateway.toml.example`, `docker-compose.local.yml`.
 3. `e2e-test/` — `verify-flow.sh`, `mock_harness.py`, `test_suite.py`, `scripts.bats`.
 4. `AI-SETUP-PROMPT.md` — Standalone onboarding prompt for AI coding assistants.
