@@ -37,6 +37,8 @@ description: Architecture, protocol constraints, build structure, and validation
 
 ## Brand & Design System (`DESIGN.md`)
 
-- Follow root `DESIGN.md` (v2.1.0) as the single source of truth for all UI, CSS tokens, typography (`Plus Jakarta Sans` + `IBM Plex Mono` with `tabular-nums`), and microcopy.
-- Use **Crisp Fintech Daylight** (`#F8F7F4` canvas, `#F1EFEA` surface, `#FFFFFF` cards, `#E2DFD7` borders) by default and **Studio Carbon** (`#0C0D0F` / `#1B1E23` / `#2A2F37`) for dark telemetry mode, with **Baton Orange (`#FF5700`)** as the sole accent.
-- Avoid prohibited terms (`Crypto`, `APY`, `Passive Income`, `Gas Fee`, `Cloud Mining Contract`, `Payout Lockup`, `SHA-256`, `Stratum`, `BTC`).
+- Follow root `DESIGN.md` (v3.0.0) before changing any UI or user-facing copy. Do not wait for the owner to restate it.
+- Use Cloud Light (`#F8F7F4`) or Studio Carbon (`#0C0D0F`), `1px` hairlines, and Baton Orange (`#FF5700`) only for the primary action.
+- Keep layouts flat and copy short. No nested cards.
+- Use Blake2b, Bitcoin XBT, and DATUM. Hosted Stratum is allowed only when labeled Arc-built template.
+- Do not use NiceHash, Blake2b-256, Crypto, APY, Passive Income, or Cloud Mining.
