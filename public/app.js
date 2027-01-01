@@ -1,6 +1,7 @@
 import { validateMainnetAddress } from "./address.js";
 import { initLanguageMenu, t } from "./i18n.js";
 import { buildAiDiagnosticPrompt, buildAssistantUrls, showToast } from "./ai-handoff.js";
+import { renderLaunchBanner } from "./launch-banner.js";
 
 const INSTALLER_RELEASE_URL =
   "https://github.com/buildquietly11/arc-node-installer/releases/latest/download/install.sh";
@@ -251,6 +252,7 @@ function renderStats(data) {
   els.modeBadgeText.textContent = isLive ? t("pool_status_live") : t("pool_status_preview");
 
   const pool = data.pool || {};
+  renderLaunchBanner(pool);
   const ths = Number(pool.total_hashrate_ths || 0);
   const endpoint = pool.datum_endpoint || "datum.arcxbt.com:23335";
   const stratumEndpoint = pool.stratum_endpoint || "stratum.arcxbt.com:23334";
@@ -499,6 +501,7 @@ initLanguageMenu(() => {
   applyTheme(currentTheme);
   setConnectMode(selectedConnectMode);
   if (latestStatsData) renderStats(latestStatsData);
+  else renderLaunchBanner();
   renderExternalPoolCard();
 });
 

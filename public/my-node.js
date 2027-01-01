@@ -1,6 +1,7 @@
 import { renderQrSvg } from "./qr.js";
 import { initLanguageMenu, t } from "./i18n.js";
 import { buildAiDiagnosticPrompt, buildAssistantUrls, showToast } from "./ai-handoff.js";
+import { renderLaunchBanner } from "./launch-banner.js";
 
 const PAIR_CODE_REGEX = /^ARC-[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{4}$/;
 const POLL_INTERVAL_MS = 12000;
@@ -618,6 +619,7 @@ function renderLight4(nodeData, poolStats) {
 
 function renderPoolStats(stats) {
   latestPoolStats = stats;
+  renderLaunchBanner(stats?.pool || {});
   const blocks = Array.isArray(stats?.blocks) ? stats.blocks : [];
 
   renderLight4(latestStatus, stats);
@@ -1164,6 +1166,7 @@ initLanguageMenu(() => {
   applyNodeModeUi();
   if (latestStatus) renderNodeStatus(latestStatus);
   if (latestStatus || latestPoolStats) renderLight4(latestStatus, latestPoolStats);
+  renderLaunchBanner(latestPoolStats?.pool || {});
   renderHashIndex(latestHashIndex);
 });
 
@@ -1331,6 +1334,14 @@ if (initialCode) {
   activateCode(initialCode, false);
 }
 fetchHashIndex();
+fetch("/api/stats", { headers: { Accept: "application/json" } })
+  .then((res) => (res.ok ? res.json() : null))
+  .then((stats) => {
+    if (stats) renderPoolStats(stats);
+  })
+  .catch(() => {
+    renderLaunchBanner();
+  });
 
 // Auto-refresh immediately when returning to a backgrounded/throttled tab
 let lastAutoWakeAt = 0;
