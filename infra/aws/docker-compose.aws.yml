@@ -1,4 +1,5 @@
-# Production AWS EC2 / ECS Docker Compose Stack
+# Secondary AWS EC2 / ECS Docker Compose Stack.
+# Weekend launch uses Lightsail; see docs/WEEKEND_LAUNCH.md.
 # Co-locates the pool telemetry REST API (`db_logger.py`) and the static Nginx
 # web dashboard with persistent EBS-backed storage.
 
@@ -15,7 +16,7 @@ services:
       ARC_POOL_DB_PATH: "/data/pool_metrics.db"
       ARC_POOL_INGEST_TOKEN: "${ARC_POOL_INGEST_TOKEN:?Set ARC_POOL_INGEST_TOKEN in .env}"
       ARC_POOL_CORS_ORIGINS: "${ARC_POOL_CORS_ORIGINS:-https://pool.arcxbt.example}"
-      ARC_POOL_DATUM_HOST: "${ARC_POOL_DATUM_HOST:-pool.arcxbt.example}"
+      ARC_POOL_DATUM_HOST: "${ARC_POOL_DATUM_HOST:-datum.arcxbt.com}"
       ARC_POOL_DATUM_PORT: "${ARC_POOL_DATUM_PORT:-23335}"
       LAUNCH_DATE: "${LAUNCH_DATE:-}"
       DATUM_FEE_BPS: "${DATUM_FEE_BPS:-100}"

@@ -1,12 +1,16 @@
 # AWS Lightsail pool host
 
-Primary launch path for the Arc Pool MVP. Terraform/EC2 in `infra/aws/terraform/` is kept as a secondary sketch.
+Primary launch path for the Arc Pool MVP. Terraform/EC2 in `infra/aws/terraform/` is kept as a secondary sketch. Decisions are logged in [`docs/DECISIONS.md`](DECISIONS.md).
+
+Arc Pool is DATUM-first. Hosted Stratum is the on-ramp and failover, labelled **Arc-built template**.
 
 ## Size
 
 Lightsail **$44** plan: 8 GB RAM, 2 vCPU, 160 GB SSD, 5 TB transfer. Ubuntu LTS + static IP.
 
 Knots is **pruned** (`prune=20000`) so chain data fits on 160 GB. `txindex` is off.
+
+DNS stays on Vercel. `datum`, `api.pool`, and `stratum` A records point at the Lightsail static IP. `pool.arcxbt.com` stays on Vercel.
 
 ## Why two ratum-prime instances
 
@@ -22,11 +26,15 @@ Chosen layout on one box:
 
 Both primes share the one pruned Knots node and cookie.
 
+DATUM miners who add hosted Stratum as backup land on the hosted prime, so those failover shares pay the hosted Stratum rate.
+
 ## One Knots node, one mempool policy
 
-A Knots process has one mempool policy. `arc-standard` and `knots-filtered` need different template sources if their policies differ. Phase 1 therefore hosts only `arc-standard` on the shared node.
+Installer DATUM presets (`arc-standard`, `core-default`, `knots-filtered`, `max-fees`, custom) run on the **miner's** node. The pool host does not need a separate Knots policy for each DATUM preset.
 
-`knots-filtered` is reserved on port `23337` and needs a second Knots node (or a later host). A second pruned node is roughly another 25–40 GB disk and 1.5–2.5 GB RAM after sync; running two IBDs at once on 8 GB is tight. Do that after the first node is synced, or on a second box.
+Hosted Stratum is different: the pool builds the template. The target hosted set is `arc-standard` on `:23334` and `knots-filtered` on `:23337`. A Knots process has one mempool policy, so those two hosted presets need different template sources if their policies differ.
+
+Phase 1 therefore hosts only `arc-standard` on the shared node. `knots-filtered` is reserved on port `23337` and needs a second Knots node (or a later host). A second pruned node is roughly another 25–40 GB disk and 1.5–2.5 GB RAM after sync; running two IBDs at once on 8 GB is tight. Do that after the first node is synced, or on a second box.
 
 RAM/disk on the $44 plan with one pruned node, two primes, and one gateway: about 3–5 GB RAM in steady state and 30–45 GB disk. dbcache is 2048 MB.
 
@@ -46,6 +54,8 @@ Comparable XBT pools treat hosted Stratum as a fallback/on-ramp, not the primary
 
 Arc keeps DATUM cheaper than hosted Stratum after launch month, and cheaper still during launch month.
 
+A Lazarus-style 15% hosted Stratum cap with spillover is deferred.
+
 ## Ports
 
-See `docs/WEEKEND_LAUNCH.md`. RPC, API, stats, and hosted DATUM stay on loopback. Caddy is the only public HTTPS listener.
+See `docs/WEEKEND_LAUNCH.md`. RPC, API, stats, and hosted DATUM stay on loopback. Caddy is the only public HTTPS listener. Public mining ports are DATUM `23335` and hosted Stratum `23334`.

@@ -1,4 +1,5 @@
 # Copy to terraform.tfvars (gitignored) and customize for your AWS account.
+# Secondary path only. Weekend launch uses AWS Lightsail $44; see docs/WEEKEND_LAUNCH.md.
 
 aws_region            = "us-east-1"
 environment           = "prod"

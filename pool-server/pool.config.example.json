@@ -5,9 +5,11 @@
     "knots_min_version": "29.4.3.knots20260508",
     "block_max_weight": 785000,
     "block_reserved_weight": 66000,
+    "prune": 20000,
+    "txindex": false,
     "coinbase_maturity_blocks": 25920,
     "coinbase_maturity_activation_height": 979919,
-    "notes": "XBT enforces Blake2b-256 PoW, decentralized DATUM block templates, and a ~180-day (25,920-block) coinbase maturity period starting at block 979,919 under Bitcoin Knots 29.4.3+."
+    "notes": "DATUM-first Arc Pool on pruned Bitcoin Knots 29.4.3. Hosted Stratum is the on-ramp and failover, labelled Arc-built template. Coinbase maturity is ~180 days (25,920 blocks) from height 979,919."
   },
   "rpc": {
     "rpc_host": "127.0.0.1",
@@ -26,6 +28,26 @@
     "motd": "Arc Mining Pool (XBT Blake2b-256 DATUM)",
     "coinbase_tag": "/ArcXBT-DATUM/"
   },
+  "hosted_stratum": {
+    "label": "Arc-built template",
+    "role": "on-ramp and failover",
+    "hosted_prime_listen": "127.0.0.1:23336",
+    "hosted_prime_data_dir": "/var/lib/arc-pool/ratum-hosted",
+    "hosted_prime_stats": "127.0.0.1:7155",
+    "failover_backup": "stratum.arcxbt.com:23334",
+    "presets": [
+      {
+        "id": "arc-standard",
+        "port": 23334,
+        "status": "phase-1"
+      },
+      {
+        "id": "knots-filtered",
+        "port": 23337,
+        "status": "reserved-until-second-knots-node"
+      }
+    ]
+  },
   "payouts": {
     "launch_month_datum_fee_bps": 0,
     "launch_month_hosted_stratum_fee_bps": 100,
@@ -35,11 +57,13 @@
     "charity_split_percent": 0.0,
     "charity_address": "",
     "charity_optional": true,
-    "enforce_non_custodial_coinbase": true
+    "enforce_non_custodial_coinbase": true,
+    "deferred": "Lazarus-style 15% hosted Stratum cap with spillover"
   },
   "telemetry": {
     "db_logger_url": "http://127.0.0.1:8080",
     "ratum_prime_stats_url": "http://127.0.0.1:7153",
+    "hosted_stats_url": "http://127.0.0.1:7155",
     "sqlite_db_path": "/var/lib/arc-pool/db/pool_metrics.db",
     "trailing_hashrate_window_seconds": 600
   }

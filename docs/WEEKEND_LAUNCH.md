@@ -1,12 +1,18 @@
 # Weekend launch checklist (owner)
 
-This is the short list of steps a human must do. Everything else is in `pool-server/provision-lightsail.sh`.
+This is the short list of steps a human must do. Everything else is in `pool-server/provision-lightsail.sh`. Decisions behind this checklist are in [`docs/DECISIONS.md`](DECISIONS.md).
 
-Target: one AWS Lightsail Linux instance, Ubuntu LTS, **$44 plan** (8 GB RAM, 2 vCPU, 160 GB SSD, 5 TB transfer), plus a static IP.
+Target: one AWS Lightsail Linux instance, Ubuntu LTS, **$44 plan** (8 GB RAM, 2 vCPU, 160 GB SSD, 5 TB transfer), plus a static IP. Knots runs pruned (`prune=20000`) with `txindex` off.
 
 Do **not** merge the launch PR until you have reviewed it. Do **not** paste private keys or seed phrases anywhere.
 
 Time estimates are wall-clock, including waiting.
+
+## What Arc Pool is
+
+Arc Pool is a **DATUM-first** pool that should be easy for anyone to join. Miners who can run a node use DATUM (`datum.arcxbt.com:23335`) and keep template control.
+
+Hosted Stratum (`stratum.arcxbt.com`) is the **on-ramp and failover**. Those jobs are labelled **Arc-built template**.
 
 ## Fee schedule
 
@@ -22,9 +28,43 @@ After launch month:
 
 The switch is automatic from `/etc/arc-pool/fee-schedule.json`. `/api/stats` reports current and upcoming fees per path.
 
-Hosted Stratum is an on-ramp/fallback. Comparable XBT pools do the same: CONVOY charges 1% DATUM and 2% Stratum failover; Lazarus moved DATUM from 0% to 0.5% and prices Stratum punitively.
+Failover shares that land on hosted Stratum are billed at the hosted Stratum rate.
 
 Charity stays optional and separate. It is not added on top of these fees.
+
+Comparable XBT pools treat hosted Stratum as a fallback/on-ramp: CONVOY charges 1% DATUM and 2% Stratum failover; Lazarus moved DATUM from 0% to 0.5% and prices Stratum punitively.
+
+A Lazarus-style **15% hosted Stratum cap with spillover** is deferred. It is a later idea, not part of this launch.
+
+## Template presets
+
+Installer DATUM presets (miner-side, on the miner's own node):
+
+- `arc-standard` (default)
+- `core-default`
+- `knots-filtered`
+- `max-fees`
+- custom
+
+Hosted Stratum target:
+
+| Preset | Port | Weekend host |
+|---|---|---|
+| `arc-standard` | `stratum.arcxbt.com:23334` | starts now |
+| `knots-filtered` | `stratum.arcxbt.com:23337` | reserved |
+
+One Knots node can serve one mempool policy. The weekend host therefore starts hosted `arc-standard` only. `knots-filtered` needs a second Knots node (or a later host) before that port can honestly offer a different policy. See [`docs/LIGHTSAIL.md`](LIGHTSAIL.md).
+
+## Failover
+
+DATUM miners add hosted Stratum on the `arc-standard` port as a backup pool:
+
+```text
+primary:  datum+tcp://datum.arcxbt.com:23335
+backup:   stratum+tcp://stratum.arcxbt.com:23334
+```
+
+Backup shares are billed at the hosted Stratum rate (1.00% in launch month, 1.50% after).
 
 ---
 
@@ -38,6 +78,7 @@ Have these ready:
 - A **public** mainnet receiving address you control (`bc1q...`, `bc1p...`, `1...`, or `3...`) for pool fee payouts
 - An email address for Let's Encrypt
 - The calendar date you want as `LAUNCH_DATE` (the 30-day clock starts then)
+- Approval of the decisions in [`docs/DECISIONS.md`](DECISIONS.md), including starting hosted Stratum with `arc-standard` only on this one Knots node
 
 ---
 
@@ -72,12 +113,12 @@ Instance → Networking → IPv4 Firewall. Allow only:
 | 80/tcp | Let's Encrypt |
 | 443/tcp | `https://api.pool.arcxbt.com` |
 | 23335/tcp | DATUM pool |
-| 23334/tcp | Hosted Stratum `arc-standard` |
+| 23334/tcp | Hosted Stratum `arc-standard` (on-ramp and failover) |
 | 8333/tcp | Knots P2P (recommended) |
 
-Do **not** open 8332, 8080, 7153, 23336, 7155, or 23337.
+Leave 8332, 8080, 7153, 23336, 7155, and 23337 closed.
 
-`knots-filtered` is reserved for a later phase. One Knots node cannot serve two mempool policies. See `docs/LIGHTSAIL.md`.
+`knots-filtered` stays reserved on `23337` until a second Knots node can serve a distinct mempool policy.
 
 ---
 
@@ -224,7 +265,9 @@ In the installer repo:
 
 - `config/pools.json` → `profiles.arc_primary.pool_pubkey` is still a placeholder
 - installer fee copy still needs to match this schedule
-- `docs/specs/template-presets.md` was not on `main` when this PR was updated; align `arc-standard` / `knots-filtered` names there when that spec lands
+- installer DATUM presets should be `arc-standard` (default), `core-default`, `knots-filtered`, `max-fees`, plus custom
+- DATUM miners should be able to add hosted Stratum `stratum.arcxbt.com:23334` as backup, billed at the Stratum rate
+- `docs/specs/template-presets.md` was not on the installer default branch when this PR was updated; align preset names there when that spec lands
 
 Ship a new installer release after the real pubkey is published. Until then, a tester can pass `--pool-pubkey <128-hex>` by hand.
 
@@ -269,12 +312,14 @@ DATUM laptop path, after the installer has the real pubkey (or with `--pool-pubk
 curl -fsSL https://github.com/buildquietly11/arc-node-installer/releases/latest/download/install.sh | bash -s -- --address YOUR_BC1_ADDRESS --pool-pubkey POOL_PUBKEY_128_HEX
 ```
 
-Hosted Stratum on-ramp (MRR / ASICs), after sync:
+Add hosted Stratum as backup after DATUM is working:
 
 ```text
 stratum+tcp://stratum.arcxbt.com:23334
 worker: YOUR_BC1_ADDRESS.worker
 ```
+
+Hosted Stratum on-ramp (MRR / ASICs), after sync, uses the same `arc-standard` endpoint. Those jobs are labelled Arc-built template and billed at the hosted Stratum rate.
 
 Then:
 
@@ -294,3 +339,5 @@ sudo bash /opt/arc-pool/health-check.sh
 sudo /opt/arc-pool/venv/bin/python /opt/arc-pool/fee_policy.py
 sudo journalctl -u arc-knots -u arc-ratum-prime -u arc-ratum-prime-hosted -u arc-gateway-standard -u arc-db-logger -u caddy -n 50 --no-pager
 ```
+
+Later ideas, not this weekend: a second Knots node for hosted `knots-filtered` on `:23337`, and a Lazarus-style 15% hosted Stratum cap with spillover.
