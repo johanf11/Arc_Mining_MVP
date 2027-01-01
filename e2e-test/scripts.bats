@@ -52,6 +52,7 @@ teardown() {
   run bash "$REPO_ROOT/pool-server/setup-pool.sh" --dry-run
   [ "$status" -eq 0 ]
   [[ "$output" == *"Pool server provisioning complete."* ]]
+  [[ "$output" == *"chown root:arcpool /etc/arc-pool"* ]]
 }
 
 @test "provision-lightsail.sh dry-run refuses missing payout address" {

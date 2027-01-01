@@ -4,7 +4,7 @@ This is the short list of steps a human must do. Everything else is in `pool-ser
 
 Target: one AWS Lightsail Linux instance, Ubuntu LTS, **$44 plan** (8 GB RAM, 2 vCPU, 160 GB SSD, 5 TB transfer), plus a static IP. Knots runs pruned (`prune=20000`) with `txindex` off.
 
-Do **not** merge the launch PR until you have reviewed it. Do **not** paste private keys or seed phrases anywhere.
+The launch backend is on `main`. Do **not** paste private keys or seed phrases anywhere.
 
 Time estimates are wall-clock, including waiting.
 
@@ -171,7 +171,7 @@ sudo apt-get update -qq
 sudo apt-get install -y git
 git clone https://github.com/johanf11/Arc_Mining_MVP.git
 cd Arc_Mining_MVP
-git checkout cursor/lightsail-weekend-launch-ca31   # or main after merge
+git checkout main
 cp pool-server/lightsail.env.example pool-server/lightsail.env
 nano pool-server/lightsail.env
 ```
@@ -207,6 +207,20 @@ Expected near the end:
 If `PAYOUT_ADDRESS` was set, it also prints the public DATUM 128-hex pool pubkey.
 
 This step starts Knots IBD immediately. Safe to rerun.
+
+### If you already provisioned
+
+Older provision runs left `/etc/arc-pool` as `root:root` with mode `750`, so `arcpool` could not open the pool configs. Fix ownership, then restart the services that read those files:
+
+```bash
+sudo chown root:arcpool /etc/arc-pool
+sudo chmod 750 /etc/arc-pool
+sudo chown root:arcpool /etc/arc-pool/ratum.toml /etc/arc-pool/ratum-hosted.toml /etc/arc-pool/ratum-prime.env /etc/arc-pool/gateway-arc-standard.json /etc/arc-pool/db-logger.env /etc/arc-pool/fee-schedule.json
+sudo chmod 640 /etc/arc-pool/ratum.toml /etc/arc-pool/ratum-hosted.toml /etc/arc-pool/ratum-prime.env /etc/arc-pool/gateway-arc-standard.json /etc/arc-pool/db-logger.env /etc/arc-pool/fee-schedule.json
+sudo systemctl restart arc-ratum-prime.service arc-ratum-prime-hosted.service arc-gateway-standard.service arc-db-logger.service
+```
+
+If a unit is not installed yet, skip that name. Re-running `provision-lightsail.sh` after this PR also applies the same ownership.
 
 ---
 
