@@ -38,8 +38,6 @@ export const TRANSLATIONS = {
 
     // Pool page (/)
     launch_banner: "ARC MINING POOL · DATUM {datum} · STRATUM {stratum}",
-    launch_banner_loading: "ARC MINING POOL · FEE SCHEDULE LOADING",
-    fee_schedule_pending: "Fee schedule loading",
     pool_title: "Arc Mining Pool",
     pool_subtitle: "Non-custodial Bitcoin (Blake2b) mining. Rewards go straight to your wallet.",
     pool_lookup_placeholder: "Enter pairing code (ARC-XXXX) or bc1q... address",
@@ -296,8 +294,6 @@ export const TRANSLATIONS = {
     footer_open_source: "Código abierto",
 
     launch_banner: "ARC MINING POOL · DATUM {datum} · STRATUM {stratum}",
-    launch_banner_loading: "ARC MINING POOL · CARGANDO CALENDARIO DE COMISIONES",
-    fee_schedule_pending: "Cargando calendario de comisiones",
     pool_title: "Arc Mining Pool",
     pool_subtitle: "Minería de Bitcoin (Blake2b) sencilla y sin custodia. Las recompensas van directo a tu wallet.",
     pool_lookup_placeholder: "Ingresa código (ARC-XXXX) o dirección bc1q...",
@@ -540,8 +536,6 @@ export const TRANSLATIONS = {
     footer_open_source: "Open source",
 
     launch_banner: "ARC MINING POOL · DATUM {datum} · STRATUM {stratum}",
-    launch_banner_loading: "ARC MINING POOL · CHARGEMENT DU BARÈME DE FRAIS",
-    fee_schedule_pending: "Chargement du barème de frais",
     pool_title: "Arc Mining Pool",
     pool_subtitle: "Minage Bitcoin (Blake2b) simple et non dépositaire. Les récompenses vont directement dans votre portefeuille.",
     pool_lookup_placeholder: "Code d'appairage (ARC-XXXX) ou adresse bc1q...",

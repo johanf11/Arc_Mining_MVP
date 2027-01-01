@@ -1,7 +1,7 @@
 import { validateMainnetAddress } from "./address.js";
 import { initLanguageMenu, t } from "./i18n.js";
 import { buildAiDiagnosticPrompt, buildAssistantUrls, showToast } from "./ai-handoff.js";
-import { formatPoolFees, renderLaunchBanner } from "./launch-banner.js";
+import { renderLaunchBanner } from "./launch-banner.js";
 
 const INSTALLER_RELEASE_URL =
   "https://github.com/buildquietly11/arc-node-installer/releases/latest/download/install.sh";

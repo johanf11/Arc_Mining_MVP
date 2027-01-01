@@ -1,7 +1,7 @@
 import { renderQrSvg } from "./qr.js";
 import { initLanguageMenu, t } from "./i18n.js";
 import { buildAiDiagnosticPrompt, buildAssistantUrls, showToast } from "./ai-handoff.js";
-import { formatPoolFees, renderLaunchBanner } from "./launch-banner.js";
+import { renderLaunchBanner } from "./launch-banner.js";
 
 const PAIR_CODE_REGEX = /^ARC-[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{4}$/;
 const POLL_INTERVAL_MS = 12000;
