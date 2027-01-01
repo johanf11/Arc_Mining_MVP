@@ -4,11 +4,12 @@
 # =============================================================================
 # Configures a sovereign XBT (Blake2b-256) Knots 29.4.3+ node and
 # Blake2b-256 DATUM gateway (ratum-gateway) without ever touching
-# private keys or wallet seeds (public Bech32 xbt1... payout address only).
+# private keys or wallet seeds (public mainnet payout address only).
 # =============================================================================
 
 set -euo pipefail
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 MODE="local"
 PAYOUT_ADDRESS=""
 WORKER_NAME="$(hostname -s 2>/dev/null || echo 'arc-laptop')"
@@ -23,9 +24,7 @@ KNOTS_DATA_DIR="${ARC_KNOTS_DATA_DIR:-$HOME/.arc-mining/knots}"
 PRUNE_MB="550"
 DRY_RUN="false"
 NO_LAUNCH="false"
-
-# XBT Bech32 (BIP-173 / BIP-350) public address regex (strictly lowercase xbt1...)
-XBT_ADDR_REGEX='^xbt1[qpzry9x8gf2tvdw0s3jn54khce6mua7l]{38,59}$'
+ALLOW_LEGACY_XBT_PREFIX="${ALLOW_LEGACY_XBT_PREFIX:-false}"
 
 log()  { printf '[arc-onboard] %s\n' "$*"; }
 warn() { printf '[arc-onboard][WARN] %s\n' "$*" >&2; }
@@ -33,11 +32,11 @@ err()  { printf '[arc-onboard][ERROR] %s\n' "$*" >&2; exit 1; }
 
 usage() {
   cat <<'EOF'
-Usage: ./connect-to-pool.sh --address <xbt1...> [options]
+Usage: ./connect-to-pool.sh --address <bc1q...|bc1p...|1...|3...> [options]
 
 Options:
   --mode <local|vps>       Deployment profile: 'local' laptop/desktop (default) or 'vps' single-tenant cloud node
-  --address <xbt1...>      Public XBT Bech32 payout address (NEVER pass private keys or seeds)
+  --address <address>      Public mainnet payout address (bc1q..., bc1p..., 1..., or 3...)
   --worker <name>          Worker identifier (default: current hostname)
   --pool-host <host>       Upstream Arc Pool DATUM host (default: pool.arcxbt.example)
   --pool-port <port>       Upstream Arc Pool DATUM TCP port (default: 23335)
@@ -47,6 +46,9 @@ Options:
   --no-launch              Write configuration files without launching the DATUM gateway daemon
   --dry-run                Validate inputs & print planned actions without modifying files/services
   -h, --help               Show this help message
+
+Environment:
+  ALLOW_LEGACY_XBT_PREFIX=true  Test/migration only: also accept legacy xbt1... mock addresses
 EOF
 }
 
@@ -100,6 +102,22 @@ detect_platform() {
   log "Detected platform: ${PLATFORM} / ${ARCH_LABEL}"
 }
 
+validate_payout_address() {
+  if ! command -v python3 >/dev/null 2>&1; then
+    err "python3 is required to validate the payout address."
+  fi
+
+  PYTHONPATH="${SCRIPT_DIR}/../pool-server${PYTHONPATH:+:${PYTHONPATH}}" \
+    python3 - "$PAYOUT_ADDRESS" "$ALLOW_LEGACY_XBT_PREFIX" <<'PY'
+import sys
+
+from xbt_pow import validate_xbt_address
+
+address, allow_legacy = sys.argv[1], sys.argv[2].strip().lower() == "true"
+raise SystemExit(0 if validate_xbt_address(address, allow_legacy_xbt=allow_legacy) else 1)
+PY
+}
+
 validate_inputs() {
   if [[ "$MODE" != "local" && "$MODE" != "vps" ]]; then
     err "Invalid --mode '$MODE'. Supported values: local, vps."
@@ -107,15 +125,15 @@ validate_inputs() {
 
   if [[ -z "$PAYOUT_ADDRESS" ]]; then
     if [[ -t 0 ]]; then
-      printf 'Enter your public XBT Bech32 payout address (xbt1...): '
+      printf 'Enter your public mainnet payout address (bc1q..., bc1p..., 1..., or 3...): '
       read -r PAYOUT_ADDRESS
     else
-      err "Missing required --address <xbt1...> flag (non-interactive shell)."
+      err "Missing required --address <bc1q...|bc1p...|1...|3...> flag (non-interactive shell)."
     fi
   fi
 
-  if ! [[ "$PAYOUT_ADDRESS" =~ $XBT_ADDR_REGEX ]]; then
-    err "Invalid XBT Bech32 payout address: '$PAYOUT_ADDRESS'. Must match xbt1... (38-59 bech32 chars). Never supply private keys or seed phrases."
+  if ! validate_payout_address; then
+    err "Invalid public payout address. Use bc1q..., bc1p..., 1..., or 3...; legacy xbt1... requires ALLOW_LEGACY_XBT_PREFIX=true. Never supply private keys or seed phrases."
   fi
 
   if ! [[ "$POOL_PORT" =~ ^[0-9]+$ ]] || (( POOL_PORT < 1 || POOL_PORT > 65535 )); then

@@ -15,5 +15,14 @@
 		Referrer-Policy strict-origin-when-cross-origin
 		-Server
 	}
-	reverse_proxy 127.0.0.1:8080
+	@telemetry_read {
+		method GET HEAD
+		path /api/stats /api/health
+	}
+	handle @telemetry_read {
+		reverse_proxy 127.0.0.1:8080
+	}
+	handle {
+		respond "Forbidden" 403
+	}
 }

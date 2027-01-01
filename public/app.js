@@ -1,22 +1,11 @@
 import { validateMainnetAddress } from "./address.js";
 import { initLanguageMenu, t } from "./i18n.js";
 import { buildAiDiagnosticPrompt, buildAssistantUrls, showToast } from "./ai-handoff.js";
-import { renderLaunchBanner } from "./launch-banner.js";
+import { formatPoolFees, renderLaunchBanner } from "./launch-banner.js";
 
 const INSTALLER_RELEASE_URL =
   "https://github.com/buildquietly11/arc-node-installer/releases/latest/download/install.sh";
 const PAIR_CODE_REGEX = /^ARC-[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{4}$/;
-
-function formatPoolFees(pool) {
-  const datum = Number(pool?.datum_fee_percent ?? pool?.pool_fee_percent ?? 0).toFixed(2);
-  const hosted = Number(pool?.hosted_stratum_fee_percent ?? 1).toFixed(2);
-  const upcoming = pool?.fee_schedule?.datum?.upcoming_percent;
-  const upcomingHosted = pool?.fee_schedule?.hosted_stratum?.upcoming_percent;
-  if (upcoming != null && upcomingHosted != null) {
-    return `DATUM ${datum}% · hosted Stratum ${hosted}% · then ${Number(upcoming).toFixed(2)}% / ${Number(upcomingHosted).toFixed(2)}%`;
-  }
-  return `DATUM ${datum}% · hosted Stratum ${hosted}%`;
-}
 
 let activeMinerFilter = "";
 let latestStatsData = null;
@@ -231,7 +220,7 @@ function getPoolAiPromptText() {
       ? "Solo / Self-Hosted (0% fee)"
       : isCustom
         ? "Other / Custom DATUM Pool"
-        : "Arc Pool (launch month DATUM 0% / hosted Stratum 1.00%; then DATUM 1.00% / Stratum 1.50%)",
+        : `Arc Pool (${formatPoolFees(latestStatsData?.pool || {})})`,
     nodeState: isSolo || isCustom ? "pending local install" : "not required for Arc Pool",
     gatewayState: poolModeLabel,
     tunnelHost: endpoint,

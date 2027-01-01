@@ -1,7 +1,7 @@
 import { renderQrSvg } from "./qr.js";
 import { initLanguageMenu, t } from "./i18n.js";
 import { buildAiDiagnosticPrompt, buildAssistantUrls, showToast } from "./ai-handoff.js";
-import { renderLaunchBanner } from "./launch-banner.js";
+import { formatPoolFees, renderLaunchBanner } from "./launch-banner.js";
 
 const PAIR_CODE_REGEX = /^ARC-[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{4}$/;
 const POLL_INTERVAL_MS = 12000;
@@ -350,7 +350,9 @@ function renderNodeStatus(data) {
     ? t("mode_solo_fee")
     : extPool
       ? t("ext_pool_fee_label")
-      : t("mode_pool_fee");
+      : latestPoolStats?.pool
+        ? formatPoolFees(latestPoolStats.pool)
+        : t("mode_pool_fee");
 
   if (!gw.running) {
     setRowState(els.light2, els.light2Badge, "red", t("step2_offline_badge"));
@@ -874,7 +876,7 @@ function getMyNodeAiPromptText() {
     code: activeCode || "unpaired",
     mode: isSoloTab
       ? "Solo / Self-Hosted (0% fee)"
-      : "Arc Pool (launch month DATUM 0% / hosted Stratum 1.00%; then DATUM 1.00% / Stratum 1.50%)",
+      : `Arc Pool (${formatPoolFees(latestPoolStats?.pool || {})})`,
     nodeState: nodeDesc,
     gatewayState: gwDesc,
     tunnelHost: endpointDesc,

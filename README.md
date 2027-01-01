@@ -15,6 +15,9 @@ The repo also includes a laptop and single-tenant cloud node onboarding toolkit,
 
 ## Fees
 
+`pool-server/fee_policy.py` is the source of truth. `/api/stats` reports the current and upcoming
+DATUM and hosted Stratum rates, and the dashboard renders those values instead of hardcoding a phase.
+
 Launch month is the first 30 days after `LAUNCH_DATE`:
 
 - DATUM: **0%**
@@ -67,6 +70,7 @@ ruff check pool-server/ e2e-test/
 ## Hosting Portability: Vercel dashboard + Lightsail pool
 
 - **Dashboard (Vercel)**: `pool.arcxbt.com` stays on Vercel. Set `POOL_API_URL=https://api.pool.arcxbt.com` and `ALLOW_PROTOTYPE_FALLBACK=false` after the Lightsail API is up.
+- **CORS (Lightsail)**: keep `ARC_POOL_CORS_ORIGINS` limited to exact deployed frontend origins (`https://pool.arcxbt.com,https://pool-server.vercel.app`); wildcard `*` is rejected.
 - **DNS (Vercel)**: `datum`, `api.pool`, and `stratum` A records point at the Lightsail static IP.
 - **Pool host (Lightsail $44 plan, primary)**: follow [`docs/WEEKEND_LAUNCH.md`](docs/WEEKEND_LAUNCH.md). One Ubuntu instance runs pruned Knots (`prune=20000`, no `txindex`), public DATUM `ratum-prime`, hosted Stratum, the telemetry API, and Caddy.
 - **EC2/Terraform (secondary)**: [`infra/aws/terraform/`](infra/aws/terraform/) is kept but is not the weekend launch path.

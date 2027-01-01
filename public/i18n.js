@@ -38,6 +38,8 @@ export const TRANSLATIONS = {
 
     // Pool page (/)
     launch_banner: "ARC MINING POOL · DATUM {datum} · STRATUM {stratum}",
+    launch_banner_loading: "ARC MINING POOL · FEE SCHEDULE LOADING",
+    fee_schedule_pending: "Fee schedule loading",
     pool_title: "Arc Mining Pool",
     pool_subtitle: "Non-custodial Bitcoin (Blake2b) mining. Rewards go straight to your wallet.",
     pool_lookup_placeholder: "Enter pairing code (ARC-XXXX) or bc1q... address",
@@ -130,7 +132,7 @@ export const TRANSLATIONS = {
     step2_offline_desc: "Your mining gateway is not running.",
     step2_connected_badge: "Connected",
     step2_connected_solo: "Connected directly to your node (Solo mode, 0% fee).",
-    step2_connected_pool: "Connected to Arc Mining Pool (launch month DATUM 0%, then 1.00%).",
+    step2_connected_pool: "Connected to Arc Mining Pool. Current DATUM and hosted Stratum fees appear in the live fee banner.",
     step2_connecting_badge: "Connecting",
     step2_connecting_desc: "Connecting to Arc Mining Pool...",
     step3_title: "Hashrate Connection",
@@ -176,7 +178,7 @@ export const TRANSLATIONS = {
     detail_gateway: "Gateway",
     detail_mode_fee: "Mode / Fee",
     mode_solo_fee: "Solo · 0% fee",
-    mode_pool_fee: "Arc Pool · DATUM 0% launch / 1.00% after",
+    mode_pool_fee: "Arc Pool · fee schedule shown live",
 
     // QR Modal
     qr_title: "Mining Endpoint QR",
@@ -294,6 +296,8 @@ export const TRANSLATIONS = {
     footer_open_source: "Código abierto",
 
     launch_banner: "ARC MINING POOL · DATUM {datum} · STRATUM {stratum}",
+    launch_banner_loading: "ARC MINING POOL · CARGANDO CALENDARIO DE COMISIONES",
+    fee_schedule_pending: "Cargando calendario de comisiones",
     pool_title: "Arc Mining Pool",
     pool_subtitle: "Minería de Bitcoin (Blake2b) sencilla y sin custodia. Las recompensas van directo a tu wallet.",
     pool_lookup_placeholder: "Ingresa código (ARC-XXXX) o dirección bc1q...",
@@ -383,7 +387,7 @@ export const TRANSLATIONS = {
     step2_offline_desc: "Tu gateway de minería no está activo.",
     step2_connected_badge: "Conectado",
     step2_connected_solo: "Conectado directo a tu nodo (modo Solo, 0% comisión).",
-    step2_connected_pool: "Conectado a Arc Mining Pool (mes de lanzamiento DATUM 0%, luego 1.00%).",
+    step2_connected_pool: "Conectado a Arc Mining Pool. Las comisiones vigentes de DATUM y hosted Stratum aparecen en el banner en vivo.",
     step2_connecting_badge: "Conectando",
     step2_connecting_desc: "Conectando a Arc Mining Pool...",
     step3_title: "Conexión de Hashrate",
@@ -427,7 +431,7 @@ export const TRANSLATIONS = {
     detail_gateway: "Gateway",
     detail_mode_fee: "Modo / Comisión",
     mode_solo_fee: "Solo · 0% comisión",
-    mode_pool_fee: "Arc Pool · DATUM 0% lanzamiento / 1.00% después",
+    mode_pool_fee: "Arc Pool · calendario de comisiones en vivo",
 
     qr_title: "QR de conexión",
     qr_sub: "Escanea con tu minero Blake2b",
@@ -536,6 +540,8 @@ export const TRANSLATIONS = {
     footer_open_source: "Open source",
 
     launch_banner: "ARC MINING POOL · DATUM {datum} · STRATUM {stratum}",
+    launch_banner_loading: "ARC MINING POOL · CHARGEMENT DU BARÈME DE FRAIS",
+    fee_schedule_pending: "Chargement du barème de frais",
     pool_title: "Arc Mining Pool",
     pool_subtitle: "Minage Bitcoin (Blake2b) simple et non dépositaire. Les récompenses vont directement dans votre portefeuille.",
     pool_lookup_placeholder: "Code d'appairage (ARC-XXXX) ou adresse bc1q...",
@@ -625,7 +631,7 @@ export const TRANSLATIONS = {
     step2_offline_desc: "Votre passerelle de minage est arrêtée.",
     step2_connected_badge: "Connectée",
     step2_connected_solo: "Connectée directement à votre nœud (mode Solo, 0% frais).",
-    step2_connected_pool: "Connectée à Arc Mining Pool (mois de lancement DATUM 0%, puis 1.00%).",
+    step2_connected_pool: "Connectée à Arc Mining Pool. Les frais DATUM et hosted Stratum en vigueur apparaissent dans le bandeau en direct.",
     step2_connecting_badge: "Connexion",
     step2_connecting_desc: "Connexion à Arc Mining Pool...",
     step3_title: "Connexion Hashrate",
@@ -669,7 +675,7 @@ export const TRANSLATIONS = {
     detail_gateway: "Passerelle",
     detail_mode_fee: "Mode / Frais",
     mode_solo_fee: "Solo · 0% frais",
-    mode_pool_fee: "Arc Pool · DATUM 0% lancement / 1.00% ensuite",
+    mode_pool_fee: "Arc Pool · barème de frais affiché en direct",
 
     qr_title: "Code QR de connexion",
     qr_sub: "Scannez avec votre mineur Blake2b",

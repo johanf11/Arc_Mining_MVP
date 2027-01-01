@@ -27,6 +27,7 @@ After launch month:
 - Hosted Stratum: **1.50%**
 
 The switch is automatic from `/etc/arc-pool/fee-schedule.json`. `/api/stats` reports current and upcoming fees per path.
+`pool-server/fee_policy.py` is the source of truth for the values, defaults, and phase transitions.
 
 Failover shares that land on hosted Stratum are billed at the hosted Stratum rate.
 
@@ -304,6 +305,10 @@ Vercel project for the pool dashboard (`pool.arcxbt.com` / `pool-server.vercel.a
 | `REDIS_URL` **or** `KV_REST_API_URL` + `KV_REST_API_TOKEN` | required for `/my-node` pairing |
 
 Redeploy after saving.
+
+On the Lightsail pool host, `ARC_POOL_CORS_ORIGINS` must list only exact deployed frontend origins
+(`https://pool.arcxbt.com,https://pool-server.vercel.app`). Remove origins you do not use and never
+set `*`; the pool API rejects a wildcard. The public API origin is `https://api.pool.arcxbt.com`.
 
 Check:
 

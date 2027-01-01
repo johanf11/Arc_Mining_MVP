@@ -476,9 +476,13 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
         "http://localhost:3000,http://127.0.0.1:3000,http://localhost:8080",
     )
     cors_origins = [o.strip() for o in cors_raw.split(",") if o.strip()]
+    if "*" in cors_origins:
+        raise ValueError(
+            "ARC_POOL_CORS_ORIGINS must list exact frontend origins; wildcard '*' is not allowed"
+        )
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=cors_origins or ["*"],
+        allow_origins=cors_origins,
         allow_credentials=False,
         allow_methods=["GET", "POST", "OPTIONS"],
         allow_headers=["Authorization", "Content-Type"],
@@ -486,7 +490,10 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
 
     def verify_ingest_auth(authorization: str | None = Header(default=None)) -> None:
         if not ingest_token:
-            return
+            raise HTTPException(
+                status_code=503,
+                detail="Ingest authentication is not configured; refusing write request",
+            )
         if not authorization or authorization != f"Bearer {ingest_token}":
             raise HTTPException(status_code=401, detail="Invalid or missing ingest bearer token")
 
