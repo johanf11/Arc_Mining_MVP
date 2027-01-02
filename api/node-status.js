@@ -259,7 +259,7 @@ async function addMinerPairCode(minerAddress, pairCode, now = Date.now()) {
 }
 
 function mergeHistoryBuckets(targetBuckets = {}, sourceBuckets = {}, now = Date.now()) {
-  const cutoffMs = now - BUCKET_TTL_MS;
+  const cutoffMs = now - TTL_MS;
   const next = {};
   for (const [k, v] of Object.entries(targetBuckets || {})) {
     const ms = Date.parse(`${k}:00:00Z`);
