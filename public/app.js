@@ -315,7 +315,7 @@ function renderStats(data) {
         const pct = Math.min(100, Math.max(0, Number(b.maturity_progress_percent || 0)));
         const badge = b.matured_status
           ? `<span class="pill-mini pill-green">${escapeHtml(t("status_spendable"))}</span>`
-          : `<span class="pill-mini pill-amber">${escapeHtml(t("status_days_left", { days: b.estimated_days_until_mature }))}</span>`;
+          : `<span class="pill-mini pill-amber">${escapeHtml(t("status_days_left", { days: Math.round(Number(b.estimated_days_until_mature || 0)) }))}</span>`;
         return `
           <tr>
             <td class="mono">#${Number(b.height).toLocaleString()}</td>

@@ -879,7 +879,7 @@ function renderPoolStats(stats) {
         const payout = Number(b.miner_payout_xbt ?? b.reward_xbt ?? 0);
         const badge = b.matured_status
           ? `<span class="pill-mini pill-green">Matured</span>`
-          : `<span class="pill-mini pill-amber">${escapeHtml(t("status_days_left", { days: b.estimated_days_until_mature }))}</span>`;
+          : `<span class="pill-mini pill-amber">${escapeHtml(t("status_days_left", { days: Math.round(Number(b.estimated_days_until_mature || 0)) }))}</span>`;
         return `
           <tr>
             <td class="mono">#${Number(b.height).toLocaleString()}${b.source === "onchain" ? ' <span class="muted-label" style="font-size:11px;">· On-chain</span>' : ""}</td>
