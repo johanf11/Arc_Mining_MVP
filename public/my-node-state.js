@@ -61,10 +61,16 @@ export function computeMiningActivityState({
     }
   }
 
+  const hasRealSoloSession = soloAccepted > 0 || recentNonZeroThs > 0 || soloThs > 0;
   const isRecentlyActive =
-    Boolean(mining.last_active_at) && (shareAge == null || shareAge <= staleThresholdSec);
+    Boolean(mining.last_active_at) &&
+    hasRealSoloSession &&
+    (shareAge == null || shareAge <= staleThresholdSec);
   const isSoloStale =
-    Boolean(mining.last_active_at) && shareAge != null && shareAge > staleThresholdSec;
+    Boolean(mining.last_active_at) &&
+    hasRealSoloSession &&
+    shareAge != null &&
+    shareAge > staleThresholdSec;
 
   const effectiveSoloThs = soloThs > 0 ? soloThs : isRecentlyActive ? recentNonZeroThs : 0;
   const hasSoloActive =

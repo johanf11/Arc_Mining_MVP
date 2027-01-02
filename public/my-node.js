@@ -411,7 +411,11 @@ function renderNodeStatus(data) {
   applyNodeModeUi();
 
   const stratum = data.stratum || {};
-  if (stratum.ready && (stratum.public_host || stratum.reachability === "lan" || stratum.reachability === "local")) {
+  const externalProbeVerified =
+    Boolean(stratum.public_host) &&
+    stratumProbeState.reachable &&
+    stratumProbeState.key === `${stratum.public_host}:${stratum.public_port || 23334}`;
+  if ((stratum.ready || (gw.running && gw.serving_templates && externalProbeVerified)) && (stratum.public_host || stratum.reachability === "lan" || stratum.reachability === "local")) {
     setRowState(els.light3, els.light3Badge, "green", t("step3_ready_badge"));
     els.light3Status.textContent = t("step3_ready_desc");
   } else if (gw.running) {
