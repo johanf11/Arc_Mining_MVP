@@ -110,14 +110,17 @@
       </div>
     </section>
 
-    <!-- Active Miners -->
-    <section class="card" aria-labelledby="workers-heading">
+    <!-- Unified Pool Activity Card (Matches /my-node Mining Activity) -->
+    <section class="card" aria-labelledby="pool-activity-heading">
       <div class="card-head">
         <div>
-          <h2 id="workers-heading" data-i18n="workers_heading">Active miners</h2>
-          <p id="workers-sub" class="card-sub" data-i18n="workers_sub">Live 10-minute hashrate and accepted shares</p>
+          <h2 id="pool-activity-heading">Pool activity</h2>
+          <p id="workers-sub" class="card-sub">Live DATUM &amp; hosted Stratum telemetry across Arc Mining Pool</p>
         </div>
-        <button id="clear-filter-btn" class="btn-quiet hidden" type="button" data-i18n="btn_show_all">Show all</button>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <button id="clear-filter-btn" class="btn-quiet hidden" type="button" data-i18n="btn_show_all">Show all</button>
+          <span class="mono" style="font-size:12px;color:var(--text-secondary);">datum.arcxbt.com:23335</span>
+        </div>
       </div>
 
       <div id="external-pool-card" class="external-pool-banner is-card-inset hidden" role="status">
@@ -148,121 +151,178 @@
         </div>
       </div>
 
-      <div class="table-wrap">
-        <table class="clean-table">
-          <thead>
-            <tr>
-              <th data-i18n="th_worker">Worker</th>
-              <th data-i18n="th_address">Address</th>
-              <th data-i18n="th_hashrate">Hashrate</th>
-              <th id="workers-shares-heading" data-i18n="th_shares">Shares</th>
-              <th data-i18n="th_last_seen">Last seen</th>
-            </tr>
-          </thead>
-          <tbody id="workers-tbody">
-            <tr><td colspan="5" class="empty-cell" data-i18n="loading">Loading...</td></tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
-
-    <!-- Recent Blocks -->
-    <section class="card" aria-labelledby="blocks-heading">
-      <div class="card-head">
-        <div>
-          <h2 id="blocks-heading" class="inline-label-tip">
-            <span data-i18n="blocks_heading">Recent blocks</span>
-            <span class="tip-wrap">
-              <button class="tip-btn" type="button" aria-expanded="false" aria-label="Reward unlock info">i</button>
-              <div class="tip-popover hidden" role="tooltip">
-                <p data-i18n-html="tip_reward_unlock">Per XBT consensus, mined coinbase rewards unlock after 25,920 blocks (~180 days).</p>
-                <a class="tip-link" href="https://www.arcxbt.com/docs#maturity" target="_blank" rel="noopener noreferrer" data-i18n="read_tech_guide">Read Technical Guide &rarr;</a>
-              </div>
-            </span>
-          </h2>
-          <p class="card-sub" data-i18n="blocks_sub">Rewards go straight to your wallet and unlock after ~180 days (25,920 blocks).</p>
+      <div class="activity-subtabs">
+        <div class="segmented-control segmented-compact" role="tablist" aria-label="Pool activity sections">
+          <button id="pool-tab-overview" class="segmented-btn is-active" type="button" role="tab" aria-selected="true">Overview</button>
+          <button id="pool-tab-miners" class="segmented-btn" type="button" role="tab" aria-selected="false">Active Miners (0)</button>
+          <button id="pool-tab-blocks" class="segmented-btn" type="button" role="tab" aria-selected="false">Recent Blocks (0)</button>
+        </div>
+        <div id="pool-range-wrap" class="segmented-control segmented-compact" role="tablist" aria-label="Time window">
+          <button id="pool-range-1h" class="segmented-btn is-active" type="button" role="tab" aria-selected="true" data-range="1h">1H</button>
+          <button id="pool-range-6h" class="segmented-btn" type="button" role="tab" aria-selected="false" data-range="6h">6H</button>
+          <button id="pool-range-24h" class="segmented-btn" type="button" role="tab" aria-selected="false" data-range="24h">24H</button>
+          <button id="pool-range-14d" class="segmented-btn" type="button" role="tab" aria-selected="false" data-range="14d">14D</button>
         </div>
       </div>
 
-      <div class="table-wrap">
-        <table class="clean-table">
-          <thead>
-            <tr>
-              <th data-i18n="th_block">Block</th>
-              <th data-i18n="th_reward">Reward</th>
-              <th data-i18n="th_maturity">Maturity</th>
-              <th data-i18n="th_status">Status</th>
-            </tr>
-          </thead>
-          <tbody id="blocks-tbody">
-            <tr><td colspan="4" class="empty-cell" data-i18n="loading">Loading...</td></tr>
-          </tbody>
-        </table>
+      <!-- Subtle 1-line Latest Pool Block Notice -->
+      <div id="pool-block-won-strip" class="block-won-strip hidden">
+        <span id="pool-block-won-text">--</span>
+        <div class="block-won-strip-actions">
+          <a id="jump-blocks-link" class="text-link" href="#">View blocks &rarr;</a>
+          <button id="dismiss-block-strip" class="btn-strip-dismiss" type="button" aria-label="Dismiss">&times;</button>
+        </div>
+      </div>
+
+      <!-- TAB 1: Overview -->
+      <div id="pool-view-overview">
+        <div class="stat-trio" style="margin-top:16px;padding-bottom:16px;border-bottom:1px solid var(--border-subtle);">
+          <div class="stat-item">
+            <span class="stat-label" data-i18n="kpi_hashrate">Pool Hashrate</span>
+            <strong id="ov-hashrate" class="stat-num tabular">--</strong>
+            <span id="ov-hashrate-sub" class="stat-sub">Waiting for telemetry</span>
+          </div>
+          <div class="stat-item">
+            <span id="ov-shares-label" class="stat-label">Accepted Shares (1H)</span>
+            <strong id="ov-shares" class="stat-num tabular">0</strong>
+            <span id="ov-shares-sub" class="stat-sub">--</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-label">Active Miners</span>
+            <strong id="ov-miners" class="stat-num tabular">0</strong>
+            <span id="ov-fee-sub" class="stat-sub">DATUM 0% · Stratum 1%</span>
+          </div>
+        </div>
+
+        <div class="metrics-strip">
+          <div>
+            <div class="metrics-strip-label">
+              <span>Rolling Window · <strong style="color:var(--text-primary);">14D TIDES</strong></span>
+              <span id="ov-window-meta" class="mono tabular">Pool-wide</span>
+            </div>
+            <span class="stat-sub" style="display:block;margin-top:2px;">Rewards split proportionally by accepted difficulty shares over the last 14 days. Personal ramp-up is shown in My Node.</span>
+          </div>
+          <div>
+            <div class="metrics-strip-label">
+              <span>Pool Block Rewards</span>
+              <strong id="ov-total-rewards" class="mono tabular" style="color:var(--text-primary);">0.0000 XBT</strong>
+            </div>
+            <span id="ov-blocks-sub" class="stat-sub">0 blocks · 25,920-block Coinbase Maturity (~180d)</span>
+          </div>
+        </div>
+
+        <div class="chart-section">
+          <div class="chart-header">
+            <span id="chart-range-label">Pool Hashrate (1H)</span>
+            <span>Avg <strong id="chart-avg-val" class="mono tabular" style="color:var(--text-primary);">0.00 TH/s</strong></span>
+          </div>
+          <div class="chart-wrap">
+            <svg id="pool-area-svg" class="area-svg" viewBox="0 0 730 92" preserveAspectRatio="none"></svg>
+            <div id="pool-chart-tip" class="chart-tip hidden"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: Active Miners (Curated & Paginated) -->
+      <div id="pool-view-miners" class="hidden" style="margin-top:14px;">
+        <div class="pool-search-row">
+          <input
+            id="workers-search-input"
+            class="input-clean mono"
+            type="text"
+            placeholder="Filter by bc1q... address or worker name"
+            autocomplete="off"
+            spellcheck="false"
+            aria-label="Filter active miners by address or worker"
+          />
+          <button id="workers-search-clear" class="btn-quiet hidden" type="button">Clear</button>
+        </div>
+        <div class="table-wrap">
+          <table class="clean-table">
+            <thead>
+              <tr>
+                <th data-i18n="th_worker">Worker</th>
+                <th data-i18n="th_address">Address</th>
+                <th data-i18n="th_hashrate">Hashrate</th>
+                <th id="workers-shares-heading" data-i18n="th_shares">Shares</th>
+                <th data-i18n="th_last_seen">Last seen</th>
+              </tr>
+            </thead>
+            <tbody id="workers-tbody">
+              <tr><td colspan="5" class="empty-cell" data-i18n="loading">Loading...</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div id="workers-pagination" class="table-pagination hidden">
+          <span id="workers-page-info" class="muted-label">Page 1 of 1</span>
+          <div class="pagination-controls">
+            <button id="workers-prev-btn" class="btn-quiet" type="button">&larr; Prev</button>
+            <button id="workers-next-btn" class="btn-quiet" type="button">Next &rarr;</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: Recent Blocks (Paginated) -->
+      <div id="pool-view-blocks" class="hidden" style="margin-top:16px;">
+        <div class="stat-trio" style="padding-bottom:16px;border-bottom:1px solid var(--border-subtle);">
+          <div class="stat-item">
+            <span class="stat-label">Total Pool Rewards</span>
+            <strong id="pb-total-rewards" class="stat-num tabular">0.0000 XBT</strong>
+            <span id="pb-total-sub" class="stat-sub">0 blocks found</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-label">Maturing</span>
+            <strong id="pb-maturing" class="stat-num tabular">0.0000 XBT</strong>
+            <span id="pb-maturing-sub" class="stat-sub">0 blocks · &lt; 25,920 confs</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-label">Matured</span>
+            <strong id="pb-matured" class="stat-num tabular">0.0000 XBT</strong>
+            <span id="pb-matured-sub" class="stat-sub">0 blocks · 25,920+ confs</span>
+          </div>
+        </div>
+
+        <div class="table-wrap" style="margin-top:14px;">
+          <table class="clean-table">
+            <thead>
+              <tr>
+                <th data-i18n="th_block">Block</th>
+                <th data-i18n="th_reward">Reward</th>
+                <th data-i18n="th_maturity">Maturity</th>
+                <th data-i18n="th_status">Status</th>
+              </tr>
+            </thead>
+            <tbody id="blocks-tbody">
+              <tr><td colspan="4" class="empty-cell" data-i18n="loading">Loading...</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div id="blocks-pagination" class="table-pagination hidden">
+          <span id="blocks-page-info" class="muted-label">Page 1 of 1</span>
+          <div class="pagination-controls">
+            <button id="blocks-prev-btn" class="btn-quiet" type="button">&larr; Prev</button>
+            <button id="blocks-next-btn" class="btn-quiet" type="button">Next &rarr;</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="activity-footer-row" style="justify-content:flex-end;">
+        <button id="pool-export-csv-btn" class="btn-csv" type="button" title="Download pool blocks &amp; payout CSV">&#8595; Export CSV</button>
       </div>
     </section>
 
-    <!-- Connect Your Laptop -->
+    <!-- Connect Your Node (Arc Pool Only) -->
     <section class="card" aria-labelledby="start-heading">
       <div class="card-head">
         <div>
           <h2 id="start-heading" data-i18n="connect_heading">Connect your node</h2>
         </div>
-        <div class="inline-label-tip">
-          <div class="segmented-control" role="tablist" aria-label="Mining mode">
-            <button id="mode-btn-pool" class="segmented-btn is-active" type="button" role="tab" aria-selected="true" data-mode="pool" data-i18n="mode_arc_pool">Arc Pool</button>
-            <button id="mode-btn-solo" class="segmented-btn" type="button" role="tab" aria-selected="false" data-mode="solo" data-i18n="mode_solo">Solo / Self-Hosted</button>
-            <button id="mode-btn-custom" class="segmented-btn" type="button" role="tab" aria-selected="false" data-mode="custom" data-i18n="mode_custom_pool">Other Pool</button>
-          </div>
-          <span class="tip-wrap">
-            <button class="tip-btn" type="button" aria-expanded="false" aria-label="Mode info">i</button>
-            <div class="tip-popover tip-popover-right hidden" role="tooltip">
-              <p data-i18n-html="tip_mode_switch">Arc Pool smooths variance. Solo mode keeps the full block reward with high variance. Other Pool lets you connect to any third-party DATUM pool with zero lock-in.</p>
-              <a class="tip-link" href="https://www.arcxbt.com/docs#solo-guide" target="_blank" rel="noopener noreferrer" data-i18n="read_tech_guide">Read Technical Guide &rarr;</a>
-            </div>
-          </span>
-        </div>
+        <a class="text-link" href="/my-node">Solo or other pool? Manage in My Node &rarr;</a>
       </div>
 
       <p id="connect-mode-summary" class="mode-summary" data-i18n-html="mode_desc_pool">
         Own your block templates. Non-custodial DATUM payouts.
       </p>
-
-      <div id="custom-pool-fields" class="hidden" style="display:flex;flex-direction:column;gap:10px;margin-bottom:12px;">
-        <div class="connect-row">
-          <input
-            id="input-custom-host"
-            class="input-clean mono"
-            type="text"
-            placeholder="Custom DATUM pool host (e.g. datum.pool.example)"
-            autocomplete="off"
-            spellcheck="false"
-            aria-label="Custom DATUM pool host"
-          />
-          <input
-            id="input-custom-port"
-            class="input-clean mono input-port"
-            type="text"
-            value="23335"
-            placeholder="Port (23335)"
-            maxlength="5"
-            autocomplete="off"
-            spellcheck="false"
-            aria-label="Custom DATUM pool port"
-          />
-        </div>
-        <input
-          id="input-custom-pubkey"
-          class="input-clean mono"
-          type="text"
-          placeholder="128-character hex DATUM pool pubkey"
-          maxlength="128"
-          autocomplete="off"
-          spellcheck="false"
-          aria-label="Custom DATUM pool public key"
-          style="flex:0 0 auto;"
-        />
-        <p id="custom-pool-validation" class="inline-note"></p>
-      </div>
 
       <div class="connect-row">
         <input
@@ -296,19 +356,6 @@
         <span id="fee-comparison-text">DATUM 0.00% · hosted Stratum 1.00%</span>
         <span class="meta-sep" aria-hidden="true">·</span>
         <button id="toggle-cmd-preview" class="link-quiet" type="button" aria-expanded="false" aria-controls="cmd-preview-box" data-i18n="view_command">View command</button>
-      </div>
-
-      <div id="solo-local-strip" class="connect-meta-row hidden">
-        <span data-i18n="host_badge_local">Local only</span>
-        <span aria-hidden="true">·</span>
-        <code class="mono">127.0.0.1:23334</code>
-        <span class="tip-wrap">
-          <button class="tip-btn" type="button" aria-expanded="false" aria-label="Local host info">i</button>
-          <div class="tip-popover hidden" role="tooltip">
-            <p data-i18n-html="solo_local_gateway_tip">Local gateway listens on <code>127.0.0.1:23334</code> for local miners — expose a public/forwarded port before renting remote hashrate.</p>
-            <a class="tip-link" href="https://www.arcxbt.com/docs#solo-guide" target="_blank" rel="noopener noreferrer" data-i18n="read_tech_guide">Read Technical Guide &rarr;</a>
-          </div>
-        </span>
       </div>
 
       <div id="cmd-preview-box" class="tech-command-block hidden">
