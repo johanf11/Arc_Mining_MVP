@@ -206,7 +206,7 @@
       <div class="card-head">
         <div>
           <h2 id="start-heading" data-i18n="connect_heading">Connect your Mac or Linux laptop</h2>
-          <p class="card-sub" data-i18n="connect_sub">Run your own Bitcoin node in minutes. Only your public receiving address is needed.</p>
+          <p class="card-sub" data-i18n="connect_sub">Run your own Bitcoin Knots node + DATUM gateway to build your own block templates, keep payouts non-custodial, and pay lower fees.</p>
         </div>
         <div class="inline-label-tip">
           <div class="segmented-control" role="tablist" aria-label="Mining mode">
@@ -225,7 +225,7 @@
       </div>
 
       <p id="connect-mode-summary" class="mode-summary" data-i18n-html="mode_desc_pool">
-        Pooled non-custodial DATUM mining · 0% during launch month, then 1.00%.<br>Steady share payouts with coinbase maturity tracking.
+        Direct DATUM fees stay below hosted Stratum: 0% vs 1.00% during launch month, then 1.00% vs 1.50%.
       </p>
 
       <div id="custom-pool-fields" class="hidden" style="display:flex;flex-direction:column;gap:10px;margin-bottom:12px;">
@@ -271,7 +271,7 @@
           id="input-address"
           class="input-clean mono"
           type="text"
-          placeholder="Your public bc1q... receiving address"
+          placeholder="bc1q... payout address"
           data-i18n-placeholder="connect_addr_placeholder"
           autocomplete="off"
           spellcheck="false"
@@ -281,7 +281,7 @@
           id="input-worker"
           class="input-clean mono"
           type="text"
-          placeholder="Worker name (optional)"
+          placeholder="Worker (optional)"
           data-i18n-placeholder="connect_worker_placeholder"
           maxlength="32"
           autocomplete="off"
@@ -292,11 +292,6 @@
         <button id="copy-cmd-btn" class="btn-solid" type="button" data-i18n="btn_copy_setup">Copy Setup Command</button>
       </div>
       <p id="addr-validation" class="inline-note"></p>
-
-      <div id="mrr-pool-strip" class="calm-tip" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:16px;">
-        <span><span data-i18n-html="mrr_prompt">Renting hash on <strong>MiningRigRentals (MRR)</strong>? Point your order to this pool address:</span> <code id="mrr-pool-addr" style="color:var(--text-primary);font-weight:600;">stratum.arcxbt.com:23334</code></span>
-        <button id="copy-mrr-btn" class="btn-chip" type="button" data-i18n="btn_copy">Copy</button>
-      </div>
 
       <div id="solo-local-strip" class="calm-tip hidden" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:16px;">
         <span class="pill-mini pill-amber" data-i18n="host_badge_local">Local only</span>
@@ -319,6 +314,25 @@
           <div><span class="muted-label" data-i18n="detail_pool_endpoint">Pool Endpoint</span><span id="metric-endpoint" class="mono">datum.arcxbt.com:23335</span></div>
           <div><span class="muted-label" data-i18n="detail_pool_fee">Pool Fee</span><span id="fee-comparison-text" class="mono">DATUM 0.00% · hosted Stratum 1.00%</span></div>
         </div>
+      </details>
+
+      <details id="rental-options" class="tech-details rental-details">
+        <summary data-i18n="rentals_summary">Renting hashrate? TideHash first, MRR fallback</summary>
+        <div class="rental-options">
+          <div class="rental-option">
+            <p class="rental-option-title" data-i18n="rental_tidehash_title">TideHash — Recommended rental for DATUM</p>
+            <p class="rental-option-copy" data-i18n-html="rental_tidehash_body">TideHash is a bid marketplace for Blake2b (XBT) hashrate: rent at <a class="rental-link" href="https://tidehash.com/" target="_blank" rel="noopener noreferrer">tidehash.com ↗</a> and point it at your own DATUM gateway. Your node still builds the block templates; no account or prepaid balance is needed.</p>
+          </div>
+          <div class="rental-option">
+            <p class="rental-option-title" data-i18n="rental_mrr_title">MiningRigRentals (MRR) — Hosted Stratum fallback</p>
+            <p class="rental-option-copy" data-i18n="mrr_prompt">Hosted on-ramp and failover with Arc-built template jobs. Failover shares are billed at the hosted Stratum rate.</p>
+            <div class="rental-endpoint-row">
+              <code id="mrr-pool-addr" class="rental-endpoint mono">stratum.arcxbt.com:23334</code>
+              <button id="copy-mrr-btn" class="btn-chip" type="button" data-i18n="btn_copy">Copy</button>
+            </div>
+          </div>
+        </div>
+        <p class="rental-fee-note" data-i18n="rental_fee_compare">Default fees: DATUM 0% during launch month, then 1.00%. Hosted Stratum 1.00%, then 1.50%.</p>
       </details>
 
       <div class="ai-handoff-strip" aria-label="Guide me with AI">

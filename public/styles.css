@@ -827,6 +827,69 @@ code,
   font-size: 12px;
 }
 
+.rental-options {
+  margin-top: 14px;
+}
+
+.rental-option {
+  padding: 14px 0;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.rental-option:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.rental-option-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.rental-option-copy {
+  margin: 4px 0 0;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--text-secondary);
+}
+
+.rental-option-copy .rental-link {
+  color: var(--text-primary);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  white-space: nowrap;
+}
+
+.rental-option-copy .rental-link:hover {
+  color: var(--text-primary);
+  text-decoration-thickness: 2px;
+}
+
+.rental-endpoint-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
+.rental-endpoint {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.rental-fee-note {
+  margin: 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-subtle);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
 /* --- Minimal Footer ------------------------------------------------------ */
 .minimal-footer {
   display: flex;

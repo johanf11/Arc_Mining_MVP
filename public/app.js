@@ -61,7 +61,7 @@ const els = {
   inputCustomPort: document.getElementById("input-custom-port"),
   inputCustomPubkey: document.getElementById("input-custom-pubkey"),
   customPoolValidation: document.getElementById("custom-pool-validation"),
-  mrrPoolStrip: document.getElementById("mrr-pool-strip"),
+  rentalOptions: document.getElementById("rental-options"),
   soloLocalStrip: document.getElementById("solo-local-strip"),
   inputAddress: document.getElementById("input-address"),
   inputWorker: document.getElementById("input-worker"),
@@ -136,8 +136,8 @@ function setConnectMode(mode) {
   if (els.customPoolFields) {
     els.customPoolFields.classList.toggle("hidden", !isCustom);
   }
-  if (els.mrrPoolStrip) {
-    els.mrrPoolStrip.classList.toggle("hidden", !isPool);
+  if (els.rentalOptions) {
+    els.rentalOptions.classList.toggle("hidden", !isPool);
   }
   if (els.soloLocalStrip) {
     els.soloLocalStrip.classList.toggle("hidden", !isSolo);
