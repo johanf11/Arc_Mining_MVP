@@ -197,6 +197,152 @@ function buildPrototypePayload(minerFilter, rangeWindow = "1h") {
   };
 }
 
+const DEFAULT_MEMPOOL_API_URL = "https://mempool.lazarus-xbt.xyz/api";
+const MATURITY_BLOCKS = 25920;
+
+export async function fetchExternalCoinbaseBlocks(minerAddress, fetchImpl = fetch) {
+  if (!minerAddress) return [];
+  const baseUrl = (process.env.XBT_MEMPOOL_API_URL || DEFAULT_MEMPOOL_API_URL).trim().replace(/\/+$/, "");
+  if (!baseUrl) return [];
+
+  try {
+    const [tipRes, txsRes] = await Promise.all([
+      fetchImpl(`${baseUrl}/blocks/tip/height`, {
+        headers: { Accept: "text/plain" },
+        signal: AbortSignal.timeout(3500),
+      }),
+      fetchImpl(`${baseUrl}/address/${encodeURIComponent(minerAddress)}/txs`, {
+        headers: { Accept: "application/json" },
+        signal: AbortSignal.timeout(3500),
+      }),
+    ]);
+    if (!txsRes.ok) return [];
+    const tipHeight = tipRes.ok ? Number.parseInt((await tipRes.text()).trim(), 10) : NaN;
+    const txs = await txsRes.json();
+    if (!Array.isArray(txs)) return [];
+
+    const lowerMiner = minerAddress.toLowerCase();
+    const out = [];
+    for (const tx of txs) {
+      if (!tx?.status?.confirmed || !tx?.vin?.[0]?.is_coinbase) continue;
+      const height = Number(tx.status.block_height);
+      if (!Number.isInteger(height) || height <= 0) continue;
+
+      const vouts = Array.isArray(tx.vout) ? tx.vout : [];
+      const minerSats = vouts
+        .filter((v) => String(v?.scriptpubkey_address || "").toLowerCase() === lowerMiner)
+        .reduce((acc, v) => acc + Number(v?.value || 0), 0);
+      if (minerSats <= 0) continue;
+
+      const totalSats = vouts.reduce((acc, v) => acc + Number(v?.value || 0), 0);
+      const effectiveTip = Number.isInteger(tipHeight) && tipHeight >= height ? tipHeight : height;
+      const confirmations = Math.max(0, effectiveTip - height + 1);
+      const maturityHeight = height + MATURITY_BLOCKS;
+      const blocksUntilMature = Math.max(0, maturityHeight - effectiveTip);
+      const estDays = Number(((blocksUntilMature * 600) / 86400).toFixed(2));
+      const progressPct = Number((Math.min(1, confirmations / MATURITY_BLOCKS) * 100).toFixed(2));
+
+      out.push({
+        height,
+        hash: tx.status.block_hash || "",
+        payout_txid: tx.txid || "",
+        miner_address: minerAddress,
+        reward_xbt: Number((totalSats / 1e8).toFixed(8)),
+        miner_payout_xbt: Number((minerSats / 1e8).toFixed(8)),
+        confirmations,
+        maturity_block_height: maturityHeight,
+        matured_status: blocksUntilMature === 0,
+        blocks_until_mature: blocksUntilMature,
+        estimated_days_until_mature: estDays,
+        maturity_progress_percent: progressPct,
+        timestamp: Number(tx.status.block_time || 0),
+        source: "onchain",
+      });
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+export function mergeExternalBlocksIntoStats(data, externalBlocks, minerAddress) {
+  if (!data || !Array.isArray(externalBlocks) || externalBlocks.length === 0) return data;
+  const existingBlocks = Array.isArray(data.blocks) ? data.blocks : [];
+  const byHeight = new Map();
+  for (const b of existingBlocks) {
+    if (b && b.height != null) byHeight.set(Number(b.height), b);
+  }
+  let addedCount = 0;
+  for (const ext of externalBlocks) {
+    const h = Number(ext.height);
+    if (!byHeight.has(h)) {
+      byHeight.set(h, ext);
+      addedCount += 1;
+    }
+  }
+  if (addedCount === 0) return data;
+
+  const mergedBlocks = Array.from(byHeight.values()).sort((a, b) => Number(b.height) - Number(a.height));
+  const lowerMiner = minerAddress ? minerAddress.toLowerCase() : "";
+  const minerBlocks = lowerMiner
+    ? mergedBlocks.filter((b) => !b.miner_address || String(b.miner_address).toLowerCase() === lowerMiner)
+    : mergedBlocks;
+
+  const maturingXbt = Number(
+    minerBlocks
+      .filter((b) => !b.matured_status)
+      .reduce((acc, b) => acc + Number(b.miner_payout_xbt ?? b.reward_xbt ?? 0), 0)
+      .toFixed(8)
+  );
+  const spendableXbt = Number(
+    minerBlocks
+      .filter((b) => b.matured_status)
+      .reduce((acc, b) => acc + Number(b.miner_payout_xbt ?? b.reward_xbt ?? 0), 0)
+      .toFixed(8)
+  );
+  const nextBlk =
+    minerBlocks
+      .filter((b) => !b.matured_status)
+      .sort((a, b) => Number(a.blocks_until_mature ?? 0) - Number(b.blocks_until_mature ?? 0))[0] || null;
+  const nowSec = Math.floor(Date.now() / 1000);
+  const baseSummary = data.miner_summary && typeof data.miner_summary === "object" ? data.miner_summary : {};
+
+  return {
+    ...data,
+    blocks: mergedBlocks,
+    miner_summary: {
+      hashrate_ths_5m: baseSummary.hashrate_ths_5m ?? 0,
+      hashrate_ths_15m: baseSummary.hashrate_ths_15m ?? 0,
+      hashrate_ths_24h: baseSummary.hashrate_ths_24h ?? 0,
+      accepted_shares_window: baseSummary.accepted_shares_window ?? 0,
+      window_share_pct: baseSummary.window_share_pct ?? 0,
+      window_warmup_pct: baseSummary.window_warmup_pct ?? 0,
+      est_next_block_xbt: baseSummary.est_next_block_xbt ?? 0,
+      est_daily_xbt: baseSummary.est_daily_xbt ?? 0,
+      est_daily_usd: baseSummary.est_daily_usd ?? 0,
+      ...baseSummary,
+      maturing_xbt: Math.max(Number(baseSummary.maturing_xbt || 0), maturingXbt),
+      maturing_usd: Number((Math.max(Number(baseSummary.maturing_xbt || 0), maturingXbt) * 175).toFixed(2)),
+      spendable_xbt: Math.max(Number(baseSummary.spendable_xbt || 0), spendableXbt),
+      spendable_usd: Number((Math.max(Number(baseSummary.spendable_xbt || 0), spendableXbt) * 175).toFixed(2)),
+      blocks_helped_count: Math.max(Number(baseSummary.blocks_helped_count || 0), minerBlocks.length),
+      next_unlock:
+        baseSummary.next_unlock ||
+        (nextBlk
+          ? {
+              block_height: nextBlk.height,
+              amount_xbt: Number(nextBlk.miner_payout_xbt ?? nextBlk.reward_xbt ?? 0),
+              blocks_remaining: nextBlk.blocks_until_mature,
+              est_days_remaining: nextBlk.estimated_days_until_mature,
+              est_unlock_date: new Date((nowSec + Number(nextBlk.estimated_days_until_mature || 0) * 86400) * 1000)
+                .toISOString()
+                .slice(0, 10),
+            }
+          : null),
+    },
+  };
+}
+
 export default async function handler(req, res) {
   if (req.method !== "GET") {
     res.setHeader("Allow", "GET");
@@ -220,13 +366,24 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: "range must be one of: 1h, 6h, 24h" });
   }
 
+  const shouldLookupOnchain =
+    Boolean(miner) &&
+    process.env.DISABLE_EXTERNAL_CHAIN_LOOKUP !== "true" &&
+    process.env.NODE_ENV !== "test" &&
+    !process.env.NODE_TEST_CONTEXT;
+
   const poolApiUrl = (process.env.POOL_API_URL || "").trim().replace(/\/+$/, "");
   if (!poolApiUrl) {
     if (process.env.ALLOW_PROTOTYPE_FALLBACK === "false") {
       return res.status(503).json({ error: "POOL_API_URL is not configured" });
     }
+    let proto = buildPrototypePayload(miner, rawRange);
+    if (shouldLookupOnchain) {
+      const extBlocks = await fetchExternalCoinbaseBlocks(miner);
+      proto = mergeExternalBlocksIntoStats(proto, extBlocks, miner);
+    }
     res.setHeader("Cache-Control", "no-store");
-    return res.status(200).json(buildPrototypePayload(miner, rawRange));
+    return res.status(200).json(proto);
   }
 
   try {
@@ -235,16 +392,20 @@ export default async function handler(req, res) {
       upstream.searchParams.set("miner", miner);
     }
     upstream.searchParams.set("range", rawRange);
-    const response = await fetch(upstream.toString(), {
-      headers: { Accept: "application/json" },
-      signal: AbortSignal.timeout(8000),
-    });
+    const [response, extBlocks] = await Promise.all([
+      fetch(upstream.toString(), {
+        headers: { Accept: "application/json" },
+        signal: AbortSignal.timeout(8000),
+      }),
+      shouldLookupOnchain ? fetchExternalCoinbaseBlocks(miner) : Promise.resolve([]),
+    ]);
     if (!response.ok) {
       return res.status(response.status).json({
         error: `Upstream pool API returned HTTP ${response.status}`,
       });
     }
-    const data = await response.json();
+    const rawData = await response.json();
+    const data = mergeExternalBlocksIntoStats(rawData, extBlocks, miner);
     res.setHeader("Cache-Control", "s-maxage=5, stale-while-revalidate=15");
     return res.status(200).json(data);
   } catch (err) {

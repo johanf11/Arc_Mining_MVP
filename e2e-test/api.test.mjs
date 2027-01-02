@@ -11,7 +11,10 @@ import nodeStatusHandler, {
   TTL_SECONDS,
   _resetMemoryStores,
 } from "../api/node-status.js";
-import statsHandler from "../api/stats.js";
+import statsHandler, {
+  fetchExternalCoinbaseBlocks,
+  mergeExternalBlocksIntoStats,
+} from "../api/stats.js";
 import {
   computeHeroReadinessState,
   computeMiningActivityState,
@@ -728,6 +731,98 @@ describe("/my-node readiness, Safe-to-Rent Gate 3, and tunnel propagation", () =
     assert.equal(getNew.body.mining.rolling_24h_shares, 1271);
     assert.equal(getNew.body.mining.rolling_14d_shares, 1271);
     assert.equal(getNew.body.mining.rolling_14d_peak_ths, 89.13);
+  });
+
+  it("idempotently merges explicitly linked/legacy pair codes via ?merge= without double counting", async () => {
+    _resetMemoryStores();
+
+    const postA = mockRes();
+    await nodeStatusHandler(
+      {
+        method: "POST",
+        headers: { authorization: `Bearer ${TOKEN_A}`, "x-forwarded-for": "203.0.113.110" },
+        body: samplePayload({
+          pair_code: "ARC-9G9G",
+          mining: { accepted_shares_total: 400, hashrate_ths_realtime: 45.5 },
+        }),
+      },
+      postA
+    );
+    assert.equal(postA.statusCode, 200);
+
+    const postB = mockRes();
+    await nodeStatusHandler(
+      {
+        method: "POST",
+        headers: { authorization: `Bearer ${TOKEN_B}`, "x-forwarded-for": "203.0.113.111" },
+        body: samplePayload({
+          pair_code: "ARC-RM7K",
+          mining: { accepted_shares_total: 25, hashrate_ths_realtime: 10.0 },
+        }),
+      },
+      postB
+    );
+    assert.equal(postB.statusCode, 200);
+
+    const firstGet = mockRes();
+    await nodeStatusHandler(
+      {
+        method: "GET",
+        query: { code: "ARC-RM7K", merge: "ARC-9G9G" },
+        headers: { "x-forwarded-for": "203.0.113.112" },
+      },
+      firstGet
+    );
+    assert.equal(firstGet.statusCode, 200);
+    assert.equal(firstGet.body.mining.rolling_14d_shares, 425);
+    assert.equal(firstGet.body.mining.rolling_14d_peak_ths, 45.5);
+
+    const secondGet = mockRes();
+    await nodeStatusHandler(
+      {
+        method: "GET",
+        query: { code: "ARC-RM7K", merge: "ARC-9G9G" },
+        headers: { "x-forwarded-for": "203.0.113.113" },
+      },
+      secondGet
+    );
+    assert.equal(secondGet.statusCode, 200);
+    assert.equal(secondGet.body.mining.rolling_14d_shares, 425);
+  });
+
+  it("fetches and merges on-chain coinbase payouts from external blocks into /api/stats", async () => {
+    const mockFetch = async (url) => {
+      if (String(url).endsWith("/blocks/tip/height")) {
+        return { ok: true, text: async () => "988747" };
+      }
+      return {
+        ok: true,
+        json: async () => [
+          {
+            txid: "tx-coinbase-1",
+            vin: [{ is_coinbase: true }],
+            vout: [
+              { scriptpubkey_address: VALID_BECH32, value: 1026724 },
+              { scriptpubkey_address: "bc1qother", value: 311473276 },
+            ],
+            status: { confirmed: true, block_height: 988448, block_time: 1798739620, block_hash: "bh1" },
+          },
+        ],
+      };
+    };
+
+    const extBlocks = await fetchExternalCoinbaseBlocks(VALID_BECH32, mockFetch);
+    assert.equal(extBlocks.length, 1);
+    assert.equal(extBlocks[0].height, 988448);
+    assert.equal(extBlocks[0].miner_payout_xbt, 0.01026724);
+    assert.equal(extBlocks[0].confirmations, 300);
+    assert.equal(extBlocks[0].source, "onchain");
+
+    const merged = mergeExternalBlocksIntoStats({ blocks: [], miner_summary: null }, extBlocks, VALID_BECH32);
+    assert.equal(merged.blocks.length, 1);
+    assert.equal(merged.miner_summary.maturing_xbt, 0.01026724);
+    assert.equal(merged.miner_summary.blocks_helped_count, 1);
+    assert.equal(merged.miner_summary.next_unlock.block_height, 988448);
   });
 });
 

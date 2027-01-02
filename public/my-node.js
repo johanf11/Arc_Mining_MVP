@@ -882,7 +882,7 @@ function renderPoolStats(stats) {
           : `<span class="pill-mini pill-amber">${escapeHtml(t("status_days_left", { days: b.estimated_days_until_mature }))}</span>`;
         return `
           <tr>
-            <td class="mono">#${Number(b.height).toLocaleString()}</td>
+            <td class="mono">#${Number(b.height).toLocaleString()}${b.source === "onchain" ? ' <span class="muted-label" style="font-size:11px;">· On-chain</span>' : ""}</td>
             <td class="mono">${payout.toFixed(4)} XBT</td>
             <td>
               <div class="mini-maturity">
