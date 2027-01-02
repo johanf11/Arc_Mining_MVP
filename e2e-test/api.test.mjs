@@ -12,6 +12,11 @@ import nodeStatusHandler, {
   _resetMemoryStores,
 } from "../api/node-status.js";
 import statsHandler from "../api/stats.js";
+import {
+  computeHeroReadinessState,
+  computeMiningActivityState,
+  detectTunnelMismatch,
+} from "../public/my-node-state.js";
 
 const VALID_BECH32 = "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4";
 const VALID_BECH32M = "bc1p0xlxvlhemja6c4dqv22uapctqupfhlxm9h8z3k2e72q4k9hcz7vqzk5jj0";
@@ -558,6 +563,113 @@ describe("Solo mining telemetry & GET /api/probe-stratum", () => {
     assert.equal(getRes.body.mining.rolling_14d_shares, 349);
     assert.equal(getRes.body.mining.rolling_24h_peak_ths, 51.6);
     assert.equal(getRes.body.mining.rolling_14d_peak_ths, 51.6);
+  });
+});
+
+describe("/my-node readiness, Safe-to-Rent Gate 3, and tunnel propagation", () => {
+  it("never reports Ready to mine or Mining active when Gate 3 is blocked in Solo/Custom mode", () => {
+    const nodeData = samplePayload({
+      node: { running: true, synced: true, progress_pct: 100, tip_height: 988636, tip_age_sec: 12, mode: "local" },
+      gateway: { running: true, pool_connected: true, serving_templates: true, pool_mode: "solo" },
+      mining: { hashrate_ths_realtime: 0, accepted_shares_total: 0, last_job_at: "2027-01-02T12:00:00Z" },
+    });
+    const activity = computeMiningActivityState({ nodeData, poolStats: null });
+    assert.equal(activity.isActivelyMining, false, "idle hasJob with 0 TH/s must not claim active mining");
+
+    const heroBlocked = computeHeroReadinessState({
+      nodeData,
+      activityState: activity,
+      safeToRent: { gate1: true, gate2: true, gate3: false, allPass: false },
+      selectedNodeMode: "solo",
+    });
+    assert.equal(heroBlocked.kind, "local_only_or_unverified");
+    assert.equal(heroBlocked.tone, "amber");
+
+    const heroPassed = computeHeroReadinessState({
+      nodeData,
+      activityState: activity,
+      safeToRent: { gate1: true, gate2: true, gate3: true, allPass: true },
+      selectedNodeMode: "solo",
+    });
+    assert.equal(heroPassed.kind, "ready");
+    assert.equal(heroPassed.tone, "green");
+  });
+
+  it("reports stale_rig instead of Ready to mine or Mining active when shares are stale", () => {
+    const nodeData = samplePayload({
+      node: { running: true, synced: true, progress_pct: 100, tip_height: 988636, tip_age_sec: 10, mode: "local" },
+      gateway: { running: true, pool_connected: true, serving_templates: true, pool_mode: "solo" },
+      mining: {
+        handshake_at: "2027-01-02T11:50:00Z",
+        last_job_at: "2027-01-02T11:50:00Z",
+        last_active_at: "2027-01-02T11:55:00Z",
+        last_share_age_sec: 245,
+        hashrate_ths_realtime: 0,
+        accepted_shares_total: 12,
+      },
+    });
+    const activity = computeMiningActivityState({ nodeData, poolStats: null });
+    assert.equal(activity.isSoloStale, true);
+    assert.equal(activity.isActivelyMining, false);
+
+    const hero = computeHeroReadinessState({
+      nodeData,
+      activityState: activity,
+      safeToRent: { gate1: true, gate2: true, gate3: true, allPass: true },
+      selectedNodeMode: "solo",
+    });
+    assert.equal(hero.kind, "stale_rig");
+    assert.equal(hero.tone, "amber");
+  });
+
+  it("propagates tunnel public_host/public_port through /api/node-status and detects tunnel mismatch", async () => {
+    _resetMemoryStores();
+    const postRes = mockRes();
+    await nodeStatusHandler(
+      {
+        method: "POST",
+        headers: { authorization: `Bearer ${TOKEN_A}` },
+        body: samplePayload({
+          stratum: {
+            ready: true,
+            reachability: "tunnel",
+            public_host: "0.tcp.ngrok.io",
+            public_port: 27721,
+            hash_tier: "small",
+            password_hint: "x",
+          },
+          services: { knots: "running", gateway: "running", tunnel: "running" },
+        }),
+      },
+      postRes
+    );
+    assert.equal(postRes.statusCode, 200);
+
+    const getRes = mockRes();
+    await nodeStatusHandler(
+      { method: "GET", query: { code: PAIR_CODE }, headers: { "x-forwarded-for": "203.0.113.99" } },
+      getRes
+    );
+    assert.equal(getRes.statusCode, 200);
+    assert.equal(getRes.body.stratum.reachability, "tunnel");
+    assert.equal(getRes.body.stratum.public_host, "0.tcp.ngrok.io");
+    assert.equal(getRes.body.stratum.public_port, 27721);
+    assert.equal(
+      detectTunnelMismatch({
+        hostIsLocalOnly: false,
+        stratum: getRes.body.stratum,
+        services: getRes.body.services,
+      }),
+      false
+    );
+    assert.equal(
+      detectTunnelMismatch({
+        hostIsLocalOnly: false,
+        stratum: getRes.body.stratum,
+        services: { ...getRes.body.services, tunnel: "stopped" },
+      }),
+      true
+    );
   });
 });
 

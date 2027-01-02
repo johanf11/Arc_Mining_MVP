@@ -2,6 +2,11 @@ import { renderQrSvg } from "./qr.js";
 import { initLanguageMenu, t } from "./i18n.js";
 import { buildAiDiagnosticPrompt, buildAssistantUrls, showToast } from "./ai-handoff.js";
 import { renderLaunchBanner } from "./launch-banner.js";
+import {
+  computeHeroReadinessState,
+  computeMiningActivityState,
+  detectTunnelMismatch,
+} from "./my-node-state.js";
 
 const PAIR_CODE_REGEX = /^ARC-[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{4}$/;
 const POLL_INTERVAL_MS = 12000;
@@ -414,25 +419,73 @@ function renderNodeStatus(data) {
   }
 
   // Overall Hero Summary
-  if (!node.running || !gw.running) {
+  updateHeroSummary();
+  updateChecklistCount();
+}
+
+function updateHeroSummary() {
+  if (!latestStatus) return;
+  const node = latestStatus.node || {};
+  const isSolo = latestStatus.gateway?.pool_mode === "solo";
+  const pct = Number(node.progress_pct || 0);
+  const activityState = computeMiningActivityState({
+    nodeData: latestStatus,
+    poolStats: latestPoolStats,
+    staleThresholdSec: SOLO_SHARE_STALE_SEC,
+  });
+  const hero = computeHeroReadinessState({
+    nodeData: latestStatus,
+    activityState,
+    safeToRent: safeToRentState,
+    selectedNodeMode,
+  });
+
+  if (hero.kind === "offline") {
+    const staleAge = formatAgeSeconds(latestStatus.age_seconds);
+    const offlineLabel = t("status_offline");
+    setOverallPill("amber", offlineLabel);
+    els.nodeHeadline.textContent = t("hero_title_offline");
+    els.nodeSubline.textContent = t("hero_sub_offline", { age: staleAge });
+  } else if (hero.kind === "attention") {
     setOverallPill("red", t("hero_pill_attention"));
     els.nodeHeadline.textContent = t("hero_title_attention");
     els.nodeSubline.textContent = t("hero_sub_attention");
-  } else if (!node.synced) {
+  } else if (hero.kind === "syncing") {
     setOverallPill("amber", t("hero_pill_syncing", { pct: pct.toFixed(1) }));
     els.nodeHeadline.textContent = t("hero_title_connected");
     els.nodeSubline.textContent = t("hero_sub_syncing");
-  } else if (els.light4.dataset.state === "green") {
+  } else if (hero.kind === "stale_rig") {
+    setOverallPill("amber", t("stage_stale"));
+    els.nodeHeadline.textContent = "Rig disconnected";
+    els.nodeSubline.textContent = activityState.shareAge != null
+      ? `No new shares for ${formatAgeSeconds(activityState.shareAge)}. Waiting for rig to reconnect.`
+      : "No recent shares. Waiting for rig to reconnect.";
+  } else if (hero.kind === "mining") {
     setOverallPill("green", t("hero_pill_active"));
     els.nodeHeadline.textContent = t("hero_title_mining");
     els.nodeSubline.textContent = t(isSolo ? "hero_sub_mining_solo" : "hero_sub_mining");
+  } else if (hero.kind === "local_only_or_unverified") {
+    const mismatch = detectTunnelMismatch({
+      hostIsLocalOnly,
+      stratum: latestStatus.stratum,
+      services: latestStatus.services,
+    });
+    setOverallPill("amber", hostIsLocalOnly ? "Local ready" : mismatch ? "Tunnel mismatch" : "Unverified");
+    els.nodeHeadline.textContent = hostIsLocalOnly
+      ? "Local node ready"
+      : mismatch
+        ? "Tunnel disconnected"
+        : "Verify external connection";
+    els.nodeSubline.textContent = hostIsLocalOnly
+      ? "Node and gateway are healthy locally. Start a public tunnel (e.g. ngrok) before renting remote hash."
+      : mismatch
+        ? "Public host is configured, but the tunnel is stopped. Restart ngrok or run arc-node set-tunnel."
+        : "Click Test Connection below to verify external Stratum reachability before renting hash.";
   } else {
     setOverallPill("green", t("hero_pill_ready"));
     els.nodeHeadline.textContent = t("hero_title_ready");
     els.nodeSubline.textContent = t("hero_sub_ready");
   }
-
-  updateChecklistCount();
 }
 
 function renderRollingActivityStats(nodeData, poolShares = 0) {
@@ -497,46 +550,26 @@ function renderLight4(nodeData, poolStats) {
     return;
   }
 
-  const mining = nodeData?.mining || {};
-  const isSoloNode = nodeData?.gateway?.pool_mode === "solo";
-  const workers = Array.isArray(poolStats?.workers) ? poolStats.workers : [];
-
-  const poolThs = workers.reduce((sum, w) => sum + Number(w.hashrate_ths || 0), 0);
-  const countedShares = workers.reduce(
-    (sum, w) => sum + (w.valid_shares_10m == null ? 0 : Number(w.valid_shares_10m || 0)),
-    0
-  );
-  const poolShares = countedShares > 0
-    ? countedShares
-    : Number(poolStats?.pool?.window_shares || poolStats?.pool?.valid_shares_10m || 0);
-
-  const soloThs = Number(mining.hashrate_ths_realtime || 0);
-  const recentNonZeroThs = Number(mining.last_nonzero_hashrate_ths || 0);
-  const soloAccepted = Number(mining.accepted_shares_total || 0);
-  const soloRejected = Number(mining.rejected_stale_shares || 0);
-
-  // Derive age since last active share/hash using server-persisted last_active_at
-  let shareAge = mining.last_share_age_sec != null ? Number(mining.last_share_age_sec) : null;
-  if (shareAge == null && mining.last_active_at) {
-    const activeTs = Date.parse(mining.last_active_at);
-    if (Number.isFinite(activeTs)) {
-      shareAge = Math.max(0, Math.floor((Date.now() - activeTs) / 1000));
-    }
-  }
-
-  const isRecentlyActive =
-    Boolean(mining.last_active_at) && (shareAge == null || shareAge <= SOLO_SHARE_STALE_SEC);
-  const isSoloStale =
-    Boolean(mining.last_active_at) &&
-    shareAge != null &&
-    shareAge > SOLO_SHARE_STALE_SEC;
-
-  const effectiveSoloThs = soloThs > 0 ? soloThs : isRecentlyActive ? recentNonZeroThs : 0;
-  const hasSoloActive = soloThs > 0 || isRecentlyActive;
-  const hasHandshake = Boolean(mining.handshake_at || mining.last_job_at || hasSoloActive);
-  const hasJob = Boolean(mining.last_job_at || hasSoloActive);
-
-  const displayThs = isSoloNode || hasSoloActive ? Math.max(effectiveSoloThs, poolThs) : poolThs;
+  const activity = computeMiningActivityState({
+    nodeData,
+    poolStats,
+    staleThresholdSec: SOLO_SHARE_STALE_SEC,
+  });
+  const {
+    isSoloNode,
+    poolThs,
+    poolShares,
+    soloThs,
+    effectiveSoloThs,
+    soloAccepted,
+    soloRejected,
+    shareAge,
+    isSoloStale,
+    hasSoloActive,
+    hasHandshake,
+    hasJob,
+    displayThs,
+  } = activity;
 
   els.l4Hashrate.textContent = `${displayThs.toFixed(2)} TH/s`;
   renderRollingActivityStats(nodeData, poolShares);
@@ -557,7 +590,7 @@ function renderLight4(nodeData, poolStats) {
       els.l4StageJob.textContent = hasJob ? `✓ ${t("stage_job_ready")}` : t("stage_job_ready");
     }
     if (els.l4StageShares) {
-      const isFlowing = hasSoloActive || poolShares > 0 || (isSoloNode && hasJob);
+      const isFlowing = (hasSoloActive && (displayThs > 0 || soloAccepted > 0)) || poolShares > 0;
       const shareCls = isSoloStale ? " is-stale" : isFlowing ? " is-done" : "";
       els.l4StageShares.className = `l4-stage${shareCls}`;
       els.l4StageShares.textContent = isSoloStale
@@ -568,12 +601,10 @@ function renderLight4(nodeData, poolStats) {
     }
   }
 
-  const activeSubKey = isSoloNode ? "hero_sub_mining_solo" : "hero_sub_mining";
-
   if (isSoloStale) {
     setRowState(els.light4, els.light4Badge, "amber", t("stage_stale"));
     els.light4Status.textContent = `No new shares for ${formatAgeSeconds(shareAge)} · Waiting for rig to reconnect.`;
-  } else if (hasSoloActive) {
+  } else if (hasSoloActive && (displayThs > 0 || soloAccepted > 0)) {
     setRowState(els.light4, els.light4Badge, "green", t("step4_active_badge"));
     const rejPart = soloRejected > 0 ? ` (${soloRejected} stale)` : "";
     const sharesPart =
@@ -582,30 +613,15 @@ function renderLight4(nodeData, poolStats) {
         : ` · ${t("stage_hashing_live")}`;
     const thsPrefix = soloThs === 0 && effectiveSoloThs > 0 ? "~" : "";
     els.light4Status.textContent = `${t("stage_connected")} · ${thsPrefix}${displayThs.toFixed(2)} TH/s${sharesPart}`;
-    if (nodeData?.node?.running && nodeData?.gateway?.running && nodeData?.node?.synced) {
-      setOverallPill("green", t("hero_pill_active"));
-      els.nodeHeadline.textContent = t("hero_title_mining");
-      els.nodeSubline.textContent = t(activeSubKey);
-    }
   } else if (poolShares > 0 || poolThs > 0) {
     setRowState(els.light4, els.light4Badge, "green", t("step4_active_badge"));
     els.light4Status.textContent = t("step4_active_desc", {
       ths: poolThs.toFixed(2),
       shares: poolShares,
     });
-    if (nodeData?.node?.running && nodeData?.gateway?.running && nodeData?.node?.synced) {
-      setOverallPill("green", t("hero_pill_active"));
-      els.nodeHeadline.textContent = t("hero_title_mining");
-      els.nodeSubline.textContent = t(activeSubKey);
-    }
   } else if (hasJob) {
-    setRowState(els.light4, els.light4Badge, "green", t("step4_active_badge"));
+    setRowState(els.light4, els.light4Badge, "amber", t("step3_ready_badge"));
     els.light4Status.textContent = t("step4_templates_desc");
-    if (nodeData?.node?.running && nodeData?.gateway?.running && nodeData?.node?.synced) {
-      setOverallPill("green", t("hero_pill_active"));
-      els.nodeHeadline.textContent = t("hero_title_mining");
-      els.nodeSubline.textContent = t(activeSubKey);
-    }
   } else if (hasHandshake) {
     setRowState(els.light4, els.light4Badge, "amber", t("step4_handshake_badge"));
     els.light4Status.textContent = t("step4_handshake_desc");
@@ -615,13 +631,9 @@ function renderLight4(nodeData, poolStats) {
       soloAccepted > 0
         ? t("step4_waiting_session", { shares: soloAccepted.toLocaleString() })
         : t("step4_waiting_desc");
-    if (nodeData?.node?.running && nodeData?.gateway?.running && nodeData?.node?.synced) {
-      setOverallPill("green", t("hero_pill_ready"));
-      els.nodeHeadline.textContent = t("hero_title_ready");
-      els.nodeSubline.textContent = t("hero_sub_ready");
-    }
   }
 
+  updateHeroSummary();
   updateChecklistCount();
 }
 
@@ -755,9 +767,18 @@ function evaluateSafeToRent() {
   let gate3Pass = false;
   let gate3Fail = "";
   let gate3Checking = false;
+  const tunnelMismatch = detectTunnelMismatch({
+    hostIsLocalOnly,
+    stratum: latestStatus.stratum,
+    services: latestStatus.services,
+  });
+
   if (hostIsLocalOnly) {
     gate3Pass = false;
     gate3Fail = "Gate 3: Local/private host cannot be reached by MiningRigRentals.";
+  } else if (tunnelMismatch) {
+    gate3Pass = false;
+    gate3Fail = `Gate 3: Tunnel mismatch — ${fullHostValue}:${activePort} is advertised, but the tunnel service is stopped.`;
   } else if (stratumProbeState.checking && stratumProbeState.key === probeKey) {
     gate3Checking = true;
     gate3Fail = "Gate 3: Probing external Stratum/TCP handshake...";
@@ -827,10 +848,16 @@ function evaluateSafeToRent() {
         ? t("badge_unverified")
         : "";
   }
+  if (els.l3CopyNotice && !hostIsLocalOnly && gate3Pass) {
+    els.l3CopyNotice.classList.add("hidden");
+  }
   if (els.l3HostBadge) {
     if (hostIsLocalOnly) {
       els.l3HostBadge.className = "pill-mini pill-amber";
       els.l3HostBadge.textContent = t("host_badge_local");
+    } else if (tunnelMismatch) {
+      els.l3HostBadge.className = "pill-mini pill-amber";
+      els.l3HostBadge.textContent = "Tunnel mismatch";
     } else if (allPass) {
       els.l3HostBadge.className = "pill-mini pill-green";
       els.l3HostBadge.textContent = t("host_badge_mrr");
@@ -847,6 +874,7 @@ function evaluateSafeToRent() {
     gate3: gate3Pass,
     summary: allPass ? "PASS (all 3 gates verified)" : failures.join(" | "),
   };
+  updateHeroSummary();
   updateMyNodeAiHandoff();
 }
 
@@ -1159,9 +1187,6 @@ function applyNodeModeUi() {
   }
   if (els.l3LocalTooltip) {
     els.l3LocalTooltip.title = t("host_local_tooltip");
-  }
-  if (els.l3CopyNotice && !isLocalHost && safeToRentState.gate3) {
-    els.l3CopyNotice.classList.add("hidden");
   }
 
   evaluateSafeToRent();
