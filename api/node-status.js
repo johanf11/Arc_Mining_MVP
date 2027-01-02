@@ -215,14 +215,17 @@ async function getMinerShareHistory(minerAddress, now = Date.now()) {
   return getJsonByKey(`arc:miner-shares:${String(minerAddress).trim().toLowerCase()}`, now);
 }
 
+const HISTORY_MERGE_VERSION = 2;
+
 async function setMinerShareHistory(minerAddress, historyBuckets, now = Date.now(), mergedCodes = []) {
   if (!minerAddress) return;
   const key = `arc:miner-shares:${String(minerAddress).trim().toLowerCase()}`;
   return setJsonByKey(
     key,
     {
-      historyBuckets,
+      historyBuckets: Array.isArray(historyBuckets) ? historyBuckets : [],
       mergedCodes: Array.from(new Set(mergedCodes.filter((c) => PAIR_CODE_REGEX.test(c)))),
+      mergeVersion: HISTORY_MERGE_VERSION,
       updatedAt: now,
       expiresAt: now + TTL_MS,
     },
@@ -258,28 +261,32 @@ async function addMinerPairCode(minerAddress, pairCode, now = Date.now()) {
   );
 }
 
-function mergeHistoryBuckets(targetBuckets = {}, sourceBuckets = {}, now = Date.now()) {
-  const cutoffMs = now - TTL_MS;
-  const next = {};
-  for (const [k, v] of Object.entries(targetBuckets || {})) {
-    const ms = Date.parse(`${k}:00:00Z`);
-    if (Number.isFinite(ms) && ms >= cutoffMs && v && typeof v === "object") {
-      next[k] = {
-        shares: Math.max(0, Number(v.shares || 0)),
-        peak_ths: Math.max(0, Number(v.peak_ths || 0)),
-      };
-    }
+function mergeHistoryBuckets(targetBuckets = [], sourceBuckets = [], now = Date.now()) {
+  const currentBucket = Math.floor(now / BUCKET_MS);
+  const minBucket = currentBucket - (BUCKETS_14D - 1);
+  const map = new Map();
+  for (const entry of Array.isArray(targetBuckets) ? targetBuckets : []) {
+    if (!entry || typeof entry !== "object") continue;
+    const b = Math.floor(Number(entry.b));
+    if (!Number.isFinite(b) || b < minBucket || b > currentBucket) continue;
+    map.set(b, {
+      b,
+      s: Math.max(0, Math.floor(Number(entry.s) || 0)),
+      p: Math.max(0, Number(entry.p) || 0),
+    });
   }
-  for (const [k, v] of Object.entries(sourceBuckets || {})) {
-    const ms = Date.parse(`${k}:00:00Z`);
-    if (!Number.isFinite(ms) || ms < cutoffMs || !v || typeof v !== "object") continue;
-    const prev = next[k] || { shares: 0, peak_ths: 0 };
-    next[k] = {
-      shares: prev.shares + Math.max(0, Number(v.shares || 0)),
-      peak_ths: Math.max(prev.peak_ths, Number(v.peak_ths || 0)),
-    };
+  for (const entry of Array.isArray(sourceBuckets) ? sourceBuckets : []) {
+    if (!entry || typeof entry !== "object") continue;
+    const b = Math.floor(Number(entry.b));
+    if (!Number.isFinite(b) || b < minBucket || b > currentBucket) continue;
+    const prev = map.get(b) || { b, s: 0, p: 0 };
+    map.set(b, {
+      b,
+      s: Math.min(10_000_000_000, prev.s + Math.max(0, Math.floor(Number(entry.s) || 0))),
+      p: Math.max(prev.p, Number(entry.p) || 0),
+    });
   }
-  return next;
+  return Array.from(map.values()).sort((a, b) => a.b - b.b);
 }
 
 function getClientIp(req) {
@@ -917,9 +924,12 @@ export default async function handler(req, res) {
       const codeSummary = summarizeHistoryBuckets(record.historyBuckets, now, sessionShares);
       const minerAddr = record.payload.miner_address;
       const minerHistory = await getMinerShareHistory(minerAddr, now);
-      let minerBuckets = minerHistory?.historyBuckets || {};
-      const mergedCodes = new Set(Array.isArray(minerHistory?.mergedCodes) ? minerHistory.mergedCodes : []);
-      let historyDirty = false;
+      const sameVersion = minerHistory?.mergeVersion === HISTORY_MERGE_VERSION;
+      let minerBuckets = Array.isArray(minerHistory?.historyBuckets) ? minerHistory.historyBuckets : [];
+      const mergedCodes = new Set(
+        sameVersion && Array.isArray(minerHistory?.mergedCodes) ? minerHistory.mergedCodes : []
+      );
+      let historyDirty = !sameVersion;
 
       if (minerAddr) {
         const queryMerge = typeof req.query?.merge === "string"

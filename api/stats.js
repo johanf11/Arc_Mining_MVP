@@ -392,16 +392,51 @@ export default async function handler(req, res) {
       upstream.searchParams.set("miner", miner);
     }
     upstream.searchParams.set("range", rawRange);
-    const [response, extBlocks] = await Promise.all([
-      fetch(upstream.toString(), {
+    const extPromise = shouldLookupOnchain ? fetchExternalCoinbaseBlocks(miner) : Promise.resolve([]);
+    let response = null;
+    try {
+      response = await fetch(upstream.toString(), {
         headers: { Accept: "application/json" },
         signal: AbortSignal.timeout(8000),
-      }),
-      shouldLookupOnchain ? fetchExternalCoinbaseBlocks(miner) : Promise.resolve([]),
-    ]);
-    if (!response.ok) {
-      return res.status(response.status).json({
-        error: `Upstream pool API returned HTTP ${response.status}`,
+      });
+    } catch {
+      response = null;
+    }
+    const extBlocks = await extPromise;
+    if (!response || !response.ok) {
+      if (extBlocks.length > 0) {
+        const degraded = mergeExternalBlocksIntoStats(
+          {
+            status: "ok",
+            mode: "onchain_only",
+            timestamp: Math.floor(Date.now() / 1000),
+            pool: {
+              ...prototypeFeeFields(),
+              datum_endpoint: `${process.env.ARC_POOL_DATUM_HOST || "datum.arcxbt.com"}:${process.env.ARC_POOL_DATUM_PORT || "23335"}`,
+              total_hashrate_hs: 0,
+              total_hashrate_ths: 0,
+              active_workers: 0,
+              valid_shares_10m: 0,
+              invalid_shares_10m: 0,
+              blocks_mined: extBlocks.length,
+            },
+            workers: [],
+            blocks: [],
+            miner_summary: null,
+          },
+          extBlocks,
+          miner
+        );
+        res.setHeader("Cache-Control", "s-maxage=5, stale-while-revalidate=15");
+        return res.status(200).json(degraded);
+      }
+      if (response) {
+        return res.status(response.status).json({
+          error: `Upstream pool API returned HTTP ${response.status}`,
+        });
+      }
+      return res.status(502).json({
+        error: "Failed to reach AWS pool-server backend",
       });
     }
     const rawData = await response.json();
