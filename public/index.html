@@ -205,8 +205,7 @@
     <section class="card" aria-labelledby="start-heading">
       <div class="card-head">
         <div>
-          <h2 id="start-heading" data-i18n="connect_heading">Connect your Mac or Linux laptop</h2>
-          <p class="card-sub" data-i18n="connect_sub">Run your own Bitcoin Knots node + DATUM gateway to build your own block templates, keep payouts non-custodial, and pay lower fees.</p>
+          <h2 id="start-heading" data-i18n="connect_heading">Connect your node</h2>
         </div>
         <div class="inline-label-tip">
           <div class="segmented-control" role="tablist" aria-label="Mining mode">
@@ -225,7 +224,7 @@
       </div>
 
       <p id="connect-mode-summary" class="mode-summary" data-i18n-html="mode_desc_pool">
-        Direct DATUM fees stay below hosted Stratum: 0% vs 1.00% during launch month, then 1.00% vs 1.50%.
+        Own your block templates. Non-custodial DATUM payouts.
       </p>
 
       <div id="custom-pool-fields" class="hidden" style="display:flex;flex-direction:column;gap:10px;margin-bottom:12px;">
@@ -293,16 +292,17 @@
       </div>
       <p id="addr-validation" class="inline-note"></p>
 
-      <div id="solo-local-strip" class="calm-tip hidden" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:16px;">
-        <span class="pill-mini pill-amber" data-i18n="host_badge_local">Local only</span>
+      <div id="solo-local-strip" class="connect-meta-row hidden">
+        <span data-i18n="host_badge_local">Local only</span>
+        <span aria-hidden="true">·</span>
+        <code class="mono">127.0.0.1:23334</code>
         <span class="tip-wrap">
           <button class="tip-btn" type="button" aria-expanded="false" aria-label="Local host info">i</button>
           <div class="tip-popover hidden" role="tooltip">
-            <p data-i18n-html="tip_local_host">Local addresses (<code>127.0.0.1</code> / LAN) only work for local or same-network miners. Remote rentals (MRR) need a public IP, port forward, tunnel, or VPS.</p>
+            <p data-i18n-html="solo_local_gateway_tip">Local gateway listens on <code>127.0.0.1:23334</code> for local miners — expose a public/forwarded port before renting remote hashrate.</p>
             <a class="tip-link" href="https://www.arcxbt.com/docs#solo-guide" target="_blank" rel="noopener noreferrer" data-i18n="read_tech_guide">Read Technical Guide &rarr;</a>
           </div>
         </span>
-        <span data-i18n-html="solo_local_gateway_tip">Local gateway listens on <code>127.0.0.1:23334</code> for local miners — expose a public/forwarded port before renting remote MRR hash.</span>
       </div>
 
       <details class="tech-details">
@@ -317,7 +317,7 @@
       </details>
 
       <details id="rental-options" class="tech-details rental-details">
-        <summary data-i18n="rentals_summary">Renting hashrate? TideHash first, MRR fallback</summary>
+        <summary data-i18n="rentals_summary">Rent hash: TideHash · MRR</summary>
         <div class="rental-options">
           <div class="rental-option">
             <p class="rental-option-title" data-i18n="rental_tidehash_title">TideHash — Recommended rental for DATUM</p>
@@ -335,11 +335,8 @@
         <p class="rental-fee-note" data-i18n="rental_fee_compare">Default fees: DATUM 0% during launch month, then 1.00%. Hosted Stratum 1.00%, then 1.50%.</p>
       </details>
 
-      <div class="ai-handoff-strip" aria-label="Guide me with AI">
-        <div class="ai-handoff-copy">
-          <span class="ai-handoff-title" data-i18n="ai_strip_title">Need a hand? Guide me with AI</span>
-          <span class="ai-handoff-sub" data-i18n="ai_strip_sub_pool">Pre-fills a redacted setup prompt (zero keys or tokens) for step-by-step help.</span>
-        </div>
+      <div class="ai-handoff-strip connect-ai-strip" aria-label="Guide me with AI">
+        <span class="ai-handoff-title" data-i18n="ai_strip_title">Need a hand? Guide me with AI</span>
         <div class="ai-handoff-actions">
           <a id="pool-ai-chatgpt-link" class="btn-ai" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">ChatGPT &nearr;</a>
           <a id="pool-ai-claude-link" class="btn-ai" href="https://claude.ai/new" target="_blank" rel="noopener noreferrer">Claude &nearr;</a>

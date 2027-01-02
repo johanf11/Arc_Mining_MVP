@@ -424,6 +424,22 @@ code,
   flex-wrap: wrap;
 }
 
+.connect-meta-row {
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.connect-meta-row code {
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 500;
+}
+
 .input-clean {
   flex: 1 1 240px;
   min-width: 0;
@@ -1398,6 +1414,14 @@ code,
   justify-content: space-between;
   gap: 10px;
   flex-wrap: wrap;
+}
+
+.ai-handoff-strip.connect-ai-strip {
+  margin-top: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
 }
 
 .ai-handoff-copy {
