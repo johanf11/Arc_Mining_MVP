@@ -154,8 +154,8 @@
       <div class="activity-subtabs">
         <div class="segmented-control segmented-compact" role="tablist" aria-label="Pool activity sections">
           <button id="pool-tab-overview" class="segmented-btn is-active" type="button" role="tab" aria-selected="true">Overview</button>
-          <button id="pool-tab-miners" class="segmented-btn" type="button" role="tab" aria-selected="false">Active Miners (0)</button>
-          <button id="pool-tab-blocks" class="segmented-btn" type="button" role="tab" aria-selected="false">Recent Blocks (0)</button>
+          <button id="pool-tab-miners" class="segmented-btn" type="button" role="tab" aria-selected="false">Active Miners</button>
+          <button id="pool-tab-blocks" class="segmented-btn" type="button" role="tab" aria-selected="false">Recent Blocks</button>
         </div>
         <div id="pool-range-wrap" class="segmented-control segmented-compact" role="tablist" aria-label="Time window">
           <button id="pool-range-1h" class="segmented-btn is-active" type="button" role="tab" aria-selected="true" data-range="1h">1H</button>
@@ -197,17 +197,17 @@
         <div class="metrics-strip">
           <div>
             <div class="metrics-strip-label">
-              <span>Rolling Window · <strong style="color:var(--text-primary);">14D TIDES</strong></span>
-              <span id="ov-window-meta" class="mono tabular">Pool-wide</span>
+              <span>Payout Window</span>
+              <span class="mono tabular">14-day rolling</span>
             </div>
-            <span class="stat-sub" style="display:block;margin-top:2px;">Rewards split proportionally by accepted difficulty shares over the last 14 days. Personal ramp-up is shown in My Node.</span>
+            <span class="stat-sub" style="display:block;margin-top:2px;">Paid by share of work.</span>
           </div>
           <div>
             <div class="metrics-strip-label">
-              <span>Pool Block Rewards</span>
+              <span>Total Rewards</span>
               <strong id="ov-total-rewards" class="mono tabular" style="color:var(--text-primary);">0.0000 XBT</strong>
             </div>
-            <span id="ov-blocks-sub" class="stat-sub">0 blocks · 25,920-block Coinbase Maturity (~180d)</span>
+            <span id="ov-blocks-sub" class="stat-sub">0 blocks · ~180d maturity</span>
           </div>
         </div>
 

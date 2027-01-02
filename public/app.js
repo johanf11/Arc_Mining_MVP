@@ -423,8 +423,8 @@ function renderStats(data) {
   }
 
   // Tab labels
-  if (els.poolTabMiners) els.poolTabMiners.textContent = `Active Miners (${workers.length})`;
-  if (els.poolTabBlocks) els.poolTabBlocks.textContent = `Recent Blocks (${blocks.length})`;
+  if (els.poolTabMiners) els.poolTabMiners.textContent = "Active Miners";
+  if (els.poolTabBlocks) els.poolTabBlocks.textContent = "Recent Blocks";
 
   // Subtle latest block notice
   if (els.poolBlockWonStrip && els.poolBlockWonText) {
@@ -441,19 +441,34 @@ function renderStats(data) {
   }
 
   // Overview tab KPIs
+  const rangeSeconds =
+    selectedPoolRange === "14d"
+      ? 14 * 86400
+      : selectedPoolRange === "24h"
+        ? 86400
+        : selectedPoolRange === "6h"
+          ? 21600
+          : 3600;
+  const nowSec = Math.floor(Date.now() / 1000);
+  const workersWithTs = workers.filter((w) => Number(w.last_share_ts || 0) > 0);
+  const activeMinersInWindow =
+    workersWithTs.length > 0
+      ? workersWithTs.filter((w) => nowSec - Number(w.last_share_ts) <= rangeSeconds).length
+      : Number(pool.active_workers ?? workers.length);
+
   if (els.ovHashrate) els.ovHashrate.textContent = `${ths.toFixed(2)} TH/s`;
   if (els.ovHashrateSub) els.ovHashrateSub.textContent = `${selectedPoolRange.toUpperCase()} window · ${isLive ? "live" : "snapshot"}`;
   if (els.ovSharesLabel) els.ovSharesLabel.textContent = `Accepted Shares (${selectedPoolRange.toUpperCase()})`;
   if (els.ovShares) els.ovShares.textContent = validShares.toLocaleString();
-  if (els.ovSharesSub) els.ovSharesSub.textContent = `${workers.length} active worker${workers.length === 1 ? "" : "s"}`;
-  if (els.ovMiners) els.ovMiners.textContent = String(pool.active_workers ?? workers.length);
+  if (els.ovSharesSub) els.ovSharesSub.textContent = `${activeMinersInWindow} active worker${activeMinersInWindow === 1 ? "" : "s"}`;
+  if (els.ovMiners) els.ovMiners.textContent = String(activeMinersInWindow);
   if (els.ovFeeSub) {
     const datumPct = Number(pool.datum_fee_percent ?? 0).toFixed(0);
     const hostedPct = Number(pool.hosted_stratum_fee_percent ?? 1).toFixed(0);
     els.ovFeeSub.textContent = `DATUM ${datumPct}% · Stratum ${hostedPct}%`;
   }
   if (els.ovTotalRewards) els.ovTotalRewards.textContent = `${totalRewards.toFixed(4)} XBT`;
-  if (els.ovBlocksSub) els.ovBlocksSub.textContent = `${blocks.length} block${blocks.length === 1 ? "" : "s"} · 25,920-block Coinbase Maturity (~180d)`;
+  if (els.ovBlocksSub) els.ovBlocksSub.textContent = `${blocks.length} block${blocks.length === 1 ? "" : "s"} · ~180d maturity`;
 
   renderPoolAreaChart(data.hashrate_series, ths);
   renderWorkersTable(workers);
