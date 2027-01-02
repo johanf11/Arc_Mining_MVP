@@ -240,7 +240,7 @@
           />
           <input
             id="input-custom-port"
-            class="input-clean mono"
+            class="input-clean mono input-port"
             type="text"
             value="23335"
             placeholder="Port (23335)"
@@ -248,7 +248,6 @@
             autocomplete="off"
             spellcheck="false"
             aria-label="Custom DATUM pool port"
-            style="flex:0 1 120px;"
           />
         </div>
         <input
@@ -278,7 +277,7 @@
         />
         <input
           id="input-worker"
-          class="input-clean mono"
+          class="input-clean mono input-worker"
           type="text"
           placeholder="Worker (optional)"
           data-i18n-placeholder="connect_worker_placeholder"
@@ -286,7 +285,6 @@
           autocomplete="off"
           spellcheck="false"
           aria-label="Worker name"
-          style="flex:0 1 190px;"
         />
         <button id="copy-cmd-btn" class="btn-solid" type="button" data-i18n="btn_copy_setup">Copy Setup Command</button>
       </div>
@@ -294,9 +292,9 @@
 
       <div id="pool-meta-strip" class="connect-meta-row">
         <code id="metric-endpoint" class="mono">datum.arcxbt.com:23335</code>
-        <span aria-hidden="true">·</span>
+        <span class="meta-sep" aria-hidden="true">·</span>
         <span id="fee-comparison-text">DATUM 0.00% · hosted Stratum 1.00%</span>
-        <span aria-hidden="true">·</span>
+        <span class="meta-sep" aria-hidden="true">·</span>
         <button id="toggle-cmd-preview" class="link-quiet" type="button" aria-expanded="false" aria-controls="cmd-preview-box" data-i18n="view_command">View command</button>
       </div>
 
