@@ -428,9 +428,9 @@ code,
   margin-top: 12px;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 6px 8px;
   flex-wrap: wrap;
-  font-size: 13px;
+  font-size: 12.5px;
   color: var(--text-secondary);
 }
 
@@ -438,6 +438,15 @@ code,
   color: var(--text-primary);
   font-size: 12px;
   font-weight: 500;
+}
+
+#pool-meta-strip .meta-sep:last-of-type {
+  display: none;
+}
+
+#toggle-cmd-preview {
+  margin-left: auto;
+  white-space: nowrap;
 }
 
 .link-quiet {
@@ -735,8 +744,9 @@ code,
 
 @media (max-width: 520px) {
   .stat-trio {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 10px;
+    grid-template-columns: auto auto auto;
+    justify-content: space-between;
+    gap: 10px 12px;
   }
 
   .stat-item {
@@ -745,12 +755,12 @@ code,
   }
 
   .stat-label {
-    font-size: 11.5px;
+    font-size: 11px;
     line-height: 1.3;
   }
 
   .stat-num {
-    font-size: 18px;
+    font-size: clamp(14.5px, 4.1vw, 17px);
     line-height: 1.2;
     white-space: nowrap;
   }
@@ -1915,8 +1925,9 @@ code,
 
   .btn-ai {
     height: 38px;
-    padding: 0 8px;
-    font-size: 12.5px;
+    padding: 0 6px;
+    font-size: 12px;
+    white-space: nowrap;
     width: 100%;
   }
 
