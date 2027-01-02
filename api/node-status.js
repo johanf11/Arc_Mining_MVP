@@ -149,9 +149,8 @@ function pruneMemoryStore(now) {
   }
 }
 
-async function getRecord(pairCode, now = Date.now()) {
+async function getJsonByKey(key, now = Date.now()) {
   const kv = getKvConfig();
-  const key = `arc:node-status:${pairCode}`;
   if (kv) {
     const raw = await kvCommand(kv, ["GET", key]);
     if (!raw || typeof raw !== "string") return null;
@@ -184,9 +183,8 @@ async function getRecord(pairCode, now = Date.now()) {
   return rec;
 }
 
-async function setRecord(pairCode, record, now = Date.now()) {
+async function setJsonByKey(key, record, now = Date.now()) {
   const kv = getKvConfig();
-  const key = `arc:node-status:${pairCode}`;
   if (kv) {
     await kvCommand(kv, ["SET", key, JSON.stringify(record), "EX", String(TTL_SECONDS)]);
     return;
@@ -198,6 +196,33 @@ async function setRecord(pairCode, record, now = Date.now()) {
   }
   pruneMemoryStore(now);
   memoryStore.set(key, record);
+}
+
+async function getRecord(pairCode, now = Date.now()) {
+  return getJsonByKey(`arc:node-status:${pairCode}`, now);
+}
+
+async function setRecord(pairCode, record, now = Date.now()) {
+  return setJsonByKey(`arc:node-status:${pairCode}`, record, now);
+}
+
+async function getMinerShareHistory(minerAddress, now = Date.now()) {
+  if (!minerAddress) return null;
+  return getJsonByKey(`arc:miner-shares:${String(minerAddress).trim().toLowerCase()}`, now);
+}
+
+async function setMinerShareHistory(minerAddress, historyBuckets, now = Date.now()) {
+  if (!minerAddress) return;
+  const key = `arc:miner-shares:${String(minerAddress).trim().toLowerCase()}`;
+  return setJsonByKey(
+    key,
+    {
+      historyBuckets,
+      updatedAt: now,
+      expiresAt: now + TTL_MS,
+    },
+    now
+  );
 }
 
 function getClientIp(req) {
@@ -723,6 +748,14 @@ export default async function handler(req, res) {
         nextMining.hashrate_ths_realtime,
         now
       );
+      const existingMinerHistory = await getMinerShareHistory(payload.miner_address, now);
+      const minerBuckets = updateHistoryBuckets(
+        existingMinerHistory?.historyBuckets,
+        shareDelta,
+        nextMining.hashrate_ths_realtime,
+        now
+      );
+      await setMinerShareHistory(payload.miner_address, minerBuckets, now);
 
       if (isActivelyHashing) {
         nextMining.last_active_at = new Date(now).toISOString();
@@ -754,7 +787,15 @@ export default async function handler(req, res) {
         nextMining.last_nonzero_hashrate_ths = 0;
       }
 
-      const rollingSummary = summarizeHistoryBuckets(historyBuckets, now, currAccepted);
+      const codeSummary = summarizeHistoryBuckets(historyBuckets, now, currAccepted);
+      const minerSummary = summarizeHistoryBuckets(minerBuckets, now, currAccepted);
+      const rollingSummary = {
+        session_shares: codeSummary.session_shares,
+        rolling_24h_shares: Math.max(codeSummary.rolling_24h_shares, minerSummary.rolling_24h_shares),
+        rolling_24h_peak_ths: Math.max(codeSummary.rolling_24h_peak_ths, minerSummary.rolling_24h_peak_ths),
+        rolling_14d_shares: Math.max(codeSummary.rolling_14d_shares, minerSummary.rolling_14d_shares),
+        rolling_14d_peak_ths: Math.max(codeSummary.rolling_14d_peak_ths, minerSummary.rolling_14d_peak_ths),
+      };
       const mergedPayload = {
         ...payload,
         mining: {
@@ -810,11 +851,17 @@ export default async function handler(req, res) {
 
       const ageMs = Math.max(0, now - Number(record.receivedAt || now));
       const stale = ageMs > STALE_THRESHOLD_MS;
-      const rollingSummary = summarizeHistoryBuckets(
-        record.historyBuckets,
-        now,
-        stale ? 0 : record.payload?.mining?.accepted_shares_total || 0
-      );
+      const sessionShares = stale ? 0 : record.payload?.mining?.accepted_shares_total || 0;
+      const codeSummary = summarizeHistoryBuckets(record.historyBuckets, now, sessionShares);
+      const minerHistory = await getMinerShareHistory(record.payload.miner_address, now);
+      const minerSummary = summarizeHistoryBuckets(minerHistory?.historyBuckets, now, sessionShares);
+      const rollingSummary = {
+        session_shares: codeSummary.session_shares,
+        rolling_24h_shares: Math.max(codeSummary.rolling_24h_shares, minerSummary.rolling_24h_shares),
+        rolling_24h_peak_ths: Math.max(codeSummary.rolling_24h_peak_ths, minerSummary.rolling_24h_peak_ths),
+        rolling_14d_shares: Math.max(codeSummary.rolling_14d_shares, minerSummary.rolling_14d_shares),
+        rolling_14d_peak_ths: Math.max(codeSummary.rolling_14d_peak_ths, minerSummary.rolling_14d_peak_ths),
+      };
 
       return res.status(200).json({
         ...record.payload,

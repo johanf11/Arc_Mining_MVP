@@ -671,6 +671,64 @@ describe("/my-node readiness, Safe-to-Rent Gate 3, and tunnel propagation", () =
       true
     );
   });
+
+  it("preserves rolling shares and peak hashrate across pairing code changes for the same miner_address", async () => {
+    _resetMemoryStores();
+    const postOld = mockRes();
+    await nodeStatusHandler(
+      {
+        method: "POST",
+        headers: { authorization: `Bearer ${TOKEN_A}` },
+        body: samplePayload({
+          pair_code: "ARC-9G9G",
+          worker_name: "m4-macbook",
+          mining: {
+            handshake_at: "2027-01-02T12:00:00Z",
+            last_job_at: "2027-01-02T12:00:00Z",
+            accepted_shares_total: 1271,
+            rejected_stale_shares: 0,
+            hashrate_ths_realtime: 89.13,
+            last_share_age_sec: 4,
+          },
+        }),
+      },
+      postOld
+    );
+    assert.equal(postOld.statusCode, 200);
+
+    // New install / new pairing code with same miner_address and 0 session shares
+    const postNew = mockRes();
+    await nodeStatusHandler(
+      {
+        method: "POST",
+        headers: { authorization: `Bearer ${TOKEN_B}` },
+        body: samplePayload({
+          pair_code: "ARC-RM7K",
+          worker_name: "Mac",
+          mining: {
+            handshake_at: null,
+            last_job_at: null,
+            accepted_shares_total: 0,
+            rejected_stale_shares: 0,
+            hashrate_ths_realtime: 0,
+            last_share_age_sec: null,
+          },
+        }),
+      },
+      postNew
+    );
+    assert.equal(postNew.statusCode, 200);
+
+    const getNew = mockRes();
+    await nodeStatusHandler(
+      { method: "GET", query: { code: "ARC-RM7K" }, headers: { "x-forwarded-for": "203.0.113.101" } },
+      getNew
+    );
+    assert.equal(getNew.statusCode, 200);
+    assert.equal(getNew.body.mining.rolling_24h_shares, 1271);
+    assert.equal(getNew.body.mining.rolling_14d_shares, 1271);
+    assert.equal(getNew.body.mining.rolling_14d_peak_ths, 89.13);
+  });
 });
 
 
