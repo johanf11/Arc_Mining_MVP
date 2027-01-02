@@ -75,16 +75,12 @@ const els = {
   light1Status: document.getElementById("light-1-status"),
   l1ProgressWrap: document.getElementById("l1-progress-wrap"),
   l1ProgressFill: document.getElementById("l1-progress-fill"),
-  l1Height: document.getElementById("l1-height"),
-  l1Version: document.getElementById("l1-version"),
   l1StoppedBox: document.getElementById("l1-stopped-box"),
   copyRestartKnots: document.getElementById("copy-restart-knots"),
   // Step 2
   light2: document.getElementById("light-2"),
   light2Badge: document.getElementById("light-2-badge"),
   light2Status: document.getElementById("light-2-status"),
-  l2Version: document.getElementById("l2-version"),
-  l2Fee: document.getElementById("l2-fee"),
   l2StoppedBox: document.getElementById("l2-stopped-box"),
   copyRestartGw: document.getElementById("copy-restart-gw"),
   // Step 3 + Safe-to-Rent
@@ -364,8 +360,6 @@ function renderNodeStatus(data) {
   // Step 1: Bitcoin Node
   const node = data.node || {};
   const pct = Math.min(100, Math.max(0, Number(node.progress_pct || 0)));
-  els.l1Height.textContent = node.tip_height ? `#${Number(node.tip_height).toLocaleString()}` : "--";
-  els.l1Version.textContent = node.knots_version || "29.4.3+";
   els.l1ProgressFill.style.width = `${pct}%`;
 
   if (!node.running) {
@@ -388,14 +382,6 @@ function renderNodeStatus(data) {
   }
 
   // Step 2: Mining Gateway
-  els.l2Version.textContent = `ratum-gateway ${gw.ratum_version || "0.1.74"}`;
-  els.l2Fee.textContent = isSolo
-    ? t("mode_solo_fee")
-    : extPool
-      ? t("ext_pool_fee_label")
-      : latestPoolStats?.pool
-        ? formatPoolFees(latestPoolStats.pool)
-        : t("mode_pool_fee");
 
   if (!gw.running) {
     setRowState(els.light2, els.light2Badge, "red", t("step2_offline_badge"));
