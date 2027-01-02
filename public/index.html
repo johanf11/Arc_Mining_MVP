@@ -292,6 +292,14 @@
       </div>
       <p id="addr-validation" class="inline-note"></p>
 
+      <div id="pool-meta-strip" class="connect-meta-row">
+        <code id="metric-endpoint" class="mono">datum.arcxbt.com:23335</code>
+        <span aria-hidden="true">·</span>
+        <span id="fee-comparison-text">DATUM 0.00% · hosted Stratum 1.00%</span>
+        <span aria-hidden="true">·</span>
+        <button id="toggle-cmd-preview" class="link-quiet" type="button" aria-expanded="false" aria-controls="cmd-preview-box" data-i18n="view_command">View command</button>
+      </div>
+
       <div id="solo-local-strip" class="connect-meta-row hidden">
         <span data-i18n="host_badge_local">Local only</span>
         <span aria-hidden="true">·</span>
@@ -305,35 +313,9 @@
         </span>
       </div>
 
-      <details class="tech-details">
-        <summary data-i18n="preview_details">Preview command &amp; endpoint details</summary>
-        <div class="tech-command-block">
-          <code id="generated-cmd" class="mono">curl -fsSL https://github.com/buildquietly11/arc-node-installer/releases/latest/download/install.sh | bash -s -- --address bc1q...</code>
-        </div>
-        <div class="tech-details-grid" style="margin-top:12px;">
-          <div><span class="muted-label" data-i18n="detail_pool_endpoint">Pool Endpoint</span><span id="metric-endpoint" class="mono">datum.arcxbt.com:23335</span></div>
-          <div><span class="muted-label" data-i18n="detail_pool_fee">Pool Fee</span><span id="fee-comparison-text" class="mono">DATUM 0.00% · hosted Stratum 1.00%</span></div>
-        </div>
-      </details>
-
-      <details id="rental-options" class="tech-details rental-details">
-        <summary data-i18n="rentals_summary">Rent hash: TideHash · MRR</summary>
-        <div class="rental-options">
-          <div class="rental-option">
-            <p class="rental-option-title" data-i18n="rental_tidehash_title">TideHash — Recommended rental for DATUM</p>
-            <p class="rental-option-copy" data-i18n-html="rental_tidehash_body">TideHash is a bid marketplace for Blake2b (XBT) hashrate: rent at <a class="rental-link" href="https://tidehash.com/" target="_blank" rel="noopener noreferrer">tidehash.com ↗</a> and point it at your own DATUM gateway. Your node still builds the block templates; no account or prepaid balance is needed.</p>
-          </div>
-          <div class="rental-option">
-            <p class="rental-option-title" data-i18n="rental_mrr_title">MiningRigRentals (MRR) — Hosted Stratum fallback</p>
-            <p class="rental-option-copy" data-i18n="mrr_prompt">Hosted on-ramp and failover with Arc-built template jobs. Failover shares are billed at the hosted Stratum rate.</p>
-            <div class="rental-endpoint-row">
-              <code id="mrr-pool-addr" class="rental-endpoint mono">stratum.arcxbt.com:23334</code>
-              <button id="copy-mrr-btn" class="btn-chip" type="button" data-i18n="btn_copy">Copy</button>
-            </div>
-          </div>
-        </div>
-        <p class="rental-fee-note" data-i18n="rental_fee_compare">Default fees: DATUM 0% during launch month, then 1.00%. Hosted Stratum 1.00%, then 1.50%.</p>
-      </details>
+      <div id="cmd-preview-box" class="tech-command-block hidden">
+        <code id="generated-cmd" class="mono">curl -fsSL https://github.com/buildquietly11/arc-node-installer/releases/latest/download/install.sh | bash -s -- --address bc1q...</code>
+      </div>
 
       <div class="ai-handoff-strip connect-ai-strip" aria-label="Guide me with AI">
         <span class="ai-handoff-title" data-i18n="ai_strip_title">Need a hand? Guide me with AI</span>

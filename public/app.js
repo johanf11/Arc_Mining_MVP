@@ -61,15 +61,15 @@ const els = {
   inputCustomPort: document.getElementById("input-custom-port"),
   inputCustomPubkey: document.getElementById("input-custom-pubkey"),
   customPoolValidation: document.getElementById("custom-pool-validation"),
-  rentalOptions: document.getElementById("rental-options"),
+  poolMetaStrip: document.getElementById("pool-meta-strip"),
   soloLocalStrip: document.getElementById("solo-local-strip"),
+  cmdPreviewBox: document.getElementById("cmd-preview-box"),
+  toggleCmdPreviewBtn: document.getElementById("toggle-cmd-preview"),
   inputAddress: document.getElementById("input-address"),
   inputWorker: document.getElementById("input-worker"),
   addrValidation: document.getElementById("addr-validation"),
   generatedCmd: document.getElementById("generated-cmd"),
   copyCmdBtn: document.getElementById("copy-cmd-btn"),
-  mrrPoolAddr: document.getElementById("mrr-pool-addr"),
-  copyMrrBtn: document.getElementById("copy-mrr-btn"),
   aiChatgptLink: document.getElementById("pool-ai-chatgpt-link"),
   aiClaudeLink: document.getElementById("pool-ai-claude-link"),
   aiCopyBtn: document.getElementById("pool-ai-copy-btn"),
@@ -136,8 +136,8 @@ function setConnectMode(mode) {
   if (els.customPoolFields) {
     els.customPoolFields.classList.toggle("hidden", !isCustom);
   }
-  if (els.rentalOptions) {
-    els.rentalOptions.classList.toggle("hidden", !isPool);
+  if (els.poolMetaStrip) {
+    els.poolMetaStrip.classList.toggle("hidden", !isPool);
   }
   if (els.soloLocalStrip) {
     els.soloLocalStrip.classList.toggle("hidden", !isSolo);
@@ -261,10 +261,9 @@ function renderStats(data) {
   els.metricWorkers.textContent = String(pool.active_workers ?? 0);
   els.metricBlocks.textContent = String(pool.blocks_mined ?? 0);
   if (selectedConnectMode === "pool") {
-    els.metricEndpoint.textContent = endpoint;
-    els.feeComparisonText.textContent = formatPoolFees(pool);
+    if (els.metricEndpoint) els.metricEndpoint.textContent = endpoint;
+    if (els.feeComparisonText) els.feeComparisonText.textContent = formatPoolFees(pool);
   }
-  if (els.mrrPoolAddr) els.mrrPoolAddr.textContent = stratumEndpoint;
 
   if (activeMinerFilter) {
     els.workersSub.textContent = t("workers_filtered", { addr: shortAddr(activeMinerFilter) });
@@ -603,22 +602,10 @@ els.copyCmdBtn.addEventListener("click", async () => {
   }
 });
 
-if (els.copyMrrBtn && els.mrrPoolAddr) {
-  els.copyMrrBtn.addEventListener("click", async () => {
-    try {
-      await navigator.clipboard.writeText(els.mrrPoolAddr.textContent.trim());
-      els.copyMrrBtn.textContent = t("btn_copied");
-      els.copyMrrBtn.classList.add("is-copied");
-      setTimeout(() => {
-        els.copyMrrBtn.textContent = t("btn_copy");
-        els.copyMrrBtn.classList.remove("is-copied");
-      }, 1800);
-    } catch {
-      els.copyMrrBtn.textContent = t("btn_failed");
-      setTimeout(() => {
-        els.copyMrrBtn.textContent = t("btn_copy");
-      }, 1800);
-    }
+if (els.toggleCmdPreviewBtn && els.cmdPreviewBox) {
+  els.toggleCmdPreviewBtn.addEventListener("click", () => {
+    const isHidden = els.cmdPreviewBox.classList.toggle("hidden");
+    els.toggleCmdPreviewBtn.setAttribute("aria-expanded", String(!isHidden));
   });
 }
 

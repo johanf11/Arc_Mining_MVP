@@ -425,7 +425,7 @@ code,
 }
 
 .connect-meta-row {
-  margin-top: 10px;
+  margin-top: 12px;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -438,6 +438,21 @@ code,
   color: var(--text-primary);
   font-size: 12px;
   font-weight: 500;
+}
+
+.link-quiet {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.link-quiet:hover {
+  color: var(--text-primary);
 }
 
 .input-clean {
