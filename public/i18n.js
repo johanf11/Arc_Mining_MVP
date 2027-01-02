@@ -165,8 +165,8 @@ export const TRANSLATIONS = {
     host_local_guardrail: "Remote marketplaces like MiningRigRentals (MRR) can't reach a local computer directly. Switch to a public/forwarded endpoint, a cloud node, or the Arc hosted pool address before renting hash.",
     host_local_tooltip: "Remote hash marketplaces require a publicly reachable host and port.",
     host_local_copy_warn: "Local address only — do not paste into remote MRR rentals.",
-    rental_tip_live: '<strong>Rental tip:</strong> Keep Blake2b bids at or below the live P50 median of <strong>{p50} sats/TH/day</strong> for healthy margins. <a href="https://arc-hash-index.vercel.app/" target="_blank" rel="noopener noreferrer">Arc Hash Index →</a>',
-    rental_tip_fallback: '<strong>Rental tip:</strong> Check live Blake2b P50 rental pricing on the <a href="https://arc-hash-index.vercel.app/" target="_blank" rel="noopener noreferrer">Arc Hash Index →</a> before bidding.',
+    rental_tip_live: '<strong>Rental tip:</strong> Keep Blake2b bids at or below the live P50 median of <strong>{p50} sats/TH/day</strong> for healthy margins. <a href="https://index.arcxbt.com/" target="_blank" rel="noopener noreferrer">Arc Hash Index →</a>',
+    rental_tip_fallback: '<strong>Rental tip:</strong> Check live Blake2b P50 rental pricing on the <a href="https://index.arcxbt.com/" target="_blank" rel="noopener noreferrer">Arc Hash Index →</a> before bidding.',
 
     // Mining activity
     activity_heading: "Mining activity",
@@ -421,8 +421,8 @@ export const TRANSLATIONS = {
     host_local_guardrail: "Mercados remotos como MiningRigRentals (MRR) no pueden conectarse directamente a un equipo local. Cambia a un endpoint público/reenviado, un nodo en la nube o la dirección alojada de Arc antes de alquilar hash.",
     host_local_tooltip: "Los mercados remotos requieren un host y puerto accesibles públicamente.",
     host_local_copy_warn: "Dirección solo local — no la pegues en alquileres remotos de MRR.",
-    rental_tip_live: '<strong>Consejo de alquiler:</strong> Mantén tus ofertas Blake2b en o por debajo de la mediana P50 en vivo de <strong>{p50} sats/TH/day</strong> para márgenes saludables. <a href="https://arc-hash-index.vercel.app/" target="_blank" rel="noopener noreferrer">Arc Hash Index →</a>',
-    rental_tip_fallback: '<strong>Consejo de alquiler:</strong> Consulta la mediana P50 en vivo de Blake2b en <a href="https://arc-hash-index.vercel.app/" target="_blank" rel="noopener noreferrer">Arc Hash Index →</a> antes de ofertar.',
+    rental_tip_live: '<strong>Consejo de alquiler:</strong> Mantén tus ofertas Blake2b en o por debajo de la mediana P50 en vivo de <strong>{p50} sats/TH/day</strong> para márgenes saludables. <a href="https://index.arcxbt.com/" target="_blank" rel="noopener noreferrer">Arc Hash Index →</a>',
+    rental_tip_fallback: '<strong>Consejo de alquiler:</strong> Consulta la mediana P50 en vivo de Blake2b en <a href="https://index.arcxbt.com/" target="_blank" rel="noopener noreferrer">Arc Hash Index →</a> antes de ofertar.',
 
     activity_heading: "Actividad de minería",
     activity_view_pool: "Ver pool →",
@@ -667,8 +667,8 @@ export const TRANSLATIONS = {
     host_local_guardrail: "Les places de marché distantes comme MiningRigRentals (MRR) ne peuvent pas joindre un ordinateur local directement. Utilisez un endpoint public/redirigé, un nœud cloud ou l'adresse hébergée d'Arc avant de louer du hash.",
     host_local_tooltip: "Les places de marché distantes nécessitent un hôte et un port accessibles publiquement.",
     host_local_copy_warn: "Adresse locale uniquement — ne pas coller dans une location MRR distante.",
-    rental_tip_live: '<strong>Conseil location :</strong> Gardez vos offres Blake2b à la médiane P50 en direct de <strong>{p50} sats/TH/day</strong> ou moins pour des marges saines. <a href="https://arc-hash-index.vercel.app/" target="_blank" rel="noopener noreferrer">Arc Hash Index →</a>',
-    rental_tip_fallback: '<strong>Conseil location :</strong> Vérifiez la médiane P50 Blake2b en direct sur <a href="https://arc-hash-index.vercel.app/" target="_blank" rel="noopener noreferrer">Arc Hash Index →</a> avant de louer.',
+    rental_tip_live: '<strong>Conseil location :</strong> Gardez vos offres Blake2b à la médiane P50 en direct de <strong>{p50} sats/TH/day</strong> ou moins pour des marges saines. <a href="https://index.arcxbt.com/" target="_blank" rel="noopener noreferrer">Arc Hash Index →</a>',
+    rental_tip_fallback: '<strong>Conseil location :</strong> Vérifiez la médiane P50 Blake2b en direct sur <a href="https://index.arcxbt.com/" target="_blank" rel="noopener noreferrer">Arc Hash Index →</a> avant de louer.',
 
     activity_heading: "Activité de minage",
     activity_view_pool: "Voir le pool →",

@@ -1,11 +1,11 @@
 // ============================================================================
 // ArcXBT — Arc Hash Index Proxy (/api/hash-index)
-// Fetches live Blake2b-256 P50 rental median from arc-hash-index.vercel.app
+// Fetches live Blake2b-256 P50 rental median from index.arcxbt.com
 // server-side (avoids browser CORS) with 5-minute edge caching and safe fallback.
 // ============================================================================
 
 const UPSTREAM_URL =
-  process.env.ARC_HASH_INDEX_URL || "https://arc-hash-index.vercel.app/api/v1/index/latest";
+  process.env.ARC_HASH_INDEX_URL || "https://index.arcxbt.com/api/v1/index/latest";
 
 export default async function handler(req, res) {
   if (req.method !== "GET") {
