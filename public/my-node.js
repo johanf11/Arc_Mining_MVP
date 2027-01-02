@@ -1493,15 +1493,15 @@ if (els.copyModeSwitchBtn && els.nodeModeSwitchCmd) {
 function setActivityTab(tab) {
   selectedActivityTab = tab;
   if (els.actTabOverview) {
-    els.actTabOverview.classList.toggle("active", tab === "overview");
+    els.actTabOverview.classList.toggle("is-active", tab === "overview");
     els.actTabOverview.setAttribute("aria-selected", tab === "overview" ? "true" : "false");
   }
   if (els.actTabWorkers) {
-    els.actTabWorkers.classList.toggle("active", tab === "workers");
+    els.actTabWorkers.classList.toggle("is-active", tab === "workers");
     els.actTabWorkers.setAttribute("aria-selected", tab === "workers" ? "true" : "false");
   }
   if (els.actTabPayouts) {
-    els.actTabPayouts.classList.toggle("active", tab === "payouts");
+    els.actTabPayouts.classList.toggle("is-active", tab === "payouts");
     els.actTabPayouts.setAttribute("aria-selected", tab === "payouts" ? "true" : "false");
   }
   if (els.tabOverview) els.tabOverview.classList.toggle("hidden", tab !== "overview");
