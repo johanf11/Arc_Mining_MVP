@@ -215,9 +215,15 @@ async function getMinerShareHistory(minerAddress, now = Date.now()) {
   return getJsonByKey(`arc:miner-shares:${String(minerAddress).trim().toLowerCase()}`, now);
 }
 
-const HISTORY_MERGE_VERSION = 2;
+const HISTORY_MERGE_VERSION = 3;
 
-async function setMinerShareHistory(minerAddress, historyBuckets, now = Date.now(), mergedCodes = []) {
+async function setMinerShareHistory(
+  minerAddress,
+  historyBuckets,
+  now = Date.now(),
+  mergedCodes = [],
+  mergeVersion = 0
+) {
   if (!minerAddress) return;
   const key = `arc:miner-shares:${String(minerAddress).trim().toLowerCase()}`;
   return setJsonByKey(
@@ -225,7 +231,7 @@ async function setMinerShareHistory(minerAddress, historyBuckets, now = Date.now
     {
       historyBuckets: Array.isArray(historyBuckets) ? historyBuckets : [],
       mergedCodes: Array.from(new Set(mergedCodes.filter((c) => PAIR_CODE_REGEX.test(c)))),
-      mergeVersion: HISTORY_MERGE_VERSION,
+      mergeVersion,
       updatedAt: now,
       expiresAt: now + TTL_MS,
     },
@@ -823,7 +829,13 @@ export default async function handler(req, res) {
         ? existingMinerHistory.mergedCodes
         : [];
       const nextMergedCodes = Array.from(new Set([...prevMergedCodes, payload.pair_code]));
-      await setMinerShareHistory(payload.miner_address, minerBuckets, now, nextMergedCodes);
+      await setMinerShareHistory(
+        payload.miner_address,
+        minerBuckets,
+        now,
+        nextMergedCodes,
+        existingMinerHistory?.mergeVersion || 0
+      );
       await addMinerPairCode(payload.miner_address, payload.pair_code, now);
 
       if (isActivelyHashing) {
@@ -927,8 +939,12 @@ export default async function handler(req, res) {
       const sameVersion = minerHistory?.mergeVersion === HISTORY_MERGE_VERSION;
       let minerBuckets = Array.isArray(minerHistory?.historyBuckets) ? minerHistory.historyBuckets : [];
       const mergedCodes = new Set(
-        sameVersion && Array.isArray(minerHistory?.mergedCodes) ? minerHistory.mergedCodes : []
+        Array.isArray(minerHistory?.mergedCodes) ? minerHistory.mergedCodes : []
       );
+      if (!sameVersion && minerAddr) {
+        const legacyForAddr = LEGACY_MINER_PAIR_CODES[minerAddr.toLowerCase()] || [];
+        for (const lc of legacyForAddr) mergedCodes.delete(lc);
+      }
       let historyDirty = !sameVersion;
 
       if (minerAddr) {
@@ -951,7 +967,13 @@ export default async function handler(req, res) {
           }
         }
         if (historyDirty) {
-          await setMinerShareHistory(minerAddr, minerBuckets, now, Array.from(mergedCodes));
+          await setMinerShareHistory(
+            minerAddr,
+            minerBuckets,
+            now,
+            Array.from(mergedCodes),
+            HISTORY_MERGE_VERSION
+          );
           await addMinerPairCode(minerAddr, rawCode, now);
         }
       }
