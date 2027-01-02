@@ -259,17 +259,15 @@ sudo bash /opt/arc-pool/print-pool-pubkey.sh
 
 ---
 
-## 9. Copy the pubkey into the installer (blocked until step 8)
+## 9. Verify the pubkey in the installer (done in `v1.0.9`)
 
-In the installer repo:
+In `johanf11/arc-node-installer` (`v1.0.9` / `buildquietly11/arc-node-installer` `releases/latest`):
 
-- `config/pools.json` → `profiles.arc_primary.pool_pubkey` is still a placeholder
-- installer fee copy still needs to match this schedule
-- installer DATUM presets should be `arc-standard` (default), `core-default`, `knots-filtered`, `max-fees`, plus custom
-- DATUM miners should be able to add hosted Stratum `stratum.arcxbt.com:23334` as backup, billed at the Stratum rate
-- `docs/specs/template-presets.md` was not on the installer default branch when this PR was updated; align preset names there when that spec lands
+- `config/pools.json` → `profiles.arc_primary.pool_pubkey` is live (`4afec528...`, `pool_pubkey_status: "live"`), matching `sudo bash /opt/arc-pool/print-pool-pubkey.sh`.
+- `config/pools.json` fee schedule matches `LAUNCH_DATE=2027-01-01` (launch month DATUM `0` bps / hosted Stratum `100` bps; standing `100` / `150` bps).
+- DATUM presets are `arc-standard` (default), `core-default`, `knots-filtered`, `max-fees`, plus custom.
 
-Ship a new installer release after the real pubkey is published. Until then, a tester can pass `--pool-pubkey <128-hex>` by hand.
+If the pool key is ever rotated, update `config/pools.json` in `arc-node-installer` and cut a new release (testers can override with `--pool-pubkey <128-hex>` in the meantime).
 
 ---
 
@@ -304,12 +302,12 @@ Expected during launch month: DATUM `0`, hosted Stratum `1`, upcoming `1` / `1.5
 
 ---
 
-## 11. First test miner (**blocked on sync + pubkey**)
+## 11. First test miner (**blocked on sync**)
 
-DATUM laptop path, after the installer has the real pubkey (or with `--pool-pubkey`):
+DATUM laptop path (the `releases/latest` installer already pins the live pool pubkey):
 
 ```bash
-curl -fsSL https://github.com/buildquietly11/arc-node-installer/releases/latest/download/install.sh | bash -s -- --address YOUR_BC1_ADDRESS --pool-pubkey POOL_PUBKEY_128_HEX
+curl -fsSL https://github.com/buildquietly11/arc-node-installer/releases/latest/download/install.sh | bash -s -- --address YOUR_BC1_ADDRESS
 ```
 
 Add hosted Stratum as backup after DATUM is working:

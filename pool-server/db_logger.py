@@ -24,6 +24,13 @@ from typing import Any
 from fastapi import Depends, FastAPI, Header, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fee_policy import fee_report
+from miner_metrics import (
+    RANGE_CONFIG,
+    build_hashrate_series,
+    build_miner_summary,
+    enrich_blocks,
+    normalize_range,
+)
 from pydantic import BaseModel, Field, field_validator
 from ratum_adapter import fetch_ratum_prime_stats
 from xbt_pow import (
@@ -309,7 +316,8 @@ class PoolDatabase:
                 "newly_matured_blocks": cur.rowcount,
             }
 
-    def get_stats(self, miner_address: str | None = None) -> dict[str, Any]:
+    def get_stats(self, miner_address: str | None = None, range_window: str = "1h") -> dict[str, Any]:
+        range_key = normalize_range(range_window)
         now_ts = time.time()
         window_start = now_ts - TRAILING_WINDOW_SECONDS
         with self._connect() as conn:
@@ -317,6 +325,18 @@ class PoolDatabase:
                 "SELECT value FROM pool_meta WHERE key = 'current_tip_height'"
             ).fetchone()
             tip_height = int(meta["value"]) if meta else 0
+
+            # Always compute pool-wide totals so window_share_pct is accurate when filtered
+            pool_totals = conn.execute(
+                """
+                SELECT
+                    COALESCE(SUM(CASE WHEN is_valid = 1 THEN difficulty ELSE 0.0 END), 0.0) AS diff_sum
+                FROM shares
+                WHERE timestamp >= ?
+                """,
+                (window_start,),
+            ).fetchone()
+            pool_total_hs = (float(pool_totals["diff_sum"]) * DIFF1_HASHES) / float(TRAILING_WINDOW_SECONDS)
 
             # Live 10-minute trailing worker aggregation directly from shares
             if miner_address:
@@ -416,6 +436,8 @@ class PoolDatabase:
                         "hash": row["hash"],
                         "miner_address": row["miner_address"],
                         "reward_xbt": float(row["reward"]),
+                        "miner_payout_xbt": float(row["reward"]),
+                        "confirmations": max(0, effective_tip - int(row["height"])),
                         "maturity_block_height": int(row["maturity_block_height"]),
                         "matured_status": matured,
                         "blocks_until_mature": remaining,
@@ -423,6 +445,65 @@ class PoolDatabase:
                         "maturity_progress_percent": progress_pct,
                         "timestamp": float(row["timestamp"]),
                     }
+                )
+            blocks = enrich_blocks(blocks, tip_height)
+
+            pool_payload = {
+                "total_hashrate_hs": round(pool_total_hs if miner_address else total_hashrate_hs, 2),
+                "total_hashrate_ths": round((pool_total_hs if miner_address else total_hashrate_hs) / 1e12, 6),
+                "active_workers": len(workers),
+                "valid_shares_10m": total_valid_10m,
+                "invalid_shares_10m": total_invalid_10m,
+                "blocks_mined": len(blocks),
+                "trailing_window_seconds": TRAILING_WINDOW_SECONDS,
+                "datum_endpoint": f"{os.getenv('ARC_POOL_DATUM_HOST', 'datum.arcxbt.com')}:{os.getenv('ARC_POOL_DATUM_PORT', '23335')}",
+                **fee_report(),
+            }
+
+            miner_summary = None
+            hashrate_series: list[dict[str, Any]] = []
+            if miner_address:
+                def _miner_ths_over(seconds: int) -> float:
+                    row_hs = conn.execute(
+                        """
+                        SELECT COALESCE(SUM(CASE WHEN is_valid = 1 THEN difficulty ELSE 0.0 END), 0.0) AS diff_sum
+                        FROM shares
+                        WHERE miner_address = ? AND timestamp >= ?
+                        """,
+                        (miner_address, now_ts - seconds),
+                    ).fetchone()
+                    return ((float(row_hs["diff_sum"]) * DIFF1_HASHES) / float(seconds)) / 1e12
+
+                range_sec, bucket_sec = RANGE_CONFIG[range_key]
+                bucket_rows = conn.execute(
+                    """
+                    SELECT
+                        CAST(timestamp / ? AS INTEGER) * ? AS bucket_ts,
+                        COALESCE(SUM(CASE WHEN is_valid = 1 THEN difficulty ELSE 0.0 END), 0.0) AS diff_sum
+                    FROM shares
+                    WHERE miner_address = ? AND timestamp >= ?
+                    GROUP BY bucket_ts
+                    """,
+                    (bucket_sec, bucket_sec, miner_address, now_ts - range_sec),
+                ).fetchall()
+                bucket_avgs = {
+                    int(r["bucket_ts"]): ((float(r["diff_sum"]) * DIFF1_HASHES) / float(bucket_sec)) / 1e12
+                    for r in bucket_rows
+                }
+                miner_summary = build_miner_summary(
+                    workers=workers,
+                    blocks=blocks,
+                    pool=pool_payload,
+                    now_ts=now_ts,
+                    hashrate_ths_5m=_miner_ths_over(300),
+                    hashrate_ths_15m=_miner_ths_over(900),
+                    hashrate_ths_24h=_miner_ths_over(86400),
+                )
+                hashrate_series = build_hashrate_series(
+                    now_ts=now_ts,
+                    range_window=range_key,
+                    bucket_averages=bucket_avgs,
+                    blocks=blocks,
                 )
 
             return {
@@ -440,17 +521,9 @@ class PoolDatabase:
                     "coinbase_maturity_days_est": 180.0,
                     "current_tip_height": tip_height,
                 },
-                "pool": {
-                    "total_hashrate_hs": round(total_hashrate_hs, 2),
-                    "total_hashrate_ths": round(total_hashrate_hs / 1e12, 6),
-                    "active_workers": len(workers),
-                    "valid_shares_10m": total_valid_10m,
-                    "invalid_shares_10m": total_invalid_10m,
-                    "blocks_mined": len(blocks),
-                    "trailing_window_seconds": TRAILING_WINDOW_SECONDS,
-                    "datum_endpoint": f"{os.getenv('ARC_POOL_DATUM_HOST', 'datum.arcxbt.com')}:{os.getenv('ARC_POOL_DATUM_PORT', '23335')}",
-                    **fee_report(),
-                },
+                "pool": pool_payload,
+                "miner_summary": miner_summary,
+                "hashrate_series": hashrate_series,
                 "workers": workers,
                 "blocks": blocks,
             }
@@ -512,6 +585,11 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
             default=None,
             description="Optional Bitcoin/XBT mainnet address filter (bc1q, bc1p, 1..., 3...)",
         ),
+        range_param: str = Query(
+            default="1h",
+            alias="range",
+            description="Time-series window: 1h, 6h, or 24h",
+        ),
     ) -> dict[str, Any]:
         allow_legacy = _allow_legacy_xbt()
         if miner and not validate_xbt_address(miner, allow_legacy_xbt=allow_legacy):
@@ -519,6 +597,10 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
                 status_code=400,
                 detail="Invalid Bitcoin/XBT mainnet address filter (expected bc1q, bc1p, 1..., or 3...)",
             )
+        try:
+            range_key = normalize_range(range_param)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
         ratum_url = os.getenv("RATUM_PRIME_STATS_URL", "").strip()
         if ratum_url:
             try:
@@ -526,13 +608,14 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
                     ratum_url,
                     miner_address=miner,
                     allow_legacy_xbt=allow_legacy,
+                    range_window=range_key,
                 )
             except Exception as exc:
                 raise HTTPException(
                     status_code=502,
                     detail=f"Failed to query ratum-prime /stats.json: {exc}",
                 ) from exc
-        return db.get_stats(miner_address=miner)
+        return db.get_stats(miner_address=miner, range_window=range_key)
 
     @app.post("/api/shares", status_code=201, dependencies=[Depends(verify_ingest_auth)])
     def ingest_share(event: ShareEvent) -> dict[str, Any]:

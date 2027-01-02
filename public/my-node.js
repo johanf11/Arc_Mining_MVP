@@ -139,21 +139,59 @@ const els = {
   l4StageHandshake: document.getElementById("l4-stage-handshake"),
   l4StageJob: document.getElementById("l4-stage-job"),
   l4StageShares: document.getElementById("l4-stage-shares"),
+  windowBtn1h: document.getElementById("window-btn-1h"),
+  windowBtn6h: document.getElementById("window-btn-6h"),
   windowBtn24h: document.getElementById("window-btn-24h"),
   windowBtn14d: document.getElementById("window-btn-14d"),
+  actTabOverview: document.getElementById("act-tab-overview"),
+  actTabWorkers: document.getElementById("act-tab-workers"),
+  actTabPayouts: document.getElementById("act-tab-payouts"),
+  tabOverview: document.getElementById("tab-overview"),
+  tabWorkers: document.getElementById("tab-workers"),
+  tabPayouts: document.getElementById("tab-payouts"),
+  activityRangeWrap: document.getElementById("activity-range-wrap"),
+  blockWonStrip: document.getElementById("block-won-strip"),
+  blockWonText: document.getElementById("block-won-text"),
+  viewPayoutsLink: document.getElementById("view-payouts-link"),
+  dismissBlockWon: document.getElementById("dismiss-block-won"),
   l4Hashrate: document.getElementById("l4-hashrate"),
   l4HashrateSub: document.getElementById("l4-hashrate-sub"),
   l4SharesLabel: document.getElementById("l4-shares-label"),
   l4Shares: document.getElementById("l4-shares"),
   l4SharesSub: document.getElementById("l4-shares-sub"),
+  l4EstDaily: document.getElementById("l4-est-daily"),
+  l4EstDailySub: document.getElementById("l4-est-daily-sub"),
+  overviewWindowCol: document.getElementById("overview-window-col"),
+  l4WindowPct: document.getElementById("l4-window-pct"),
+  l4WindowFill: document.getElementById("l4-window-fill"),
+  l4NextBlockInline: document.getElementById("l4-next-block-inline"),
+  l4WindowNote: document.getElementById("l4-window-note"),
+  l4TotalEarnedInline: document.getElementById("l4-total-earned-inline"),
+  l4TotalEarnedSub: document.getElementById("l4-total-earned-sub"),
+  l4RangeLabel: document.getElementById("l4-range-label"),
+  l4ChartAvg: document.getElementById("l4-chart-avg"),
+  l4AreaSvg: document.getElementById("l4-area-svg"),
+  l4ChartTip: document.getElementById("l4-chart-tip"),
+  l4WorkersTbody: document.getElementById("l4-workers-tbody"),
+  pTotalEarned: document.getElementById("p-total-earned"),
+  pTotalEarnedSub: document.getElementById("p-total-earned-sub"),
+  pMaturing: document.getElementById("p-maturing"),
+  pMaturingSub: document.getElementById("p-maturing-sub"),
+  pNextBlock: document.getElementById("p-next-block"),
+  pNextBlockSub: document.getElementById("p-next-block-sub"),
   l4BlocksWrap: document.getElementById("l4-blocks-wrap"),
   l4BlocksTbody: document.getElementById("l4-blocks-tbody"),
+  l4BlocksEmpty: document.getElementById("l4-blocks-empty"),
+  exportCsvBtn: document.getElementById("export-csv-btn"),
   // QR Modal
   qrModal: document.getElementById("qr-modal"),
   qrContainer: document.getElementById("qr-container"),
   qrModalText: document.getElementById("qr-modal-text"),
   closeQrBtn: document.getElementById("close-qr-btn"),
 };
+
+let dismissedBlockHeight = null;
+let selectedActivityTab = "overview";
 
 function escapeHtml(str) {
   return String(str ?? "")
@@ -488,23 +526,92 @@ function updateHeroSummary() {
   }
 }
 
-function renderRollingActivityStats(nodeData, poolShares = 0) {
+function renderHashrateAreaChart(series, fallbackThs = 0) {
+  if (!els.l4AreaSvg) return;
+  const points = Array.isArray(series) && series.length >= 2
+    ? series
+    : Array.from({ length: 12 }, (_, idx) => ({
+        ts: Math.floor(Date.now() / 1000) - (11 - idx) * 300,
+        hashrate_ths_avg: Number(fallbackThs || 0),
+      }));
+
+  const vals = points.map((pt) => Math.max(0, Number(pt.hashrate_ths_avg || 0)));
+  const maxVal = Math.max(1, ...vals) * 1.15;
+  const minVal = Math.max(0, Math.min(...vals) * 0.85);
+  const span = Math.max(0.5, maxVal - minVal);
+  const coords = vals.map((v, i) => [
+    (i / Math.max(1, vals.length - 1)) * 730,
+    84 - ((v - minVal) / span) * 68,
+    points[i],
+  ]);
+  const line = coords.map((p, i) => `${i === 0 ? "M" : "L"}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" ");
+  const area = `${line} L730,92 L0,92 Z`;
+  const lastPt = coords[coords.length - 1];
+  const avg = vals.reduce((a, b) => a + b, 0) / Math.max(1, vals.length);
+
+  if (els.l4RangeLabel) els.l4RangeLabel.textContent = selectedActivityWindow.toUpperCase();
+  if (els.l4ChartAvg) els.l4ChartAvg.textContent = `${avg.toFixed(2)} TH/s`;
+
+  const winDots = coords
+    .filter((p) => p[2]?.block_win)
+    .map(
+      (p) =>
+        `<circle class="chart-win-dot" data-height="${Number(p[2].block_win.height)}" data-payout="${Number(p[2].block_win.payout_xbt || 0).toFixed(4)}" cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="4.5" fill="#FF5700" stroke="#FFFFFF" stroke-width="1.8" style="cursor:pointer;" />`
+    )
+    .join("");
+
+  els.l4AreaSvg.innerHTML = `
+    <defs>
+      <linearGradient id="arcActivityGrad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#FF5700" stop-opacity="0.22" />
+        <stop offset="100%" stop-color="#FF5700" stop-opacity="0.0" />
+      </linearGradient>
+    </defs>
+    <path d="${area}" fill="url(#arcActivityGrad)" />
+    <path d="${line}" fill="none" stroke="#FF5700" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+    ${winDots}
+    <circle cx="${lastPt[0].toFixed(1)}" cy="${lastPt[1].toFixed(1)}" r="4" fill="#168A56" stroke="#FFFFFF" stroke-width="1.8" />
+  `;
+
+  if (els.l4ChartTip) {
+    els.l4AreaSvg.querySelectorAll(".chart-win-dot").forEach((dot) => {
+      dot.addEventListener("mouseenter", () => {
+        els.l4ChartTip.textContent = `Block #${Number(dot.dataset.height).toLocaleString()} · +${dot.dataset.payout} XBT`;
+        els.l4ChartTip.classList.remove("hidden");
+      });
+      dot.addEventListener("mouseleave", () => {
+        els.l4ChartTip.classList.add("hidden");
+      });
+    });
+  }
+}
+
+function renderRollingActivityStats(nodeData, poolShares = 0, poolStats = latestPoolStats) {
+  const winBtns = [
+    [els.windowBtn1h, "1h"],
+    [els.windowBtn6h, "6h"],
+    [els.windowBtn24h, "24h"],
+    [els.windowBtn14d, "14d"],
+  ];
+  for (const [btn, key] of winBtns) {
+    if (!btn) continue;
+    const active = selectedActivityWindow === key;
+    btn.classList.toggle("is-active", active);
+    btn.setAttribute("aria-selected", String(active));
+  }
+
   const is14d = selectedActivityWindow === "14d";
-  if (els.windowBtn24h) {
-    els.windowBtn24h.classList.toggle("is-active", !is14d);
-    els.windowBtn24h.setAttribute("aria-selected", String(!is14d));
-  }
-  if (els.windowBtn14d) {
-    els.windowBtn14d.classList.toggle("is-active", is14d);
-    els.windowBtn14d.setAttribute("aria-selected", String(is14d));
-  }
   if (els.l4SharesLabel) {
     els.l4SharesLabel.textContent = is14d
       ? t("stat_valid_shares_14d")
-      : t("stat_valid_shares_24h");
+      : selectedActivityWindow === "24h"
+        ? t("stat_valid_shares_24h")
+        : `Accepted Shares (${selectedActivityWindow.toUpperCase()})`;
   }
 
   const mining = nodeData?.mining || {};
+  const summary = poolStats?.miner_summary || null;
+  const isSolo = nodeData?.gateway?.pool_mode === "solo";
   const sessionShares = nodeData?.stale
     ? 0
     : Number(mining.session_shares ?? mining.accepted_shares_total ?? 0);
@@ -515,12 +622,31 @@ function renderRollingActivityStats(nodeData, poolShares = 0) {
     ? Number(mining.rolling_14d_peak_ths || 0)
     : Number(mining.rolling_24h_peak_ths || 0);
 
-  const displayShares = Math.max(rollingShares, sessionShares, Number(poolShares || 0));
-  els.l4Shares.textContent = displayShares.toLocaleString();
+  const series = Array.isArray(poolStats?.hashrate_series) ? poolStats.hashrate_series : [];
+  const seriesAvgThs = series.length > 0
+    ? series.reduce((acc, pt) => acc + Number(pt.hashrate_ths_avg || 0), 0) / series.length
+    : 0;
+  const liveThs = Number(mining.hashrate_ths_realtime || 0);
+  const rangeThs = selectedActivityWindow === "1h" && summary?.hashrate_ths_5m != null
+    ? Number(summary.hashrate_ths_5m)
+    : selectedActivityWindow === "24h" && summary?.hashrate_ths_24h != null
+      ? Number(summary.hashrate_ths_24h)
+      : seriesAvgThs > 0
+        ? seriesAvgThs
+        : liveThs;
+
+  const displayShares =
+    (selectedActivityWindow === "1h" || selectedActivityWindow === "6h") && summary?.accepted_shares_window != null
+      ? Math.max(Number(summary.accepted_shares_window), sessionShares)
+      : Math.max(rollingShares, sessionShares, Number(poolShares || 0));
+  if (els.l4Shares) els.l4Shares.textContent = displayShares.toLocaleString();
 
   if (els.l4SharesSub) {
     if (sessionShares > 0 && displayShares > sessionShares) {
       els.l4SharesSub.textContent = t("stat_this_session", { n: sessionShares.toLocaleString() });
+      els.l4SharesSub.classList.remove("hidden");
+    } else if (selectedActivityWindow === "1h" || selectedActivityWindow === "6h") {
+      els.l4SharesSub.textContent = `Last ${selectedActivityWindow} · ${sessionShares.toLocaleString()} session`;
       els.l4SharesSub.classList.remove("hidden");
     } else {
       els.l4SharesSub.textContent = "";
@@ -529,7 +655,10 @@ function renderRollingActivityStats(nodeData, poolShares = 0) {
   }
 
   if (els.l4HashrateSub) {
-    if (peakThs > 0) {
+    if (rangeThs > 0 && liveThs > 0) {
+      els.l4HashrateSub.textContent = `${selectedActivityWindow.toUpperCase()} avg · ${liveThs.toFixed(2)} now`;
+      els.l4HashrateSub.classList.remove("hidden");
+    } else if (peakThs > 0) {
       els.l4HashrateSub.textContent = t("stat_peak_ths", { ths: peakThs.toFixed(2) });
       els.l4HashrateSub.classList.remove("hidden");
     } else {
@@ -537,6 +666,43 @@ function renderRollingActivityStats(nodeData, poolShares = 0) {
       els.l4HashrateSub.classList.add("hidden");
     }
   }
+
+  const feePct = isSolo ? 0 : Number(poolStats?.pool?.datum_fee_percent ?? 0);
+  const effectiveThs = rangeThs > 0 ? rangeThs : liveThs;
+  const estDailyXbt = summary?.est_daily_xbt != null && effectiveThs === Number(summary.hashrate_ths_15m || 0)
+    ? Number(summary.est_daily_xbt)
+    : (144 * 3.125 * Math.max(0, 1 - feePct / 100) * effectiveThs) / 42320;
+  const estDailyUsd = estDailyXbt * 175;
+  if (els.l4EstDaily) els.l4EstDaily.textContent = `${estDailyXbt.toFixed(5)} XBT`;
+  if (els.l4EstDailySub) els.l4EstDailySub.textContent = `~$${estDailyUsd.toFixed(2)}/day · ${feePct}% fee`;
+
+  if (els.overviewWindowCol) {
+    els.overviewWindowCol.classList.toggle("hidden", isSolo);
+  }
+  if (!isSolo && summary) {
+    const warmup = Math.min(100, Math.max(0, Number(summary.window_warmup_pct || 0)));
+    if (els.l4WindowPct) els.l4WindowPct.textContent = `${warmup.toFixed(0)}%`;
+    if (els.l4WindowFill) els.l4WindowFill.style.width = `${warmup}%`;
+    if (els.l4NextBlockInline) {
+      els.l4NextBlockInline.textContent = `Next block ~${Number(summary.est_next_block_xbt || 0).toFixed(4)} XBT`;
+    }
+    if (els.l4WindowNote) {
+      els.l4WindowNote.textContent = warmup >= 99 ? "Window at full steady-state rate." : "Full rate builds with steady shares.";
+    }
+  }
+
+  const maturingXbt = Number(summary?.maturing_xbt || 0);
+  const spendableXbt = Number(summary?.spendable_xbt || 0);
+  const totalEarnedXbt = maturingXbt + spendableXbt;
+  if (els.l4TotalEarnedInline) els.l4TotalEarnedInline.textContent = `${totalEarnedXbt.toFixed(4)} XBT`;
+  if (els.l4TotalEarnedSub) {
+    const unlock = summary?.next_unlock;
+    els.l4TotalEarnedSub.innerHTML = unlock
+      ? `Maturing: <strong class="mono tabular" style="color:var(--text-primary);">${maturingXbt.toFixed(4)} XBT</strong> · Next unlock <span class="mono tabular">#${Number(unlock.block_height).toLocaleString()}</span> (~${Math.round(unlock.est_days_remaining)}d)`
+      : `Maturing: <strong class="mono tabular" style="color:var(--text-primary);">${maturingXbt.toFixed(4)} XBT</strong>`;
+  }
+
+  renderHashrateAreaChart(series, effectiveThs);
 }
 
 function renderLight4(nodeData, poolStats) {
@@ -641,22 +807,89 @@ function renderPoolStats(stats) {
   latestPoolStats = stats;
   renderLaunchBanner(stats?.pool || {});
   const blocks = Array.isArray(stats?.blocks) ? stats.blocks : [];
+  const workers = Array.isArray(stats?.workers) ? stats.workers : [];
+  const summary = stats?.miner_summary || null;
 
   renderLight4(latestStatus, stats);
 
+  const maturingBlocks = blocks.filter((b) => !b.matured_status);
+  if (els.actTabWorkers) {
+    els.actTabWorkers.textContent = `Workers (${workers.length})`;
+  }
+  if (els.actTabPayouts) {
+    els.actTabPayouts.textContent = maturingBlocks.length > 0
+      ? `Payouts · ${maturingBlocks.length} maturing`
+      : "Payouts";
+  }
+
+  // Subtle latest block found line (only when a block was found within 24h in Pooled mode)
+  if (els.blockWonStrip && els.blockWonText) {
+    const latestBlk = blocks[0];
+    const ageSec = latestBlk?.timestamp ? Math.max(0, Math.floor(Date.now() / 1000 - Number(latestBlk.timestamp))) : null;
+    const isRecent = Boolean(latestBlk) && ageSec != null && ageSec <= 86400;
+    const isSolo = latestStatus?.gateway?.pool_mode === "solo";
+    if (isRecent && !isSolo && dismissedBlockHeight !== Number(latestBlk.height)) {
+      const payout = Number(latestBlk.miner_payout_xbt ?? latestBlk.reward_xbt ?? 0).toFixed(4);
+      els.blockWonText.innerHTML = `Latest pool block <span class="mono tabular" style="color:var(--text-primary);font-weight:600;">#${Number(latestBlk.height).toLocaleString()}</span> · ${formatAgeSeconds(ageSec)} ago · <span class="mono tabular">+${payout} XBT</span> maturing`;
+      els.blockWonStrip.classList.remove("hidden");
+    } else {
+      els.blockWonStrip.classList.add("hidden");
+    }
+  }
+
+  // Workers Tab
+  if (els.l4WorkersTbody) {
+    if (workers.length > 0) {
+      els.l4WorkersTbody.innerHTML = workers
+        .map((w) => {
+          const age = w.last_share_ts ? formatAgeSeconds(Math.max(0, Math.floor(Date.now() / 1000 - Number(w.last_share_ts)))) : "--";
+          const pathLabel = w.path === "hosted" ? '<span class="pill-mini pill-amber">Arc-built</span>' : '<span class="pill-mini pill-green">DATUM</span>';
+          return `
+            <tr>
+              <td class="mono">${escapeHtml(w.worker_name || "default")}</td>
+              <td>${pathLabel}</td>
+              <td class="mono tabular">${Number(w.hashrate_ths || 0).toFixed(2)} TH/s</td>
+              <td class="muted-label">Online · ${escapeHtml(age)} ago</td>
+            </tr>
+          `;
+        })
+        .join("");
+    } else {
+      els.l4WorkersTbody.innerHTML = '<tr><td colspan="4" class="empty-cell">No active workers yet.</td></tr>';
+    }
+  }
+
+  // Payouts Tab KPIs
+  const maturingXbt = Number(summary?.maturing_xbt ?? maturingBlocks.reduce((acc, b) => acc + Number(b.miner_payout_xbt ?? b.reward_xbt ?? 0), 0));
+  const spendableXbt = Number(summary?.spendable_xbt ?? blocks.filter((b) => b.matured_status).reduce((acc, b) => acc + Number(b.miner_payout_xbt ?? b.reward_xbt ?? 0), 0));
+  const totalEarnedXbt = maturingXbt + spendableXbt;
+  if (els.pTotalEarned) els.pTotalEarned.textContent = `${totalEarnedXbt.toFixed(4)} XBT`;
+  if (els.pTotalEarnedSub) els.pTotalEarnedSub.textContent = `~$${(totalEarnedXbt * 175).toFixed(2)} · ${blocks.length} block(s)`;
+  if (els.pMaturing) els.pMaturing.textContent = `${maturingXbt.toFixed(4)} XBT`;
+  if (els.pMaturingSub) els.pMaturingSub.textContent = `${maturingBlocks.length} block(s) · < 25,920 confs`;
+  if (els.pNextBlock) els.pNextBlock.textContent = `~${Number(summary?.est_next_block_xbt || 0).toFixed(4)} XBT`;
+  if (els.pNextBlockSub) els.pNextBlockSub.textContent = `${Number(summary?.window_share_pct || 0).toFixed(2)}% window share`;
+
   if (blocks.length > 0) {
     els.l4BlocksWrap.classList.remove("hidden");
+    if (els.l4BlocksEmpty) els.l4BlocksEmpty.classList.add("hidden");
     els.l4BlocksTbody.innerHTML = blocks
       .map((b) => {
         const pct = Math.min(100, Math.max(0, Number(b.maturity_progress_percent || 0)));
+        const payout = Number(b.miner_payout_xbt ?? b.reward_xbt ?? 0);
         const badge = b.matured_status
-          ? `<span class="pill-mini pill-green">${escapeHtml(t("status_spendable"))}</span>`
+          ? `<span class="pill-mini pill-green">Matured</span>`
           : `<span class="pill-mini pill-amber">${escapeHtml(t("status_days_left", { days: b.estimated_days_until_mature }))}</span>`;
         return `
           <tr>
             <td class="mono">#${Number(b.height).toLocaleString()}</td>
-            <td class="mono">${Number(b.reward_xbt).toFixed(4)} XBT</td>
-            <td class="mono">${pct.toFixed(1)}%</td>
+            <td class="mono">${payout.toFixed(4)} XBT</td>
+            <td>
+              <div class="mini-maturity">
+                <div class="slim-progress-track" style="flex:1;"><div class="slim-progress-fill" style="width:${pct.toFixed(1)}%;${b.matured_status ? "background:var(--status-healthy);" : ""}"></div></div>
+                <span class="mono" style="font-size:12px;">${pct.toFixed(1)}%</span>
+              </div>
+            </td>
             <td>${badge}</td>
           </tr>
         `;
@@ -664,6 +897,7 @@ function renderPoolStats(stats) {
       .join("");
   } else {
     els.l4BlocksWrap.classList.add("hidden");
+    if (els.l4BlocksEmpty) els.l4BlocksEmpty.classList.remove("hidden");
     els.l4BlocksTbody.innerHTML = "";
   }
 }
@@ -945,9 +1179,13 @@ async function pollPairedNode() {
 
     if (data.miner_address) {
       try {
-        const statsRes = await fetch(`/api/stats?miner=${encodeURIComponent(data.miner_address)}`, {
-          headers: { Accept: "application/json" },
-        });
+        const apiRange = selectedActivityWindow === "14d" ? "24h" : selectedActivityWindow;
+        const statsRes = await fetch(
+          `/api/stats?miner=${encodeURIComponent(data.miner_address)}&range=${encodeURIComponent(apiRange)}`,
+          {
+            headers: { Accept: "application/json" },
+          }
+        );
         if (statsRes.ok) {
           renderPoolStats(await statsRes.json());
         }
@@ -1252,17 +1490,102 @@ if (els.copyModeSwitchBtn && els.nodeModeSwitchCmd) {
     showToast("Switch command copied");
   });
 }
-if (els.windowBtn24h) {
-  els.windowBtn24h.addEventListener("click", () => {
-    selectedActivityWindow = "24h";
-    renderLight4(latestStatus, latestPoolStats);
+function setActivityTab(tab) {
+  selectedActivityTab = tab;
+  if (els.actTabOverview) {
+    els.actTabOverview.classList.toggle("active", tab === "overview");
+    els.actTabOverview.setAttribute("aria-selected", tab === "overview" ? "true" : "false");
+  }
+  if (els.actTabWorkers) {
+    els.actTabWorkers.classList.toggle("active", tab === "workers");
+    els.actTabWorkers.setAttribute("aria-selected", tab === "workers" ? "true" : "false");
+  }
+  if (els.actTabPayouts) {
+    els.actTabPayouts.classList.toggle("active", tab === "payouts");
+    els.actTabPayouts.setAttribute("aria-selected", tab === "payouts" ? "true" : "false");
+  }
+  if (els.tabOverview) els.tabOverview.classList.toggle("hidden", tab !== "overview");
+  if (els.tabWorkers) els.tabWorkers.classList.toggle("hidden", tab !== "workers");
+  if (els.tabPayouts) els.tabPayouts.classList.toggle("hidden", tab !== "payouts");
+  if (els.activityRangeWrap) els.activityRangeWrap.classList.toggle("hidden", tab !== "overview");
+}
+
+async function setActivityWindow(win) {
+  selectedActivityWindow = win;
+  renderLight4(latestStatus, latestPoolStats);
+  if (win !== "14d" && latestStatus?.miner_address) {
+    try {
+      const res = await fetch(
+        `/api/stats?miner=${encodeURIComponent(latestStatus.miner_address)}&range=${encodeURIComponent(win)}`,
+        { headers: { Accept: "application/json" } }
+      );
+      if (res.ok) {
+        renderPoolStats(await res.json());
+        renderLight4(latestStatus, latestPoolStats);
+      }
+    } catch {
+      // Keep cached metrics if stats fetch fails transiently
+    }
+  }
+}
+
+function csvCell(val) {
+  const s = String(val ?? "");
+  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+function exportPayoutsCsv() {
+  const blocks = Array.isArray(latestPoolStats?.blocks) ? latestPoolStats.blocks : [];
+  const mode = latestStatus?.gateway?.pool_mode === "solo" ? "solo_datum" : "arc_pool_tides";
+  const spotRaw = Number(latestPoolStats?.pool?.xbt_usd_spot);
+  const spot = Number.isFinite(spotRaw) && spotRaw > 0 ? spotRaw.toFixed(2) : "175.00";
+  const header = "utc_timestamp,block_height,payout_address_or_txid,xbt_amount,xbt_usd_spot,estimated_maturity_utc,mode";
+  const rows = blocks.map((b) => {
+    const ts = Number(b.timestamp || 0);
+    const utcTs = ts > 0 ? new Date(ts * 1000).toISOString() : "";
+    const estDays = Number(b.estimated_days_until_mature ?? 180);
+    const matTs = ts > 0 ? new Date((ts + estDays * 86400) * 1000).toISOString() : "";
+    const addrOrTx = b.payout_txid || b.miner_address || latestStatus?.miner_address || "";
+    const amt = Number(b.miner_payout_xbt ?? b.reward_xbt ?? 0).toFixed(8);
+    return [utcTs, b.height ?? "", addrOrTx, amt, spot, matTs, mode].map(csvCell).join(",");
+  });
+  const csvContent = [header, ...rows].join("\n") + "\n";
+  const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `arcxbt-mining-payouts-${new Date().toISOString().slice(0, 10)}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  showToast("CSV report downloaded");
+}
+
+if (els.actTabOverview) els.actTabOverview.addEventListener("click", () => setActivityTab("overview"));
+if (els.actTabWorkers) els.actTabWorkers.addEventListener("click", () => setActivityTab("workers"));
+if (els.actTabPayouts) els.actTabPayouts.addEventListener("click", () => setActivityTab("payouts"));
+if (els.windowBtn1h) els.windowBtn1h.addEventListener("click", () => setActivityWindow("1h"));
+if (els.windowBtn6h) els.windowBtn6h.addEventListener("click", () => setActivityWindow("6h"));
+if (els.windowBtn24h) els.windowBtn24h.addEventListener("click", () => setActivityWindow("24h"));
+if (els.windowBtn14d) els.windowBtn14d.addEventListener("click", () => setActivityWindow("14d"));
+if (els.viewPayoutsLink) {
+  els.viewPayoutsLink.addEventListener("click", (e) => {
+    e.preventDefault();
+    setActivityTab("payouts");
   });
 }
-if (els.windowBtn14d) {
-  els.windowBtn14d.addEventListener("click", () => {
-    selectedActivityWindow = "14d";
-    renderLight4(latestStatus, latestPoolStats);
+if (els.dismissBlockWon) {
+  els.dismissBlockWon.addEventListener("click", () => {
+    const latestBlock = Array.isArray(latestPoolStats?.blocks) && latestPoolStats.blocks.length > 0
+      ? latestPoolStats.blocks[0]
+      : null;
+    if (latestBlock?.height != null) dismissedBlockHeight = latestBlock.height;
+    if (els.blockWonStrip) els.blockWonStrip.classList.add("hidden");
   });
+}
+if (els.exportCsvBtn) {
+  els.exportCsvBtn.addEventListener("click", exportPayoutsCsv);
 }
 if (els.probeStratumBtn) {
   els.probeStratumBtn.addEventListener("click", () => {

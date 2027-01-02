@@ -236,6 +236,172 @@
         </div>
       </section>
 
+      <!-- Live Activity Summary -->
+      <section class="card" aria-labelledby="activity-heading">
+        <div class="card-head">
+          <h2 id="activity-heading" data-i18n="activity_heading">Mining activity</h2>
+          <div class="activity-head-right">
+            <a id="meta-pool-link" class="text-link" href="/" data-i18n="activity_view_pool">View pool &rarr;</a>
+          </div>
+        </div>
+
+        <div class="activity-subtabs">
+          <div class="segmented-control segmented-compact" role="tablist" aria-label="Mining activity sections">
+            <button id="act-tab-overview" class="segmented-btn act-tab is-active" type="button" role="tab" aria-selected="true" data-tab="overview">Overview</button>
+            <button id="act-tab-workers" class="segmented-btn act-tab" type="button" role="tab" aria-selected="false" data-tab="workers">Workers (0)</button>
+            <button id="act-tab-payouts" class="segmented-btn act-tab" type="button" role="tab" aria-selected="false" data-tab="payouts">Payouts</button>
+          </div>
+          <div id="activity-range-wrap" class="segmented-control segmented-compact" role="tablist" aria-label="Activity window">
+            <button id="window-btn-1h" class="segmented-btn" type="button" role="tab" aria-selected="false" data-window="1h">1H</button>
+            <button id="window-btn-6h" class="segmented-btn" type="button" role="tab" aria-selected="false" data-window="6h">6H</button>
+            <button id="window-btn-24h" class="segmented-btn" type="button" role="tab" aria-selected="false" data-window="24h">24H</button>
+            <button id="window-btn-14d" class="segmented-btn is-active" type="button" role="tab" aria-selected="true" data-window="14d">14D</button>
+          </div>
+        </div>
+
+        <!-- Subtle Block Found Line -->
+        <div id="block-won-strip" class="block-won-strip hidden" role="status">
+          <div class="block-won-left">
+            <span id="block-won-text"></span>
+          </div>
+          <div class="block-won-actions">
+            <button id="view-payouts-link" class="text-link" type="button" style="border:none;background:none;cursor:pointer;padding:0;font-size:12px;">View payouts &rarr;</button>
+            <button id="dismiss-block-won" class="btn-dismiss" type="button" aria-label="Dismiss">&times;</button>
+          </div>
+        </div>
+
+        <!-- TAB 1: Overview -->
+        <div id="tab-overview">
+          <div class="stat-trio">
+            <div class="stat-item">
+              <span class="stat-label" data-i18n="stat_hashrate">Hashrate</span>
+              <strong id="l4-hashrate" class="stat-num tabular">0.00 TH/s</strong>
+              <span id="l4-hashrate-sub" class="stat-sub tabular hidden"></span>
+            </div>
+            <div class="stat-item">
+              <span class="stat-label inline-label-tip">
+                <span id="l4-shares-label" data-i18n="stat_valid_shares_14d">Valid Shares (14d)</span>
+                <span class="tip-wrap">
+                  <button class="tip-btn" type="button" aria-expanded="false" aria-label="Rolling shares info">i</button>
+                  <div class="tip-popover tip-popover-right hidden" role="tooltip">
+                    <p data-i18n="tip_rolling_shares">Rolling shares submitted by your node across sessions and restarts (14-day TIDES window). Exact pool payout-window weighting is tracked on the pool's site.</p>
+                  </div>
+                </span>
+              </span>
+              <strong id="l4-shares" class="stat-num tabular">0</strong>
+              <span id="l4-shares-sub" class="stat-sub tabular hidden"></span>
+            </div>
+            <div class="stat-item">
+              <span class="stat-label" id="l4-est-label">Est. Daily</span>
+              <strong id="l4-est-daily" class="stat-num tabular">0.00000 XBT</strong>
+              <span id="l4-est-daily-sub" class="stat-sub tabular">~$0.00/day</span>
+            </div>
+          </div>
+
+          <div id="overview-metrics-strip" class="metrics-strip">
+            <div id="overview-window-col">
+              <div class="strip-head">
+                <span class="stat-label">Payout window · <span id="l4-window-pct" class="mono tabular">0%</span></span>
+                <span id="l4-next-block-inline" class="mono tabular muted-label">Next block ~0.0000 XBT</span>
+              </div>
+              <div class="slim-progress-track">
+                <div id="l4-window-fill" class="slim-progress-fill" style="width:0%;"></div>
+              </div>
+              <p id="l4-window-note" class="strip-note">Slices build with steady shares.</p>
+            </div>
+
+            <div>
+              <div class="strip-head">
+                <span class="stat-label">Total Earned</span>
+                <span id="l4-total-earned-inline" class="mono tabular" style="font-weight:600;">0.0000 XBT</span>
+              </div>
+              <p id="l4-total-earned-sub" class="strip-note" style="margin-top:0;">
+                Maturing: <strong class="mono tabular" style="color:var(--text-primary);">0.0000 XBT</strong>
+              </p>
+            </div>
+          </div>
+
+          <div id="l4-chart-section" class="chart-section">
+            <div class="chart-meta">
+              <span>Hashrate (<span id="l4-range-label">14D</span>)</span>
+              <span id="l4-chart-meta-right" class="mono tabular">Avg <strong id="l4-chart-avg" style="color:var(--text-primary);">0.00 TH/s</strong></span>
+            </div>
+            <div class="chart-wrap">
+              <svg id="l4-area-svg" viewBox="0 0 730 92" preserveAspectRatio="none"></svg>
+              <div id="l4-chart-tip" class="chart-tip mono tabular hidden"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 2: Workers -->
+        <div id="tab-workers" class="hidden">
+          <div class="table-wrap" style="margin-top:0;">
+            <table class="clean-table">
+              <thead>
+                <tr>
+                  <th data-i18n="th_worker">Worker</th>
+                  <th>Path</th>
+                  <th data-i18n="th_hashrate">Hashrate</th>
+                  <th data-i18n="th_status">Status</th>
+                </tr>
+              </thead>
+              <tbody id="l4-workers-tbody">
+                <tr><td colspan="4" class="empty-cell">No active workers yet.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- TAB 3: Payouts -->
+        <div id="tab-payouts" class="hidden">
+          <div class="stat-trio">
+            <div class="stat-item">
+              <span class="stat-label">Total Earned</span>
+              <strong id="p-total-earned" class="stat-num tabular">0.0000 XBT</strong>
+              <span id="p-total-earned-sub" class="stat-sub tabular">0 blocks</span>
+            </div>
+            <div class="stat-item">
+              <span class="stat-label">Maturing</span>
+              <strong id="p-maturing" class="stat-num tabular">0.0000 XBT</strong>
+              <span id="p-maturing-sub" class="stat-sub tabular">&lt; 25,920 confs</span>
+            </div>
+            <div class="stat-item">
+              <span class="stat-label">Next Block</span>
+              <strong id="p-next-block" class="stat-num tabular">~0.0000 XBT</strong>
+              <span id="p-next-block-sub" class="stat-sub tabular">0.00% window share</span>
+            </div>
+          </div>
+
+          <div id="l4-blocks-wrap" class="table-wrap hidden" style="margin-top:18px;">
+            <table class="clean-table">
+              <thead>
+                <tr>
+                  <th data-i18n="th_block">Block</th>
+                  <th>Your Payout</th>
+                  <th data-i18n="th_maturity">Maturity</th>
+                  <th data-i18n="th_status">Status</th>
+                </tr>
+              </thead>
+              <tbody id="l4-blocks-tbody"></tbody>
+            </table>
+          </div>
+          <p id="l4-blocks-empty" class="strip-note" style="margin-top:14px;">No blocks credited yet.</p>
+        </div>
+
+        <div class="activity-footer-row">
+          <details class="tech-details">
+            <summary data-i18n="tech_details">Technical details</summary>
+            <div class="tech-details-grid">
+              <div><span class="muted-label" data-i18n="detail_block_height">Block Height</span><span id="l1-height" class="mono">--</span></div>
+              <div><span class="muted-label" data-i18n="detail_node_version">Node Version</span><span id="l1-version" class="mono">--</span></div>
+              <div><span class="muted-label" data-i18n="detail_gateway">Gateway</span><span id="l2-version" class="mono">--</span></div>
+              <div><span class="muted-label" data-i18n="detail_mode_fee">Mode / Fee</span><span id="l2-fee" class="mono">--</span></div>
+            </div>
+          </details>
+          <button id="export-csv-btn" class="btn-csv" type="button" title="Download payout &amp; mining activity CSV">&#8595; Export CSV</button>
+        </div>
+      </section>
+
       <!-- Point Your Hashrate Card -->
       <section class="card" aria-labelledby="point-hash-heading">
         <div class="card-head">
@@ -392,77 +558,6 @@
         </div>
       </section>
 
-      <!-- Live Activity Summary -->
-      <section class="card" aria-labelledby="activity-heading">
-        <div class="card-head">
-          <h2 id="activity-heading" data-i18n="activity_heading">Mining activity</h2>
-          <div class="activity-head-right">
-            <div class="segmented-control segmented-compact" role="tablist" aria-label="Activity window">
-              <button id="window-btn-24h" class="segmented-btn" type="button" role="tab" aria-selected="false" data-window="24h">24H</button>
-              <button id="window-btn-14d" class="segmented-btn is-active" type="button" role="tab" aria-selected="true" data-window="14d">14D</button>
-            </div>
-            <a id="meta-pool-link" class="text-link" href="/" data-i18n="activity_view_pool">View pool &rarr;</a>
-          </div>
-        </div>
-
-        <div class="stat-trio">
-          <div class="stat-item">
-            <span class="stat-label" data-i18n="stat_hashrate">Hashrate</span>
-            <strong id="l4-hashrate" class="stat-num tabular">0.00 TH/s</strong>
-            <span id="l4-hashrate-sub" class="stat-sub tabular hidden"></span>
-          </div>
-          <div class="stat-item">
-            <span class="stat-label inline-label-tip">
-              <span id="l4-shares-label" data-i18n="stat_valid_shares_14d">Valid Shares (14d)</span>
-              <span class="tip-wrap">
-                <button class="tip-btn" type="button" aria-expanded="false" aria-label="Rolling shares info">i</button>
-                <div class="tip-popover tip-popover-right hidden" role="tooltip">
-                  <p data-i18n="tip_rolling_shares">Rolling shares submitted by your node across sessions and restarts (14-day TIDES window). Exact pool payout-window weighting is tracked on the pool's site.</p>
-                </div>
-              </span>
-            </span>
-            <strong id="l4-shares" class="stat-num tabular">0</strong>
-            <span id="l4-shares-sub" class="stat-sub tabular hidden"></span>
-          </div>
-          <div class="stat-item">
-            <span class="stat-label inline-label-tip">
-              <span data-i18n="stat_reward_unlock">Reward Unlock</span>
-              <span class="tip-wrap">
-                <button class="tip-btn" type="button" aria-expanded="false" aria-label="Reward unlock info">i</button>
-                <div class="tip-popover tip-popover-right hidden" role="tooltip">
-                  <p data-i18n-html="tip_reward_unlock">Per XBT consensus, mined coinbase rewards unlock after 25,920 blocks (~180 days).</p>
-                  <a class="tip-link" href="https://www.arcxbt.com/docs#maturity" target="_blank" rel="noopener noreferrer" data-i18n="read_tech_guide">Read Technical Guide &rarr;</a>
-                </div>
-              </span>
-            </span>
-            <strong class="stat-num tabular" data-i18n="stat_days_180">~180 days</strong>
-          </div>
-        </div>
-
-        <div id="l4-blocks-wrap" class="table-wrap hidden" style="margin-top:20px;">
-          <table class="clean-table">
-            <thead>
-              <tr>
-                <th data-i18n="th_block">Block</th>
-                <th data-i18n="th_reward">Reward</th>
-                <th data-i18n="th_maturity">Maturity</th>
-                <th data-i18n="th_status">Status</th>
-              </tr>
-            </thead>
-            <tbody id="l4-blocks-tbody"></tbody>
-          </table>
-        </div>
-
-        <details class="tech-details">
-          <summary data-i18n="tech_details">Technical details</summary>
-          <div class="tech-details-grid">
-            <div><span class="muted-label" data-i18n="detail_block_height">Block Height</span><span id="l1-height" class="mono">--</span></div>
-            <div><span class="muted-label" data-i18n="detail_node_version">Node Version</span><span id="l1-version" class="mono">--</span></div>
-            <div><span class="muted-label" data-i18n="detail_gateway">Gateway</span><span id="l2-version" class="mono">--</span></div>
-            <div><span class="muted-label" data-i18n="detail_mode_fee">Mode / Fee</span><span id="l2-fee" class="mono">--</span></div>
-          </div>
-        </details>
-      </section>
     </div>
 
     <footer class="minimal-footer">

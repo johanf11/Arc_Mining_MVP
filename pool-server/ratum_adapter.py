@@ -18,6 +18,12 @@ import urllib.request
 from typing import Any
 
 from fee_policy import fee_report
+from miner_metrics import (
+    build_hashrate_series,
+    build_miner_summary,
+    enrich_blocks,
+    normalize_range,
+)
 from xbt_pow import (
     BLOCK_MAX_WEIGHT,
     COINBASE_MATURITY_ACTIVATION_HEIGHT,
@@ -62,10 +68,12 @@ def adapt_ratum_prime_stats(
     miner_address: str | None = None,
     *,
     allow_legacy_xbt: bool = False,
+    range_window: str = "1h",
 ) -> dict[str, Any]:
     """Normalize a `ratum-prime` `/stats.json` (and optional `/block.json`) response
     into Arc Mining Pool's canonical `/api/stats` response structure.
     """
+    range_key = normalize_range(range_window)
     now_ts = time.time()
     network_obj = raw_stats.get("network") if isinstance(raw_stats.get("network"), dict) else {}
     window_obj = raw_stats.get("window") if isinstance(raw_stats.get("window"), dict) else {}
@@ -267,6 +275,8 @@ def adapt_ratum_prime_stats(
                 "hash": str(blk.get("hash") or blk.get("block_hash") or ""),
                 "miner_address": addr,
                 "reward_xbt": reward_xbt,
+                "miner_payout_xbt": reward_xbt,
+                "confirmations": max(0, effective_tip - height),
                 "maturity_block_height": maturity_height,
                 "matured_status": matured,
                 "blocks_until_mature": remaining,
@@ -276,7 +286,41 @@ def adapt_ratum_prime_stats(
             }
         )
 
+    blocks = enrich_blocks(blocks, tip_height)
     blocks.sort(key=lambda b: b["height"], reverse=True)
+
+    pool_payload = {
+        "total_hashrate_hs": round(total_hs, 2),
+        "total_hashrate_ths": round(total_hs / 1e12, 6),
+        "active_workers": len(workers),
+        "valid_shares_10m": total_valid,
+        "window_shares": (
+            _to_int(window_obj.get("shares"), total_valid)
+            if window_obj.get("shares") is not None
+            else total_valid
+        ),
+        "invalid_shares_10m": total_invalid,
+        "blocks_mined": len(blocks),
+        "trailing_window_seconds": int(os.getenv("ARC_POOL_HASHRATE_WINDOW_SEC", "600")),
+        "datum_endpoint": f"{os.getenv('ARC_POOL_DATUM_HOST', 'datum.arcxbt.com')}:{os.getenv('ARC_POOL_DATUM_PORT', '23335')}",
+        **fee_report(),
+    }
+
+    miner_summary = None
+    hashrate_series: list[dict[str, Any]] = []
+    if normalized_filter:
+        miner_summary = build_miner_summary(
+            workers=workers,
+            blocks=blocks,
+            pool=pool_payload,
+            now_ts=now_ts,
+        )
+        hashrate_series = build_hashrate_series(
+            now_ts=now_ts,
+            range_window=range_key,
+            fallback_ths=miner_summary["hashrate_ths_5m"],
+            blocks=blocks,
+        )
 
     return {
         "status": "ok",
@@ -294,22 +338,9 @@ def adapt_ratum_prime_stats(
             "coinbase_maturity_days_est": 180.0,
             "current_tip_height": tip_height,
         },
-        "pool": {
-            "total_hashrate_hs": round(total_hs, 2),
-            "total_hashrate_ths": round(total_hs / 1e12, 6),
-            "active_workers": len(workers),
-            "valid_shares_10m": total_valid,
-            "window_shares": (
-                _to_int(window_obj.get("shares"), total_valid)
-                if window_obj.get("shares") is not None
-                else total_valid
-            ),
-            "invalid_shares_10m": total_invalid,
-            "blocks_mined": len(blocks),
-            "trailing_window_seconds": int(os.getenv("ARC_POOL_HASHRATE_WINDOW_SEC", "600")),
-            "datum_endpoint": f"{os.getenv('ARC_POOL_DATUM_HOST', 'datum.arcxbt.com')}:{os.getenv('ARC_POOL_DATUM_PORT', '23335')}",
-            **fee_report(),
-        },
+        "pool": pool_payload,
+        "miner_summary": miner_summary,
+        "hashrate_series": hashrate_series,
         "workers": workers,
         "blocks": blocks,
     }
@@ -322,6 +353,7 @@ def fetch_ratum_prime_stats(
     *,
     allow_legacy_xbt: bool = False,
     merge_hosted: bool = True,
+    range_window: str = "1h",
 ) -> dict[str, Any]:
     """Fetch `/stats.json` (and optionally `/block.json`) from a `ratum-prime` instance."""
     clean_base = base_url.rstrip("/")
@@ -339,6 +371,7 @@ def fetch_ratum_prime_stats(
         raw_blocks=raw_blocks,
         miner_address=miner_address,
         allow_legacy_xbt=allow_legacy_xbt,
+        range_window=range_window,
     )
     hosted_url = os.getenv("RATUM_PRIME_HOSTED_STATS_URL", "").strip()
     if merge_hosted and hosted_url:
@@ -349,15 +382,23 @@ def fetch_ratum_prime_stats(
                 timeout=timeout,
                 allow_legacy_xbt=allow_legacy_xbt,
                 merge_hosted=False,
+                range_window=range_window,
             )
-            adapted = merge_path_stats(adapted, hosted)
+            adapted = merge_path_stats(adapted, hosted, miner_address=miner_address, range_window=range_window)
         except (OSError, ValueError, json.JSONDecodeError):
             adapted["pool"]["hosted_stats_available"] = False
     return adapted
 
 
-def merge_path_stats(datum: dict[str, Any], hosted: dict[str, Any]) -> dict[str, Any]:
+def merge_path_stats(
+    datum: dict[str, Any],
+    hosted: dict[str, Any],
+    *,
+    miner_address: str | None = None,
+    range_window: str = "1h",
+) -> dict[str, Any]:
     """Combine public DATUM and hosted-Stratum ratum-prime snapshots."""
+    range_key = normalize_range(range_window)
     merged = dict(datum)
     pool = dict(datum.get("pool") or {})
     hosted_pool = hosted.get("pool") or {}
@@ -383,4 +424,19 @@ def merge_path_stats(datum: dict[str, Any], hosted: dict[str, Any]) -> dict[str,
     merged["workers"] = workers
     merged["blocks"] = blocks
     merged["source"] = "ratum-prime+hosted"
+    if miner_address:
+        now_ts = float(merged.get("timestamp") or time.time())
+        miner_summary = build_miner_summary(
+            workers=workers,
+            blocks=blocks,
+            pool=pool,
+            now_ts=now_ts,
+        )
+        merged["miner_summary"] = miner_summary
+        merged["hashrate_series"] = build_hashrate_series(
+            now_ts=now_ts,
+            range_window=range_key,
+            fallback_ths=miner_summary["hashrate_ths_5m"],
+            blocks=blocks,
+        )
     return merged

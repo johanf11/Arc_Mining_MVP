@@ -358,6 +358,72 @@ class TestDbLoggerAPI(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "wildcard"):
                     create_app(Path(tmp) / "wildcard_cors_pool.db")
 
+    def test_consumer_metrics_phase2_summary_and_series(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            with patch.dict(os.environ, {"ARC_POOL_INGEST_TOKEN": "phase2-token"}):
+                app = create_app(Path(tmp) / "phase2_pool.db")
+            headers = {"Authorization": "Bearer phase2-token"}
+            with _LiveAppServer(app) as srv:
+                now = time.time()
+                _http_json(
+                    f"{srv.base_url}/api/shares",
+                    method="POST",
+                    headers=headers,
+                    payload={
+                        "miner_address": VALID_MINER,
+                        "worker_name": "m4-macbook",
+                        "difficulty": 50000.0,
+                        "timestamp": now - 60,
+                    },
+                )
+                _http_json(
+                    f"{srv.base_url}/api/blocks",
+                    method="POST",
+                    headers=headers,
+                    payload={
+                        "height": 980120,
+                        "hash": "0" * 64,
+                        "miner_address": VALID_MINER,
+                        "reward": 3.125,
+                        "current_tip_height": 980250,
+                        "timestamp": now - 60,
+                    },
+                )
+
+                # Unfiltered: miner_summary is null, blocks still enriched
+                status, pool_stats = _http_json(f"{srv.base_url}/api/stats")
+                self.assertEqual(status, 200)
+                self.assertIsNone(pool_stats["miner_summary"])
+                self.assertEqual(pool_stats["blocks"][0]["confirmations"], 130)
+                self.assertAlmostEqual(pool_stats["blocks"][0]["miner_payout_xbt"], 3.125)
+
+                # Filtered with range=1h (12 buckets)
+                status, miner_stats = _http_json(
+                    f"{srv.base_url}/api/stats?miner={VALID_MINER}&range=1h"
+                )
+                self.assertEqual(status, 200)
+                summary = miner_stats["miner_summary"]
+                self.assertIsNotNone(summary)
+                self.assertGreater(summary["hashrate_ths_5m"], 0)
+                self.assertEqual(summary["blocks_helped_count"], 1)
+                self.assertAlmostEqual(summary["maturing_xbt"], 3.125)
+                self.assertAlmostEqual(summary["spendable_xbt"], 0.0)
+                self.assertEqual(summary["next_unlock"]["block_height"], 980120)
+                self.assertEqual(len(miner_stats["hashrate_series"]), 12)
+                self.assertTrue(
+                    any("block_win" in pt for pt in miner_stats["hashrate_series"])
+                )
+
+                # Filtered with range=24h (96 buckets) and invalid range -> 400
+                status_24h, stats_24h = _http_json(
+                    f"{srv.base_url}/api/stats?miner={VALID_MINER}&range=24h"
+                )
+                self.assertEqual(status_24h, 200)
+                self.assertEqual(len(stats_24h["hashrate_series"]), 96)
+
+                status_bad, _ = _http_json(f"{srv.base_url}/api/stats?range=7d")
+                self.assertEqual(status_bad, 400)
+
 
 if __name__ == "__main__":
     unittest.main()

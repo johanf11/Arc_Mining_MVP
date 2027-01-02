@@ -66,7 +66,7 @@ function prototypeFeeFields() {
   };
 }
 
-function buildPrototypePayload(minerFilter) {
+function buildPrototypePayload(minerFilter, rangeWindow = "1h") {
   const nowSec = Math.floor(Date.now() / 1000);
   const sampleHeight = 980250;
   const maturityBlocks = 25920;
@@ -76,20 +76,22 @@ function buildPrototypePayload(minerFilter) {
       hash: "0000000000000000000b2b9e8f1a4d7c3e6b8a2f1c9d0e4a7b5c3d2e1f0a9b8c",
       miner_address: PROTOTYPE_MINER_ADDR,
       reward_xbt: 3.1285,
+      miner_payout_xbt: 0.0154,
+      confirmations: sampleHeight - 980120,
       maturity_block_height: 980120 + maturityBlocks,
       matured_status: false,
       blocks_until_mature: 980120 + maturityBlocks - sampleHeight,
       estimated_days_until_mature: Number((((980120 + maturityBlocks - sampleHeight) * 600) / 86400).toFixed(2)),
       maturity_progress_percent: Number((((sampleHeight - 980120) / maturityBlocks) * 100).toFixed(2)),
-      timestamp: nowSec - 78000,
+      timestamp: nowSec - 1800,
     },
   ];
   const sampleWorkers = [
     {
       miner_address: PROTOTYPE_MINER_ADDR,
-      worker_name: "mrr-100th-poc",
-      hashrate_hs: 98.4e12,
-      hashrate_ths: 98.4,
+      worker_name: "m4-macbook",
+      hashrate_hs: 19.1e12,
+      hashrate_ths: 19.1,
       valid_shares_10m: 42,
       invalid_shares_10m: 0,
       last_share_ts: nowSec - 11,
@@ -103,6 +105,73 @@ function buildPrototypePayload(minerFilter) {
   const blocks = normalizedFilter
     ? sampleBlocks.filter((b) => b.miner_address.toLowerCase() === normalizedFilter)
     : sampleBlocks;
+  const feeFields = prototypeFeeFields();
+  const pool = {
+    total_hashrate_hs: workers.reduce((acc, w) => acc + w.hashrate_hs, 0),
+    total_hashrate_ths: Number(workers.reduce((acc, w) => acc + w.hashrate_ths, 0).toFixed(4)),
+    active_workers: workers.length,
+    valid_shares_10m: workers.reduce((acc, w) => acc + w.valid_shares_10m, 0),
+    invalid_shares_10m: workers.reduce((acc, w) => acc + w.invalid_shares_10m, 0),
+    blocks_mined: blocks.length,
+    trailing_window_seconds: 600,
+    datum_endpoint: `${process.env.ARC_POOL_DATUM_HOST || "datum.arcxbt.com"}:${process.env.ARC_POOL_DATUM_PORT || "23335"}`,
+    ...feeFields,
+    charity_split_percent: Number(process.env.ARC_POOL_CHARITY_PERCENT || "0"),
+  };
+
+  let miner_summary = null;
+  let hashrate_series = [];
+  if (normalizedFilter) {
+    const liveThs = workers.reduce((acc, w) => acc + w.hashrate_ths, 0);
+    const feeMult = Math.max(0, 1 - Number(feeFields.datum_fee_percent || 0) / 100);
+    const estDailyXbt = Number(((144 * 3.125 * feeMult * liveThs) / 42320).toFixed(6));
+    const maturingXbt = Number(
+      blocks.filter((b) => !b.matured_status).reduce((acc, b) => acc + (b.miner_payout_xbt || 0), 0).toFixed(6)
+    );
+    const spendableXbt = Number(
+      blocks.filter((b) => b.matured_status).reduce((acc, b) => acc + (b.miner_payout_xbt || 0), 0).toFixed(6)
+    );
+    const nextBlk = blocks.find((b) => !b.matured_status) || null;
+    miner_summary = {
+      hashrate_ths_5m: Number(liveThs.toFixed(4)),
+      hashrate_ths_15m: Number(liveThs.toFixed(4)),
+      hashrate_ths_24h: Number((liveThs * 0.96).toFixed(4)),
+      accepted_shares_window: workers.reduce((acc, w) => acc + w.valid_shares_10m, 0),
+      window_share_pct: pool.total_hashrate_ths > 0 ? Number(((liveThs / pool.total_hashrate_ths) * 100).toFixed(4)) : 0,
+      window_warmup_pct: 70.0,
+      est_next_block_xbt: Number((3.125 * feeMult * (pool.total_hashrate_ths > 0 ? liveThs / pool.total_hashrate_ths : 0)).toFixed(6)),
+      est_daily_xbt: estDailyXbt,
+      est_daily_usd: Number((estDailyXbt * 175).toFixed(2)),
+      maturing_xbt: maturingXbt,
+      maturing_usd: Number((maturingXbt * 175).toFixed(2)),
+      spendable_xbt: spendableXbt,
+      spendable_usd: Number((spendableXbt * 175).toFixed(2)),
+      blocks_helped_count: blocks.length,
+      next_unlock: nextBlk
+        ? {
+            block_height: nextBlk.height,
+            amount_xbt: nextBlk.miner_payout_xbt,
+            blocks_remaining: nextBlk.blocks_until_mature,
+            est_days_remaining: nextBlk.estimated_days_until_mature,
+            est_unlock_date: new Date((nowSec + nextBlk.estimated_days_until_mature * 86400) * 1000)
+              .toISOString()
+              .slice(0, 10),
+          }
+        : null,
+    };
+
+    const rangeCfg = rangeWindow === "24h" ? { sec: 86400, bucket: 900 } : rangeWindow === "6h" ? { sec: 21600, bucket: 300 } : { sec: 3600, bucket: 300 };
+    const endBucket = Math.floor(nowSec / rangeCfg.bucket) * rangeCfg.bucket;
+    const startBucket = endBucket - rangeCfg.sec + rangeCfg.bucket;
+    for (let ts = startBucket; ts <= endBucket; ts += rangeCfg.bucket) {
+      const point = { ts, hashrate_ths_avg: Number(liveThs.toFixed(4)) };
+      const win = blocks.find((b) => Math.floor(b.timestamp / rangeCfg.bucket) * rangeCfg.bucket === ts);
+      if (win) {
+        point.block_win = { height: win.height, payout_xbt: win.miner_payout_xbt };
+      }
+      hashrate_series.push(point);
+    }
+  }
 
   return {
     status: "ok",
@@ -120,18 +189,9 @@ function buildPrototypePayload(minerFilter) {
       coinbase_maturity_days_est: 180.0,
       current_tip_height: sampleHeight,
     },
-    pool: {
-      total_hashrate_hs: workers.reduce((acc, w) => acc + w.hashrate_hs, 0),
-      total_hashrate_ths: Number(workers.reduce((acc, w) => acc + w.hashrate_ths, 0).toFixed(4)),
-      active_workers: workers.length,
-      valid_shares_10m: workers.reduce((acc, w) => acc + w.valid_shares_10m, 0),
-      invalid_shares_10m: workers.reduce((acc, w) => acc + w.invalid_shares_10m, 0),
-      blocks_mined: blocks.length,
-      trailing_window_seconds: 600,
-      datum_endpoint: `${process.env.ARC_POOL_DATUM_HOST || "datum.arcxbt.com"}:${process.env.ARC_POOL_DATUM_PORT || "23335"}`,
-      ...prototypeFeeFields(),
-      charity_split_percent: Number(process.env.ARC_POOL_CHARITY_PERCENT || "0"),
-    },
+    pool,
+    miner_summary,
+    hashrate_series,
     workers,
     blocks,
   };
@@ -155,13 +215,18 @@ export default async function handler(req, res) {
     miner = check.normalized;
   }
 
+  const rawRange = typeof req.query?.range === "string" ? req.query.range.trim().toLowerCase() : "1h";
+  if (!["1h", "6h", "24h"].includes(rawRange)) {
+    return res.status(400).json({ error: "range must be one of: 1h, 6h, 24h" });
+  }
+
   const poolApiUrl = (process.env.POOL_API_URL || "").trim().replace(/\/+$/, "");
   if (!poolApiUrl) {
     if (process.env.ALLOW_PROTOTYPE_FALLBACK === "false") {
       return res.status(503).json({ error: "POOL_API_URL is not configured" });
     }
     res.setHeader("Cache-Control", "no-store");
-    return res.status(200).json(buildPrototypePayload(miner));
+    return res.status(200).json(buildPrototypePayload(miner, rawRange));
   }
 
   try {
@@ -169,6 +234,7 @@ export default async function handler(req, res) {
     if (miner) {
       upstream.searchParams.set("miner", miner);
     }
+    upstream.searchParams.set("range", rawRange);
     const response = await fetch(upstream.toString(), {
       headers: { Accept: "application/json" },
       signal: AbortSignal.timeout(8000),
